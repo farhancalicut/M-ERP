@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { homeworkService } from "@/features/academic/services/homeworkService";
 import { submissionService } from "@/features/academic/services/submissionService";
 import { useAuthStore } from "@/stores/authStore";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { SubmissionForm } from "@/features/academic/components/SubmissionForm";
@@ -71,7 +71,12 @@ export default function ParentHomeworkDetailsPage({ params }: { params: { id: st
     }
   };
 
-  if (loading) return <div>Loading...</div>;
+  if (loading) return (
+    <div className="flex flex-col items-center justify-center min-h-[50vh] gap-3">
+      <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <p className="text-muted-foreground text-sm">Loading homework...</p>
+    </div>
+  );
   if (!homework) return null;
 
   const isClosed = homework.status === "CLOSED";
@@ -86,8 +91,8 @@ export default function ParentHomeworkDetailsPage({ params }: { params: { id: st
           </Link>
         </Button>
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">{homework.title}</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">{homework.title}</h1>
+          <p className="text-muted-foreground text-sm mt-0.5">
             Due: {homework.dueDate ? new Date(homework.dueDate.seconds * 1000).toLocaleDateString() : "-"}
           </p>
         </div>
@@ -95,7 +100,7 @@ export default function ParentHomeworkDetailsPage({ params }: { params: { id: st
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="md:col-span-2 space-y-6">
-          <div className="bg-card border rounded-lg p-6 space-y-4">
+          <div className="bg-card border rounded-lg p-4 sm:p-6 space-y-4">
             <h3 className="text-lg font-semibold">Description</h3>
             <p className="whitespace-pre-wrap text-sm">{homework.description}</p>
             

@@ -40,7 +40,8 @@ export function SubscriptionCard() {
   }, [userData?.madrassaId]);
 
   const handleLockToggle = async () => {
-    if (!userData?.madrassaId || !userData?.id) return;
+    const userId = userData?.id || userData?.uid;
+    if (!userData?.madrassaId || !userId) return;
 
     // Optional: Double check if user is Management. UI also restricts this.
     if (userData.role !== 'MANAGEMENT' && userData.role !== 'SUPER_ADMIN') {
@@ -51,7 +52,7 @@ export function SubscriptionCard() {
     setLoading(true);
     try {
       if (madrassaStatus === "LOCKED") {
-        await subscriptionService.unlockMadrassa(userData.madrassaId, userData.id);
+        await subscriptionService.unlockMadrassa(userData.madrassaId, userId);
         setMadrassaStatus("ACTIVE");
         toast.success("Madrassa unlocked successfully.");
         // Reflect in current session
@@ -59,7 +60,7 @@ export function SubscriptionCard() {
           setUserData({ ...userData, subscriptionStatus: "ACTIVE" });
         }
       } else {
-        await subscriptionService.lockMadrassa(userData.madrassaId, userData.id);
+        await subscriptionService.lockMadrassa(userData.madrassaId, userId);
         setMadrassaStatus("LOCKED");
         toast.success("Madrassa locked successfully.");
         // Reflect in current session
@@ -75,32 +76,36 @@ export function SubscriptionCard() {
   };
 
   if (initialLoading) {
-    return <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+    return (
+      <div className="flex justify-center py-16">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
   }
 
   return (
     <Card className={madrassaStatus === 'LOCKED' ? "border-red-500" : ""}>
       <CardHeader>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <CardTitle>Subscription Overview</CardTitle>
-            <CardDescription>Manage your current plan and system access.</CardDescription>
+            <CardDescription className="mt-0.5">Manage your current plan and system access.</CardDescription>
           </div>
           {madrassaStatus === "LOCKED" && (
-            <div className="flex items-center text-red-600 bg-red-100 px-3 py-1 rounded-full text-sm font-semibold">
-              <ShieldAlert className="w-4 h-4 mr-2" />
+            <div className="inline-flex items-center text-red-600 bg-red-100 dark:bg-red-950/50 dark:text-red-400 px-3 py-1 rounded-full text-xs sm:text-sm font-semibold self-start sm:self-auto">
+              <ShieldAlert className="w-4 h-4 mr-1.5 shrink-0" />
               SYSTEM LOCKED
             </div>
           )}
         </div>
       </CardHeader>
       <CardContent className="space-y-6">
-        <div className="grid grid-cols-2 gap-4">
-          <div className="p-4 bg-muted rounded-lg">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+          <div className="p-4 bg-muted/60 border rounded-lg">
             <p className="text-sm font-medium text-muted-foreground">Current Plan</p>
             <p className="text-2xl font-bold mt-1 uppercase">{plan}</p>
           </div>
-          <div className="p-4 bg-muted rounded-lg">
+          <div className="p-4 bg-muted/60 border rounded-lg">
             <p className="text-sm font-medium text-muted-foreground">System Status</p>
             <p className={`text-2xl font-bold mt-1 ${madrassaStatus === 'LOCKED' ? 'text-red-600' : 'text-green-600'}`}>
               {madrassaStatus}

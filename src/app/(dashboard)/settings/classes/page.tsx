@@ -96,11 +96,12 @@ export default function ClassesPage() {
   }, [userData?.madrassaId, selectedYearId]);
 
   const handleArchive = async (cls: Class) => {
-    if (!userData?.madrassaId) return;
+    const userId = userData?.id || userData?.uid;
+    if (!userData?.madrassaId || !userId) return;
     if (!confirm("Are you sure you want to archive this class?")) return;
     
     try {
-      await classService.archiveClass(cls.id as string, userData.madrassaId, userData.uid);
+      await classService.archiveClass(cls.id as string, userData.madrassaId, userId);
       toast.success("Class archived successfully");
       loadData();
     } catch (error: unknown) {
@@ -122,7 +123,8 @@ export default function ClassesPage() {
   };
 
   const handleFormSubmit = async (formData: ClassFormData) => {
-    if (!userData?.madrassaId || !userData?.uid) return;
+    const userId = userData?.id || userData?.uid;
+    if (!userData?.madrassaId || !userId) return;
     if (!selectedYearId) {
       setFormError("No academic year selected");
       return;
@@ -152,7 +154,7 @@ export default function ClassesPage() {
           isAlumni: formData.isAlumni || false,
           classTeacherId: formData.classTeacherId || deleteField() as unknown as string,
         };
-        await classService.updateClass(editingClass.id as string, updateData, userData.uid);
+        await classService.updateClass(editingClass.id as string, updateData, userId);
         toast.success("Class updated successfully");
       } else {
         const payload: any = {
@@ -168,7 +170,7 @@ export default function ClassesPage() {
         if (formData.classTeacherId) {
           payload.classTeacherId = formData.classTeacherId;
         }
-        await classService.createClass(payload, userData.uid);
+        await classService.createClass(payload, userId);
         toast.success("Class created successfully");
       }
 
@@ -250,25 +252,29 @@ export default function ClassesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Classes</h1>
-          <p className="text-muted-foreground">Manage classes and capacities</p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Classes</h1>
+          <p className="text-muted-foreground text-sm mt-0.5">Manage classes and capacities</p>
         </div>
-        <Button disabled={!selectedYearId} onClick={() => {
-          setEditingClass(null);
-          setFormError(undefined);
-          setIsModalOpen(true);
-        }}>
+        <Button 
+          disabled={!selectedYearId} 
+          onClick={() => {
+            setEditingClass(null);
+            setFormError(undefined);
+            setIsModalOpen(true);
+          }}
+          className="w-full sm:w-auto"
+        >
           <Plus className="mr-2 h-4 w-4" />
           New Class
         </Button>
       </div>
 
-      <div className="flex items-center gap-4">
-        <span className="text-sm font-medium">Academic Year:</span>
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 p-3 bg-muted/30 rounded-lg border">
+        <span className="text-sm font-medium shrink-0">Academic Year:</span>
         <Select value={selectedYearId || ""} onValueChange={setSelectedYearId}>
-          <SelectTrigger className="w-[200px]">
+          <SelectTrigger className="w-full sm:w-[250px] bg-background">
             <SelectValue placeholder="Select Academic Year" />
           </SelectTrigger>
           <SelectContent>
@@ -279,9 +285,12 @@ export default function ClassesPage() {
         </Select>
       </div>
 
-      <div className="bg-card text-card-foreground rounded-lg border shadow-sm p-4">
+      <div className="bg-card text-card-foreground rounded-lg border shadow-sm p-4 overflow-x-auto">
         {loading ? (
-          <div className="h-48 flex items-center justify-center">Loading...</div>
+          <div className="h-48 flex flex-col items-center justify-center gap-2 text-muted-foreground">
+            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            <p className="text-sm">Loading classes...</p>
+          </div>
         ) : !selectedYearId ? (
           <div className="h-48 flex items-center justify-center text-muted-foreground">Select an academic year first</div>
         ) : (

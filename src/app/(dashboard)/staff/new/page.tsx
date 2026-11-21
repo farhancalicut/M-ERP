@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Copy, Check } from "lucide-react";
+import { ArrowLeft, Copy, Check, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/forms/FormField";
@@ -31,12 +31,13 @@ export default function NewStaffPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userData?.madrassaId || !userData?.uid) return;
+    if (!userData?.madrassaId) return;
     
     try {
       setIsSubmitting(true);
       setError(undefined);
 
+      const creatorId = userData?.id || userData?.uid || "SYSTEM";
       const result = await staffService.onboardStaff({
         firstName: formData.firstName!,
         lastName: formData.lastName || "",
@@ -49,7 +50,7 @@ export default function NewStaffPage() {
         address: formData.address,
         bloodGroup: formData.bloodGroup,
         identityMarks: formData.identityMarks,
-      }, userData.madrassaId, userData.uid);
+      }, userData.madrassaId, creatorId);
       
       setCredentials(result);
     } catch (err: unknown) {
@@ -69,14 +70,14 @@ export default function NewStaffPage() {
   };
 
   return (
-    <div className="space-y-6 p-6 max-w-4xl mx-auto">
+    <div className="space-y-6 pb-10 max-w-4xl mx-auto">
       <div>
         <Button variant="ghost" className="mb-4 -ml-4" onClick={() => router.push("/staff")}>
           <ArrowLeft className="h-4 w-4 mr-2" />
           Back to Staff
         </Button>
-        <h1 className="text-2xl font-bold tracking-tight">Onboard Staff</h1>
-        <p className="text-muted-foreground">Add a new staff member to the institution.</p>
+        <h1 className="text-3xl font-bold tracking-tight">Onboard Staff</h1>
+        <p className="text-muted-foreground mt-1">Add a new staff member to the institution.</p>
       </div>
 
       <div className="bg-card rounded-lg border shadow-sm p-6">
@@ -168,6 +169,7 @@ export default function NewStaffPage() {
           <div className="flex justify-end gap-4">
             <Button type="button" variant="outline" onClick={() => router.push("/staff")}>Cancel</Button>
             <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isSubmitting ? "Onboarding..." : "Onboard Staff"}
             </Button>
           </div>

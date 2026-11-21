@@ -31,6 +31,15 @@ export default function StudentFeeDetailsPage({ params }: { params: { id: string
         const student = await studentService.getStudent(params.id);
         if (!student) throw new Error("Student not found");
 
+        if (userData?.role === "TEACHER") {
+          const assignedIds = (userData as any)?.assignedClassIds || [];
+          if (!student.classId || !assignedIds.includes(student.classId)) {
+            toast.error("You do not have permission to view fee details for this student.");
+            router.push("/finance");
+            return;
+          }
+        }
+
         const [feeSummary, paymentsRes, classRes] = await Promise.all([
           studentFeeService.getStudentFees(params.id, currentAcademicYear.id),
           paymentService.getPayments(student.madrassaId, { studentId: params.id }, 100),
@@ -57,7 +66,7 @@ export default function StudentFeeDetailsPage({ params }: { params: { id: string
 
   if (loading) return (
     <div className="flex items-center justify-center py-24">
-      <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <Loader2 className="h-8 w-8 animate-spin text-primary" />
     </div>
   );
 

@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { CalendarOff, Clock, CheckCircle2, XCircle, Users, UserCheck, User, PlusCircle } from "lucide-react";
+import { CalendarOff, Clock, CheckCircle2, XCircle, Users, UserCheck, User, PlusCircle, Search, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 
@@ -26,9 +26,28 @@ const LEAVE_TYPES: { value: LeaveType; label: string }[] = [
 ];
 
 function StatusBadge({ status }: { status: string }) {
-  if (status === "APPROVED") return <Badge className="bg-green-100 text-green-800 hover:bg-green-100"><CheckCircle2 className="h-3 w-3 mr-1" />Approved</Badge>;
-  if (status === "REJECTED") return <Badge className="bg-red-100 text-red-800 hover:bg-red-100"><XCircle className="h-3 w-3 mr-1" />Rejected</Badge>;
-  return <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100"><Clock className="h-3 w-3 mr-1" />Pending</Badge>;
+  if (status === "APPROVED") {
+    return (
+      <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100">
+        <CheckCircle2 className="h-3 w-3 mr-1" />
+        Approved
+      </Badge>
+    );
+  }
+  if (status === "REJECTED") {
+    return (
+      <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200 dark:border-rose-800 hover:bg-rose-100">
+        <XCircle className="h-3 w-3 mr-1" />
+        Rejected
+      </Badge>
+    );
+  }
+  return (
+    <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800 hover:bg-amber-100">
+      <Clock className="h-3 w-3 mr-1" />
+      Pending
+    </Badge>
+  );
 }
 
 function formatDateRange(from: any, to: any) {
@@ -60,7 +79,8 @@ function ReviewDialog({
     }
     setLoading(true);
     try {
-      await leaveService.reviewLeave(request.id, action, userData.uid, userData.displayName, note.trim() || undefined);
+      const uid = userData.uid || (userData as any).id || "SYSTEM";
+      await leaveService.reviewLeave(request.id, action, uid, userData.displayName, note.trim() || undefined);
       toast.success(`Leave request ${action.toLowerCase()} successfully.`);
       onDone();
       onClose();
@@ -134,45 +154,54 @@ function LeaveTable({
 }) {
   if (requests.length === 0) {
     return (
-      <div className="py-12 text-center text-muted-foreground">
-        <CalendarOff className="h-10 w-10 mx-auto mb-3 opacity-30" />
-        <p>No leave requests found.</p>
+      <div className="py-12 text-center text-muted-foreground bg-muted/10 rounded-xl border border-dashed my-2">
+        <CalendarOff className="h-10 w-10 mx-auto mb-3 opacity-30 text-muted-foreground" />
+        <p className="font-medium text-sm text-foreground">No leave requests found.</p>
+        <p className="text-xs text-muted-foreground mt-0.5">There are no leave records matching your filter criteria.</p>
       </div>
     );
   }
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Name</TableHead>
-          <TableHead>Dates</TableHead>
-          <TableHead>Type</TableHead>
-          <TableHead>Reason</TableHead>
-          <TableHead>Status</TableHead>
-          <TableHead>Reviewer Note</TableHead>
-          {showReview && <TableHead>Action</TableHead>}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {requests.map(r => (
-          <TableRow key={r.id}>
-            <TableCell className="font-medium">{r.requesterName}</TableCell>
-            <TableCell className="text-sm">{formatDateRange(r.fromDate, r.toDate)}</TableCell>
-            <TableCell><Badge variant="outline">{r.leaveType}</Badge></TableCell>
-            <TableCell className="text-sm max-w-[160px] truncate">{r.reason}</TableCell>
-            <TableCell><StatusBadge status={r.status} /></TableCell>
-            <TableCell className="text-sm text-muted-foreground">{r.reviewerNote || "—"}</TableCell>
-            {showReview && (
-              <TableCell>
-                {r.status === "PENDING" && onReview ? (
-                  <Button size="sm" variant="outline" onClick={() => onReview(r)}>Review</Button>
-                ) : <span className="text-xs text-muted-foreground">{r.reviewerName || "—"}</span>}
-              </TableCell>
-            )}
+    <div className="overflow-x-auto">
+      <Table className="min-w-[650px]">
+        <TableHeader>
+          <TableRow className="bg-muted/40">
+            <TableHead>Name</TableHead>
+            <TableHead>Dates</TableHead>
+            <TableHead>Type</TableHead>
+            <TableHead>Reason</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Reviewer Note</TableHead>
+            {showReview && <TableHead className="text-right">Action</TableHead>}
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {requests.map(r => (
+            <TableRow key={r.id}>
+              <TableCell className="font-medium">{r.requesterName}</TableCell>
+              <TableCell className="text-sm whitespace-nowrap">{formatDateRange(r.fromDate, r.toDate)}</TableCell>
+              <TableCell><Badge variant="outline" className="rounded-lg">{r.leaveType}</Badge></TableCell>
+              <TableCell className="text-sm max-w-[200px] truncate" title={r.reason}>{r.reason}</TableCell>
+              <TableCell><StatusBadge status={r.status} /></TableCell>
+              <TableCell className="text-sm text-muted-foreground max-w-[180px] truncate" title={r.reviewerNote || ""}>
+                {r.reviewerNote || "—"}
+              </TableCell>
+              {showReview && (
+                <TableCell className="text-right">
+                  {r.status === "PENDING" && onReview ? (
+                    <Button size="sm" variant="outline" onClick={() => onReview(r)} className="rounded-lg h-8 text-xs">
+                      Review
+                    </Button>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">{r.reviewerName || "—"}</span>
+                  )}
+                </TableCell>
+              )}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
@@ -219,16 +248,17 @@ export default function ManagementLeavePage() {
     }
     setSubmitting(true);
     try {
+      const uid = userData.uid || (userData as any).id || "SYSTEM";
       const data: CreateStaffLeaveData = {
         madrassaId: userData.madrassaId,
-        userId: userData.uid,
+        userId: uid,
         staffName: userData.displayName,
         role: userData.role,
         leaveType: form.leaveType,
         fromDate: new Date(form.fromDate),
         toDate: new Date(form.toDate),
         reason: form.reason.trim(),
-        createdBy: userData.uid,
+        createdBy: uid,
       };
       await leaveService.createStaffLeave(data);
       toast.success("Leave request submitted.");
@@ -252,55 +282,61 @@ export default function ManagementLeavePage() {
   const pendingStaff = staffRequests.filter(r => r.status === "PENDING").length;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-5 pb-10 max-w-7xl mx-auto">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
             <CalendarOff className="h-6 w-6 text-primary" />
             Leave Management
           </h1>
-          <p className="text-muted-foreground text-sm mt-1">Review and manage all leave requests.</p>
+          <p className="text-muted-foreground text-sm mt-0.5">Review and manage all leave requests.</p>
         </div>
-        <Input
-          className="w-56"
-          placeholder="Search by name..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-        />
+        <div className="relative w-full sm:w-64">
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            className="w-full pl-9 rounded-xl"
+            placeholder="Search by name..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </div>
       </div>
 
-      <Tabs defaultValue="staff">
-        <TabsList>
-          <TabsTrigger value="staff" className="gap-2">
+      <Tabs defaultValue="staff" className="space-y-4">
+        <TabsList className="w-full sm:w-auto flex flex-wrap h-auto p-1 gap-1 bg-muted/60 rounded-xl">
+          <TabsTrigger value="staff" className="gap-2 rounded-lg flex-1 sm:flex-initial">
             <UserCheck className="h-4 w-4" />
-            Staff Leave
+            <span>Staff Leave</span>
             {pendingStaff > 0 && (
-              <Badge className="bg-amber-500 text-white text-xs ml-1 h-5 w-5 rounded-full p-0 flex items-center justify-center">
+              <Badge className="bg-amber-500 text-white text-xs ml-1 h-5 min-w-5 rounded-full px-1.5 py-0 flex items-center justify-center">
                 {pendingStaff}
               </Badge>
             )}
           </TabsTrigger>
-          <TabsTrigger value="students" className="gap-2">
+          <TabsTrigger value="students" className="gap-2 rounded-lg flex-1 sm:flex-initial">
             <Users className="h-4 w-4" />
-            Student Leave
+            <span>Student Leave</span>
           </TabsTrigger>
           {showMyLeave && (
-            <TabsTrigger value="my-leave" className="gap-2">
+            <TabsTrigger value="my-leave" className="gap-2 rounded-lg flex-1 sm:flex-initial">
               <User className="h-4 w-4" />
-              My Leave
+              <span>My Leave</span>
             </TabsTrigger>
           )}
         </TabsList>
 
         <TabsContent value="staff">
-          <Card>
+          <Card className="rounded-xl shadow-xs">
             <CardHeader>
               <CardTitle className="text-base">Staff Leave Requests</CardTitle>
               <CardDescription>Teacher and Principal leave requests pending your approval.</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="overflow-x-auto">
               {loading ? (
-                <div className="py-10 text-center text-muted-foreground">Loading...</div>
+                <div className="py-16 flex flex-col items-center justify-center gap-2 text-center">
+                  <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                  <p className="text-sm text-muted-foreground">Loading leave requests...</p>
+                </div>
               ) : (
                 <LeaveTable requests={filteredStaff} showReview onReview={setReviewTarget} />
               )}
@@ -309,14 +345,17 @@ export default function ManagementLeavePage() {
         </TabsContent>
 
         <TabsContent value="students">
-          <Card>
+          <Card className="rounded-xl shadow-xs">
             <CardHeader>
               <CardTitle className="text-base">Student Leave Requests</CardTitle>
               <CardDescription>Read-only view. Student leaves are approved by their class teachers.</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="overflow-x-auto">
               {loading ? (
-                <div className="py-10 text-center text-muted-foreground">Loading...</div>
+                <div className="py-16 flex flex-col items-center justify-center gap-2 text-center">
+                  <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                  <p className="text-sm text-muted-foreground">Loading leave requests...</p>
+                </div>
               ) : (
                 <LeaveTable requests={filteredStudents} showReview={false} />
               )}
@@ -326,48 +365,55 @@ export default function ManagementLeavePage() {
 
         {showMyLeave && (
           <TabsContent value="my-leave">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
+            <Card className="rounded-xl shadow-xs">
+              <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <CardTitle className="text-base">My Leave Requests</CardTitle>
                   <CardDescription>Your submitted leave requests and their status.</CardDescription>
                 </div>
-                <Button onClick={() => setOwnDialogOpen(true)} className="gap-2">
+                <Button onClick={() => setOwnDialogOpen(true)} className="gap-2 rounded-xl self-start sm:self-auto">
                   <PlusCircle className="h-4 w-4" />
                   Request Leave
                 </Button>
               </CardHeader>
-              <CardContent>
+              <CardContent className="overflow-x-auto">
                 {loading ? (
-                  <div className="py-10 text-center text-muted-foreground">Loading...</div>
+                  <div className="py-16 flex flex-col items-center justify-center gap-2 text-center">
+                    <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                    <p className="text-sm text-muted-foreground">Loading your leave requests...</p>
+                  </div>
                 ) : myRequests.length === 0 ? (
-                  <div className="py-12 text-center text-muted-foreground">
-                    <User className="h-10 w-10 mx-auto mb-3 opacity-30" />
-                    <p>You have not submitted any leave requests yet.</p>
+                  <div className="py-12 text-center text-muted-foreground bg-muted/10 rounded-xl border border-dashed my-2">
+                    <User className="h-10 w-10 mx-auto mb-3 opacity-30 text-muted-foreground" />
+                    <p className="font-medium text-sm text-foreground">You have not submitted any leave requests yet.</p>
                   </div>
                 ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Dates</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead>Reason</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Reviewer Note</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {myRequests.map(r => (
-                        <TableRow key={r.id}>
-                          <TableCell className="text-sm">{formatDateRange(r.fromDate, r.toDate)}</TableCell>
-                          <TableCell><Badge variant="outline">{r.leaveType}</Badge></TableCell>
-                          <TableCell className="text-sm max-w-[180px] truncate">{r.reason}</TableCell>
-                          <TableCell><StatusBadge status={r.status} /></TableCell>
-                          <TableCell className="text-sm text-muted-foreground">{r.reviewerNote || "—"}</TableCell>
+                  <div className="overflow-x-auto">
+                    <Table className="min-w-[600px]">
+                      <TableHeader>
+                        <TableRow className="bg-muted/40">
+                          <TableHead>Dates</TableHead>
+                          <TableHead>Type</TableHead>
+                          <TableHead>Reason</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Reviewer Note</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                      </TableHeader>
+                      <TableBody>
+                        {myRequests.map(r => (
+                          <TableRow key={r.id}>
+                            <TableCell className="text-sm whitespace-nowrap">{formatDateRange(r.fromDate, r.toDate)}</TableCell>
+                            <TableCell><Badge variant="outline" className="rounded-lg">{r.leaveType}</Badge></TableCell>
+                            <TableCell className="text-sm max-w-[200px] truncate" title={r.reason}>{r.reason}</TableCell>
+                            <TableCell><StatusBadge status={r.status} /></TableCell>
+                            <TableCell className="text-sm text-muted-foreground max-w-[180px] truncate" title={r.reviewerNote || ""}>
+                              {r.reviewerNote || "—"}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
                 )}
               </CardContent>
             </Card>

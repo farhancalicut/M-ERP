@@ -216,8 +216,8 @@ Please activate your account by logging in with your Email and Temporary Passwor
           </Link>
         </Button>
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Onboard New Madrassa</h1>
-          <p className="text-muted-foreground mt-1">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Onboard New Madrassa</h1>
+          <p className="text-muted-foreground text-sm mt-0.5">
             Follow the steps to set up a new institution.
           </p>
         </div>
@@ -526,41 +526,41 @@ Please activate your account by logging in with your Email and Temporary Passwor
               </h3>
               
               <div className="space-y-6">
-                <div className="bg-muted/50 p-5 rounded-lg border border-border/50">
+                <div className="bg-muted/50 p-4 sm:p-5 rounded-lg border border-border/50">
                   <h4 className="font-medium mb-3 pb-2 border-b">Madrassa Details</h4>
-                  <div className="grid grid-cols-2 gap-y-2 text-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2 text-sm">
                     <p className="text-muted-foreground">Name:</p>
-                    <p className="font-medium">{form.getValues().name}</p>
+                    <p className="font-medium sm:text-right">{form.getValues().name}</p>
                     <p className="text-muted-foreground">Board:</p>
-                    <p className="font-medium">{form.getValues().board}</p>
+                    <p className="font-medium sm:text-right">{form.getValues().board}</p>
                     <p className="text-muted-foreground">Phone:</p>
-                    <p>{form.getValues().contactNumber}</p>
+                    <p className="sm:text-right">{form.getValues().contactNumber}</p>
                     <p className="text-muted-foreground">Email:</p>
-                    <p>{form.getValues().email}</p>
+                    <p className="break-all sm:text-right">{form.getValues().email}</p>
                     <p className="text-muted-foreground">Address:</p>
-                    <p>{form.getValues().addressLine1}, {form.getValues().city}, {form.getValues().state} {form.getValues().pincode}</p>
+                    <p className="sm:text-right">{form.getValues().addressLine1}, {form.getValues().city}, {form.getValues().state} {form.getValues().pincode}</p>
                   </div>
                 </div>
 
-                <div className="bg-muted/50 p-5 rounded-lg border border-border/50">
+                <div className="bg-muted/50 p-4 sm:p-5 rounded-lg border border-border/50">
                   <h4 className="font-medium mb-3 pb-2 border-b">Subscription</h4>
-                  <div className="grid grid-cols-2 gap-y-2 text-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2 text-sm">
                     <p className="text-muted-foreground">Plan:</p>
-                    <p className="font-medium capitalize">{form.getValues().subscriptionPlan?.toLowerCase()}</p>
+                    <p className="font-medium capitalize sm:text-right">{form.getValues().subscriptionPlan?.toLowerCase()}</p>
                     <p className="text-muted-foreground">Expiry Date:</p>
-                    <p>{form.getValues().subscriptionExpiry ? format(form.getValues().subscriptionExpiry, 'PP') : 'N/A'}</p>
+                    <p className="sm:text-right">{form.getValues().subscriptionExpiry ? format(form.getValues().subscriptionExpiry, 'PP') : 'N/A'}</p>
                   </div>
                 </div>
 
-                <div className="bg-muted/50 p-5 rounded-lg border border-border/50">
+                <div className="bg-muted/50 p-4 sm:p-5 rounded-lg border border-border/50">
                   <h4 className="font-medium mb-3 pb-2 border-b">Manager Account</h4>
-                  <div className="grid grid-cols-2 gap-y-2 text-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2 text-sm">
                     <p className="text-muted-foreground">Name:</p>
-                    <p className="font-medium">{form.getValues().managerName}</p>
+                    <p className="font-medium sm:text-right">{form.getValues().managerName}</p>
                     <p className="text-muted-foreground">Email:</p>
-                    <p>{form.getValues().managerEmail}</p>
+                    <p className="break-all sm:text-right">{form.getValues().managerEmail}</p>
                     <p className="text-muted-foreground">Mobile:</p>
-                    <p>{form.getValues().managerMobile}</p>
+                    <p className="sm:text-right">{form.getValues().managerMobile}</p>
                   </div>
                 </div>
               </div>
@@ -575,22 +575,23 @@ Please activate your account by logging in with your Email and Temporary Passwor
             </div>
 
             {/* NAVIGATION BUTTONS */}
-            <div className="flex justify-between pt-6 border-t mt-8">
+            <div className="flex flex-col-reverse sm:flex-row justify-between gap-3 pt-6 border-t mt-8">
               <Button 
                 variant="outline" 
                 type="button" 
                 onClick={handleBack}
                 disabled={step === 1 || isSubmitting}
+                className="w-full sm:w-auto"
               >
                 Back
               </Button>
 
               {step < 4 ? (
-                <Button type="button" onClick={handleNext}>
+                <Button type="button" onClick={handleNext} className="w-full sm:w-auto">
                   Next Step
                 </Button>
               ) : (
-                <Button type="button" onClick={handleFinalSubmit} disabled={isSubmitting}>
+                <Button type="button" onClick={handleFinalSubmit} disabled={isSubmitting} className="w-full sm:w-auto">
                   {isSubmitting ? "Creating..." : "Confirm & Create Madrassa"}
                   {!isSubmitting && <Save className="w-4 h-4 ml-2" />}
                 </Button>

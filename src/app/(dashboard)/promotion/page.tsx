@@ -19,7 +19,7 @@ import { promotionService } from "@/features/promotion/services/promotionService
 import { AcademicYear, Class, Exam, Promotion } from "@/types/schema";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { ArchiveRestore, CheckCircle2, RotateCcw } from "lucide-react";
+import { ArchiveRestore, CheckCircle2, RotateCcw, Loader2 } from "lucide-react";
 
 const formSchema = z.object({
   academicYearId: z.string().min(1, "Academic Year is required"),
@@ -66,7 +66,8 @@ export default function PromotionSelectionPage() {
     setRollingBack(id);
     try {
       await promotionService.validateRollbackAllowed(id);
-      await promotionService.rollbackPromotion(id, userData!.uid);
+      const userId = userData?.id || userData?.uid || "SYSTEM";
+      await promotionService.rollbackPromotion(id, userId);
       toast.success("Promotion successfully rolled back");
       await loadPromotions();
     } catch (e: any) {
@@ -123,9 +124,9 @@ export default function PromotionSelectionPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto py-8">
+    <div className="max-w-4xl mx-auto pb-10">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight">Promotions & Alumni</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Promotions & Alumni</h1>
         <p className="text-muted-foreground text-sm mt-1">Initiate end-of-year promotions or view past promotion history.</p>
       </div>
 
@@ -198,6 +199,7 @@ export default function PromotionSelectionPage() {
 
             <div className="flex justify-end pt-4">
               <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 View Candidates
               </Button>
             </div>
@@ -213,63 +215,69 @@ export default function PromotionSelectionPage() {
             </CardHeader>
             <CardContent>
               {loadingPromotions ? (
-                <div className="py-8 text-center text-muted-foreground">Loading history...</div>
+                <div className="py-12 flex flex-col items-center justify-center text-muted-foreground">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary mb-2" />
+                  <span className="text-sm font-medium">Loading history...</span>
+                </div>
               ) : promotions.length === 0 ? (
                 <div className="py-12 text-center text-muted-foreground">
                   <ArchiveRestore className="h-10 w-10 mx-auto mb-3 opacity-30" />
                   <p>No promotion history found.</p>
                 </div>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Classes</TableHead>
-                      <TableHead>Total Students</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {promotions.map(p => {
-                      const fromCls = classes.find(c => c.id === p.fromClassId)?.name || "Unknown Class";
-                      const toCls = p.toClassId ? classes.find(c => c.id === p.toClassId)?.name || "Unknown Class" : "None";
-                      const dateStr = (p.processedAt as any)?.toDate ? format((p.processedAt as any).toDate(), "dd MMM yyyy, hh:mm a") : "-";
-                      
-                      return (
-                        <TableRow key={p.id}>
-                          <TableCell className="text-sm">{dateStr}</TableCell>
-                          <TableCell>
-                            <div className="text-sm font-medium">{fromCls}</div>
-                            <div className="text-xs text-muted-foreground">Promoted to: {toCls}</div>
-                          </TableCell>
-                          <TableCell className="text-sm">
-                            <span className="font-semibold">{p.totalStudents}</span>
-                            <div className="text-xs text-muted-foreground mt-0.5 space-x-2">
-                              <span>P: {p.promotedCount}</span>
-                              <span>D: {p.detainedCount}</span>
-                              <span>A: {p.alumniCount}</span>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            {p.status === "COMPLETED" ? (
-                              <Badge className="bg-green-100 text-green-800 hover:bg-green-100"><CheckCircle2 className="h-3 w-3 mr-1"/> Completed</Badge>
-                            ) : (
-                              <Badge variant="destructive"><RotateCcw className="h-3 w-3 mr-1"/> Rolled Back</Badge>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {p.status === "COMPLETED" && (
-                              <Button variant="outline" size="sm" onClick={() => handleRollback(p.id!)} disabled={rollingBack === p.id}>
-                                {rollingBack === p.id ? "Rolling back..." : "Rollback"}
-                              </Button>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
+                <div className="overflow-x-auto">
+                  <Table className="min-w-[650px]">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Classes</TableHead>
+                        <TableHead>Total Students</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {promotions.map(p => {
+                        const fromCls = classes.find(c => c.id === p.fromClassId)?.name || "Unknown Class";
+                        const toCls = p.toClassId ? classes.find(c => c.id === p.toClassId)?.name || "Unknown Class" : "None";
+                        const dateStr = (p.processedAt as any)?.toDate ? format((p.processedAt as any).toDate(), "dd MMM yyyy, hh:mm a") : "-";
+                        
+                        return (
+                          <TableRow key={p.id}>
+                            <TableCell className="text-sm">{dateStr}</TableCell>
+                            <TableCell>
+                              <div className="text-sm font-medium">{fromCls}</div>
+                              <div className="text-xs text-muted-foreground">Promoted to: {toCls}</div>
+                            </TableCell>
+                            <TableCell className="text-sm">
+                              <span className="font-semibold">{p.totalStudents}</span>
+                              <div className="text-xs text-muted-foreground mt-0.5 space-x-2">
+                                <span>P: {p.promotedCount}</span>
+                                <span>D: {p.detainedCount}</span>
+                                <span>A: {p.alumniCount}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              {p.status === "COMPLETED" ? (
+                                <Badge className="bg-green-100 text-green-800 dark:bg-green-950/40 dark:text-green-400 border-0"><CheckCircle2 className="h-3 w-3 mr-1"/> Completed</Badge>
+                              ) : (
+                                <Badge variant="destructive"><RotateCcw className="h-3 w-3 mr-1"/> Rolled Back</Badge>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {p.status === "COMPLETED" && (
+                                <Button variant="outline" size="sm" onClick={() => handleRollback(p.id!)} disabled={rollingBack === p.id}>
+                                  {rollingBack === p.id && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                                  {rollingBack === p.id ? "Rolling back..." : "Rollback"}
+                                </Button>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
               )}
             </CardContent>
           </Card>

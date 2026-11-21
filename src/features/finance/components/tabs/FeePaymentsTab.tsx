@@ -13,7 +13,7 @@ import { useAuthStore } from "@/stores/authStore";
 import { FeePayment } from "@/types/schema";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, Ban, DollarSign, Activity, AlertCircle, Download, Printer } from "lucide-react";
+import { MoreHorizontal, Ban, DollarSign, Activity, AlertCircle, Download, Printer, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency } from "@/utils/format";
@@ -104,7 +104,16 @@ export function FeePaymentsTab() {
         if (type === "EXPENSE" || type === "DONATION") {
           return <div className="text-muted-foreground text-sm">{(row.original as any).remarks || "-"}</div>;
         }
-        return <div>{categoriesMap[row.getValue("feeCategoryId") as string] || "Unknown"}</div>;
+        const feeName = (row.original as any).feeName;
+        const categoryName = categoriesMap[row.getValue("feeCategoryId") as string] || "Unknown";
+        return (
+          <div>
+            <div className="font-medium text-sm">{feeName || categoryName}</div>
+            {feeName && categoryName !== feeName && (
+              <div className="text-xs text-muted-foreground">{categoryName}</div>
+            )}
+          </div>
+        );
       }
     },
     {
@@ -171,6 +180,7 @@ export function FeePaymentsTab() {
       "Date": typeof (p.paymentDate as any)?.toDate === 'function' ? format((p.paymentDate as any).toDate(), "dd MMM yyyy") : "-",
       "Type": (p as any).transactionType || "FEE",
       "Student ID": p.studentId,
+      "Fee / Month": (p as any).feeName || categoriesMap[p.feeCategoryId] || p.feeCategoryId,
       "Category": categoriesMap[p.feeCategoryId] || p.feeCategoryId,
       "Amount": p.amount,
       "Method": p.paymentMethod,
@@ -191,7 +201,14 @@ export function FeePaymentsTab() {
     });
   }, [payments, filterStatus, filterType, searchTerm]);
 
-  if (loading) return <div className="py-12 text-center text-muted-foreground animate-pulse">Loading payment history...</div>;
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
+        <Loader2 className="h-8 w-8 animate-spin text-primary mb-2" />
+        <span className="text-sm font-medium">Loading payment history...</span>
+      </div>
+    );
+  }
 
   const feePayments = payments.filter(p => !((p as any).transactionType) || (p as any).transactionType === "FEE");
   const recentCollected = feePayments.filter(p => p.status === "ACTIVE").reduce((sum, p) => sum + p.amount, 0);

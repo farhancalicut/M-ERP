@@ -116,16 +116,19 @@ export default function AttendanceMarkingPage({ params }: { params: { classId: s
 
   const handleSaveDraft = async (records: Record<string, DailyAttendanceRecord>) => {
     if (!user || !attendance) return;
+    const userId = user.uid || (user as any).id || "SYSTEM";
     try {
       setIsSubmitting(true);
       await attendanceService.saveDraft(
         params.classId,
         dateStr,
         records,
-        user.uid,
+        userId,
         user.role
       );
-      toast.success("Draft saved successfully");
+      toast.success("Draft saved successfully", {
+        description: "Attendance draft has been saved.",
+      });
       // Update local state
       setAttendance(prev => prev ? { ...prev, attendance: records } : null);
     } catch (error: unknown) {
@@ -137,36 +140,36 @@ export default function AttendanceMarkingPage({ params }: { params: { classId: s
 
   const handleSubmit = async (records: Record<string, DailyAttendanceRecord>) => {
     if (!user || !attendance) return;
+    const userId = user.uid || (user as any).id || "SYSTEM";
     try {
       setIsSubmitting(true);
       await attendanceService.submitAttendance(
         params.classId,
         dateStr,
         records,
-        user.uid,
+        userId,
         user.role
       );
-      toast.success("Attendance submitted successfully");
-      
-      // Reload completely to update counts and status
-      const updated = await attendanceService.getAttendance(madrassaId!, params.classId, dateStr);
-      setAttendance(updated);
+      toast.success("Attendance submitted successfully", {
+        description: cls?.name ? `Attendance recorded for ${cls.name}.` : "Attendance has been recorded.",
+      });
+      router.push(`/attendance?date=${dateStr}`);
     } catch (error: unknown) {
       toast.error((error instanceof Error ? error.message : "") || "Failed to submit attendance");
-    } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleToggleLock = async () => {
     if (!user || !attendance) return;
+    const userId = user.uid || (user as any).id || "SYSTEM";
     try {
       setIsSubmitting(true);
       if (isLocked) {
-        await attendanceService.unlockAttendance(params.classId, dateStr, user.uid, user.role);
+        await attendanceService.unlockAttendance(params.classId, dateStr, userId, user.role);
         toast.success("Attendance unlocked");
       } else {
-        await attendanceService.lockAttendance(params.classId, dateStr, user.uid, user.role);
+        await attendanceService.lockAttendance(params.classId, dateStr, userId, user.role);
         toast.success("Attendance locked");
       }
       setLockDialogOpen(false);
@@ -182,36 +185,43 @@ export default function AttendanceMarkingPage({ params }: { params: { classId: s
 
   if (loading) {
     return (
-      <div className="space-y-6">
-        <Skeleton className="h-10 w-[200px]" />
-        <Skeleton className="h-[400px] w-full" />
+      <div className="space-y-6 max-w-7xl mx-auto py-6">
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-9 w-20 rounded-xl" />
+          <Skeleton className="h-9 w-48 rounded-xl" />
+        </div>
+        <Skeleton className="h-[400px] w-full rounded-xl" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <Button variant="outline" size="sm" asChild>
-          <Link href="/attendance">
-            <ArrowLeftIcon className="w-4 h-4 mr-2" /> Back
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Attendance: {cls?.name}</h1>
-          <p className="text-muted-foreground">{format(parseISO(dateStr), 'EEEE, MMMM d, yyyy')}</p>
+    <div className="space-y-6 max-w-7xl mx-auto pb-10">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Button variant="outline" size="sm" asChild className="rounded-xl">
+            <Link href={`/attendance?date=${dateStr}`}>
+              <ArrowLeftIcon className="w-4 h-4 mr-1.5" /> Back
+            </Link>
+          </Button>
+          <div>
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight">Attendance: {cls?.name}</h1>
+            <p className="text-xs sm:text-sm text-muted-foreground">{format(parseISO(dateStr), 'EEEE, MMMM d, yyyy')}</p>
+          </div>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex items-center gap-2 self-start sm:self-auto">
           {attendance && <AttendanceStatusBadge status={attendance.status} />}
           {isPrincipalOrAdmin && attendance && (
             <Button 
+              size="sm"
               variant={isLocked ? "default" : "destructive"} 
               onClick={() => setLockDialogOpen(true)}
+              className="rounded-xl"
             >
               {isLocked ? (
-                <><UnlockIcon className="w-4 h-4 mr-2" /> Unlock</>
+                <><UnlockIcon className="w-4 h-4 mr-1.5" /> Unlock</>
               ) : (
-                <><LockIcon className="w-4 h-4 mr-2" /> Lock</>
+                <><LockIcon className="w-4 h-4 mr-1.5" /> Lock</>
               )}
             </Button>
           )}

@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { homeworkService } from "@/features/academic/services/homeworkService";
 import { studentService } from "@/features/students/services/studentService";
 import { ParentStudentSwitcher } from "@/components/shared/ParentStudentSwitcher";
-import { DataTable } from "@/components/table/DataTable";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Eye } from "lucide-react";
+import { Eye, BookOpen, Loader2, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { Student, Homework } from "@/types/schema";
 import { useAuth } from "@/hooks/useAuth";
+import { format } from "date-fns";
 
 export default function ParentHomeworkPage() {
   const { userData, currentAcademicYear } = useAuth();
@@ -33,13 +35,14 @@ export default function ParentHomeworkPage() {
       setLoading(false);
     }
   }, [userData]);
+
   useEffect(() => {
     if (selectedStudentId && userData?.madrassaId && currentAcademicYear?.id) {
       setLoading(true);
-      const student = students.find(s => s.id === selectedStudentId);
+      const student = students.find(s => s.studentId === selectedStudentId || s.id === selectedStudentId);
       if (student) {
         homeworkService.getHomeworks(
-          userData.madrassaId, 
+          userData.madrassaId,
           currentAcademicYear.id,
           { classId: student.classId, status: "PUBLISHED" }
         ).then(res => {
@@ -55,63 +58,99 @@ export default function ParentHomeworkPage() {
     }
   }, [selectedStudentId, students, userData, currentAcademicYear]);
 
-  const columns = [
-    {
-      header: "Title",
-      accessorKey: "title",
-      cell: ({ row }: any) => <div className="font-medium">{row.original.title}</div>
-    },
-    {
-      header: "Due Date",
-      accessorKey: "dueDate",
-      cell: ({ row }: any) => row.original.dueDate ? new Date(row.original.dueDate.seconds * 1000).toLocaleDateString() : "-"
-    },
-    {
-      header: "Action",
-      id: "actions",
-      cell: ({ row }: any) => (
-        <Button variant="outline" size="sm" asChild>
-          <Link href={`/parent/homework/${row.original.id}?studentId=${selectedStudentId}`}>
-            <Eye className="mr-2 h-4 w-4" /> View / Submit
-          </Link>
-        </Button>
-      )
-    }
-  ];
-
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Homework</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
+            <BookOpen className="h-6 w-6 text-primary" />
+            Homework
+          </h1>
+          <p className="text-muted-foreground text-sm mt-1">
             View and submit your children&apos;s homework.
           </p>
         </div>
-        <ParentStudentSwitcher 
-          students={students} 
-          selectedStudentId={selectedStudentId} 
-          onStudentChange={setSelectedStudentId} 
+        <ParentStudentSwitcher
+          students={students}
+          selectedStudentId={selectedStudentId}
+          onStudentChange={setSelectedStudentId}
           disabled={loading}
         />
       </div>
 
-      <div className="bg-card border rounded-lg overflow-hidden">
-        {students.length === 0 && !loading ? (
-          <div className="p-8 text-center text-muted-foreground">No active students found.</div>
-        ) : (
-          loading ? (
-            <div className="h-48 flex justify-center items-center">Loading...</div>
-          ) : (
-            <DataTable
-              columns={columns as any}
-              data={homeworks}
-              searchKey="title"
-              hideActions={true}
-            />
-          )
-        )}
-      </div>
+      {/* Content */}
+      {students.length === 0 && !loading ? (
+        <Card>
+          <CardContent className="py-12 text-center text-muted-foreground">
+            <BookOpen className="h-10 w-10 mx-auto mb-3 opacity-30" />
+            <p className="text-sm">No active students found.</p>
+          </CardContent>
+        </Card>
+      ) : loading ? (
+        <div className="flex flex-col items-center justify-center py-16 gap-3">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-muted-foreground text-sm">Loading homework...</p>
+        </div>
+      ) : homeworks.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center text-muted-foreground">
+            <CheckCircle2 className="h-10 w-10 mx-auto mb-3 text-emerald-400" />
+            <p className="font-medium">All caught up!</p>
+            <p className="text-sm mt-1">No pending homework assignments found.</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {homeworks.map((hw: any) => {
+            const dueMs = hw.dueDate?.toMillis ? hw.dueDate.toMillis() : hw.dueDate ? new Date(hw.dueDate).getTime() : null;
+            const daysLeft = dueMs ? Math.ceil((dueMs - Date.now()) / 86400000) : null;
+            const isOverdue = daysLeft !== null && daysLeft < 0;
+
+            return (
+              <Card key={hw.id} className="hover:shadow-md transition-shadow">
+                <CardHeader className="pb-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <CardTitle className="text-sm font-semibold leading-snug line-clamp-2">{hw.title}</CardTitle>
+                    {daysLeft !== null && (
+                      <Badge
+                        variant="outline"
+                        className={`shrink-0 text-xs font-semibold border-0 ${
+                          isOverdue
+                            ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                            : daysLeft <= 1
+                            ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+                            : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        {isOverdue ? "Overdue" : daysLeft === 0 ? "Due today" : daysLeft === 1 ? "Due tomorrow" : `${daysLeft}d left`}
+                      </Badge>
+                    )}
+                  </div>
+                  {hw.subject && (
+                    <CardDescription className="mt-1 text-xs">{hw.subject}</CardDescription>
+                  )}
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <div className="flex items-center justify-between">
+                    {dueMs && (
+                      <p className="text-xs text-muted-foreground">
+                        Due: {format(new Date(dueMs), "dd MMM yyyy")}
+                      </p>
+                    )}
+                    <Button variant="outline" size="sm" asChild className="gap-1.5 ml-auto">
+                      <Link href={`/parent/homework/${hw.id}?studentId=${selectedStudentId}`}>
+                        <Eye className="h-3.5 w-3.5" />
+                        View / Submit
+                      </Link>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

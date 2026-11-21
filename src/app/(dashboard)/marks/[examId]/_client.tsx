@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Users } from "lucide-react";
+import { ArrowLeft, Users, Loader2, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Exam, Class } from "@/types/schema";
 import { examService } from "@/features/exams/services/examService";
@@ -53,45 +53,56 @@ export default function MarksClassSelectorPage({ params }: { params: { examId: s
   }, [userData?.madrassaId, params.examId, userData?.role]);
 
   if (loading) {
-    return <div className="p-12 text-center text-muted-foreground">Loading classes...</div>;
+    return (
+      <div className="py-16 flex flex-col items-center justify-center gap-2 text-center">
+        <Loader2 className="h-7 w-7 animate-spin text-primary" />
+        <p className="text-sm text-muted-foreground">Loading classes...</p>
+      </div>
+    );
   }
 
   if (!exam) return null;
 
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => router.push("/marks")}>
-          <ArrowLeft className="h-4 w-4" />
+    <div className="space-y-6 pb-10 max-w-7xl mx-auto">
+      <div className="flex items-center gap-3">
+        <Button variant="outline" size="sm" asChild className="rounded-xl">
+          <Link href="/marks">
+            <ArrowLeft className="h-4 w-4 mr-1.5" /> Back
+          </Link>
         </Button>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Select Class</h1>
-          <p className="text-muted-foreground">{exam.name} - Marks Entry</p>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Select Class</h1>
+          <p className="text-xs sm:text-sm text-muted-foreground">{exam.name} — Select a class to enter marks</p>
         </div>
       </div>
 
       {classes.length === 0 ? (
-        <div className="bg-card text-card-foreground rounded-lg border shadow-sm p-12 text-center text-muted-foreground">
-          No applicable classes found for this exam or you do not have permission.
+        <div className="bg-card text-card-foreground rounded-xl border border-dashed p-12 text-center">
+          <BookOpen className="h-10 w-10 text-muted-foreground mx-auto mb-3 opacity-30" />
+          <h2 className="text-base font-semibold text-foreground">No Classes Available</h2>
+          <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
+            No applicable classes found for this exam or you do not have permission to grade these classes.
+          </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {classes.map(cls => (
-            <Card key={cls.id} className="hover:border-primary/50 transition-colors">
+            <Card key={cls.id} className="hover:border-primary/50 transition-colors rounded-xl flex flex-col">
               <CardHeader className="pb-2">
-                <CardTitle className="text-xl flex items-center justify-between">
-                  {cls.name}
-                  <Users className="h-5 w-5 text-muted-foreground" />
+                <CardTitle className="text-lg flex items-center justify-between">
+                  <span>{cls.name}</span>
+                  <Users className="h-4 w-4 text-muted-foreground" />
                 </CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="text-sm text-muted-foreground">
-                  Capacity: {cls.capacity} | Current: {cls.currentStrength}
+              <CardContent className="flex-1">
+                <div className="text-xs text-muted-foreground">
+                  Capacity: {cls.capacity || "-"} | Current: {cls.currentStrength || "-"}
                 </div>
               </CardContent>
-              <CardFooter className="pt-2">
+              <CardFooter className="pt-3 border-t">
                 <Link href={`/marks/${exam.id}/${cls.id}`} className="w-full">
-                  <Button className="w-full" variant="outline">
+                  <Button className="w-full rounded-xl" variant="outline">
                     Enter Marks
                   </Button>
                 </Link>

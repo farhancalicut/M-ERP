@@ -98,11 +98,11 @@ export default function AlumniDirectoryPage() {
   }
 
   return (
-    <div className="py-6 space-y-6">
-      <div className="flex justify-between items-center">
+    <div className="space-y-5 pb-10 max-w-7xl mx-auto">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Alumni Directory</h1>
-          <p className="text-muted-foreground">Manage graduated students and their accounts.</p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Alumni Directory</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Manage graduated students and their accounts.</p>
         </div>
         <DonationSettingsDialog />
       </div>
@@ -117,7 +117,7 @@ export default function AlumniDirectoryPage() {
           <Card>
             <CardContent className="pt-6">
               {loading ? (
-                 <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                 <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
               ) : (
                  <AlumniTable data={alumni} onRefresh={loadData} />
               )}

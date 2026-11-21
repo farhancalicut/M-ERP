@@ -117,6 +117,7 @@ export function RecordPaymentSheet({ isOpen, onClose, studentId, academicYearId 
 
     try {
       setIsSubmitting(true);
+      const userId = userData.id || userData.uid || "SYSTEM";
       await paymentService.collectPayment(
         userData.madrassaId,
         studentId,
@@ -126,7 +127,7 @@ export function RecordPaymentSheet({ isOpen, onClose, studentId, academicYearId 
         isDonation ? "DONATION" : selectedFee!.id as string,
         numAmount,
         paymentMethod as any,
-        userData.uid,
+        userId,
         userData.role,
         remarks,
         new Date(paymentDate)
@@ -143,7 +144,8 @@ export function RecordPaymentSheet({ isOpen, onClose, studentId, academicYearId 
   const canWaive = userData?.role === "MANAGEMENT" || userData?.role === "PRINCIPAL";
 
   const handleWaive = async () => {
-    if (!selectedFee || !userData?.uid) return;
+    const userId = userData?.id || userData?.uid;
+    if (!selectedFee || !userId) return;
     if (!waiverReason.trim()) { toast.error("Please provide a reason for the waiver."); return; }
     const wAmount = waiverAmount ? parseFloat(waiverAmount) : undefined;
     try {
@@ -152,7 +154,7 @@ export function RecordPaymentSheet({ isOpen, onClose, studentId, academicYearId 
         studentId,
         academicYearId,
         selectedFee.id as string,
-        userData.uid,
+        userId,
         waiverReason,
         wAmount
       );

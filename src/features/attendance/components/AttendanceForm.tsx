@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { Attendance, DailyAttendanceRecord } from "@/types/schema";
 import { Student } from "@/features/students/types";
@@ -8,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
-import { CheckIcon, XIcon, UserMinusIcon, SaveIcon, SendIcon } from "lucide-react";
+import { CheckIcon, XIcon, UserMinusIcon, SaveIcon, SendIcon, Loader2 } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import { serverTimestamp, Timestamp } from "firebase/firestore";
 
@@ -28,6 +29,7 @@ interface FormValues {
 export function AttendanceForm({ attendance, students, onSaveDraft, onSubmit, isSubmitting, disabled }: AttendanceFormProps) {
   const { userData } = useAuthStore();
   const user = userData;
+  const [activeAction, setActiveAction] = useState<'DRAFT' | 'SUBMIT' | null>(null);
 
   // Initialize form with existing records
   const defaultValues: FormValues = {
@@ -47,26 +49,31 @@ export function AttendanceForm({ attendance, students, onSaveDraft, onSubmit, is
   });
 
   const handleAction = async (action: 'DRAFT' | 'SUBMIT') => {
-    const values = getValues();
-    const finalRecords: Record<string, DailyAttendanceRecord> = {};
-    
-    students.forEach(student => {
-      const formVal = values.records[student.studentId];
-      const existing = attendance.attendance[student.studentId];
+    try {
+      setActiveAction(action);
+      const values = getValues();
+      const finalRecords: Record<string, DailyAttendanceRecord> = {};
       
-      finalRecords[student.studentId] = {
-        status: formVal?.status || "PRESENT",
-        remarks: formVal?.remarks || "",
-        markedBy: existing?.markedBy || user?.uid || "SYSTEM",
-        updatedBy: user?.uid || "SYSTEM",
-        updatedAt: serverTimestamp() as unknown as Timestamp,
-      };
-    });
+      students.forEach(student => {
+        const formVal = values.records[student.studentId];
+        const existing = attendance.attendance[student.studentId];
+        
+        finalRecords[student.studentId] = {
+          status: formVal?.status || "PRESENT",
+          remarks: formVal?.remarks || "",
+          markedBy: existing?.markedBy || user?.uid || "SYSTEM",
+          updatedBy: user?.uid || "SYSTEM",
+          updatedAt: serverTimestamp() as unknown as Timestamp,
+        };
+      });
 
-    if (action === 'DRAFT') {
-      await onSaveDraft(finalRecords);
-    } else {
-      await onSubmit(finalRecords);
+      if (action === 'DRAFT') {
+        await onSaveDraft(finalRecords);
+      } else {
+        await onSubmit(finalRecords);
+      }
+    } finally {
+      setActiveAction(null);
     }
   };
 
@@ -89,27 +96,27 @@ export function AttendanceForm({ attendance, students, onSaveDraft, onSubmit, is
   return (
     <div className="space-y-6">
       {!disabled && (
-        <div className="flex flex-wrap gap-2 items-center justify-between bg-muted/50 p-3 rounded-lg border">
-          <div className="text-sm font-medium text-muted-foreground">Quick Actions</div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-muted/40 p-3 rounded-xl border">
+          <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Quick Actions</div>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => markAll("PRESENT")}>
-              <CheckIcon className="w-4 h-4 mr-2 text-green-600" /> Mark All Present
+            <Button type="button" variant="outline" size="sm" onClick={() => markAll("PRESENT")} className="rounded-lg h-8 text-xs">
+              <CheckIcon className="w-3.5 h-3.5 mr-1.5 text-emerald-600" /> Mark All Present
             </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => markAll("ABSENT")}>
-              <XIcon className="w-4 h-4 mr-2 text-red-600" /> Mark All Absent
+            <Button type="button" variant="outline" size="sm" onClick={() => markAll("ABSENT")} className="rounded-lg h-8 text-xs">
+              <XIcon className="w-3.5 h-3.5 mr-1.5 text-rose-600" /> Mark All Absent
             </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => markAll("LEAVE")}>
-              <UserMinusIcon className="w-4 h-4 mr-2 text-yellow-600" /> Mark All Leave
+            <Button type="button" variant="outline" size="sm" onClick={() => markAll("LEAVE")} className="rounded-lg h-8 text-xs">
+              <UserMinusIcon className="w-3.5 h-3.5 mr-1.5 text-amber-600" /> Mark All Leave
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={resetAll}>
+            <Button type="button" variant="ghost" size="sm" onClick={resetAll} className="rounded-lg h-8 text-xs">
               Reset
             </Button>
           </div>
         </div>
       )}
 
-      <div className="rounded-md border bg-card overflow-hidden">
-        <Table>
+      <div className="rounded-xl border bg-card overflow-x-auto shadow-xs">
+        <Table className="min-w-[580px]">
           <TableHeader>
             <TableRow className="bg-muted/50">
               <TableHead className="w-[50px]">#</TableHead>
@@ -123,7 +130,7 @@ export function AttendanceForm({ attendance, students, onSaveDraft, onSubmit, is
               <TableRow key={student.studentId}>
                 <TableCell className="font-medium text-muted-foreground">{index + 1}</TableCell>
                 <TableCell>
-                  <div className="font-medium">{student.name}</div>
+                  <div className="font-medium text-foreground">{student.name}</div>
                   <div className="text-xs text-muted-foreground">{student.studentId}</div>
                 </TableCell>
                 <TableCell>
@@ -138,15 +145,15 @@ export function AttendanceForm({ attendance, students, onSaveDraft, onSubmit, is
                         className="flex gap-4"
                       >
                         <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="PRESENT" id={`p-${student.studentId}`} className="text-green-600" />
+                          <RadioGroupItem value="PRESENT" id={`p-${student.studentId}`} className="text-emerald-600" />
                           <Label htmlFor={`p-${student.studentId}`} className="cursor-pointer text-sm font-normal">Present</Label>
                         </div>
                         <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="ABSENT" id={`a-${student.studentId}`} className="text-red-600" />
+                          <RadioGroupItem value="ABSENT" id={`a-${student.studentId}`} className="text-rose-600" />
                           <Label htmlFor={`a-${student.studentId}`} className="cursor-pointer text-sm font-normal">Absent</Label>
                         </div>
                         <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="LEAVE" id={`l-${student.studentId}`} className="text-yellow-600" />
+                          <RadioGroupItem value="LEAVE" id={`l-${student.studentId}`} className="text-amber-600" />
                           <Label htmlFor={`l-${student.studentId}`} className="cursor-pointer text-sm font-normal">Leave</Label>
                         </div>
                         <div className="flex items-center space-x-2">
@@ -166,7 +173,7 @@ export function AttendanceForm({ attendance, students, onSaveDraft, onSubmit, is
                         {...field}
                         placeholder="Optional remarks..."
                         disabled={disabled || isSubmitting}
-                        className="h-8 text-sm"
+                        className="h-8 text-sm rounded-lg"
                       />
                     )}
                   />
@@ -185,23 +192,43 @@ export function AttendanceForm({ attendance, students, onSaveDraft, onSubmit, is
       </div>
 
       {!disabled && (
-        <div className="flex justify-end gap-3 pt-4 border-t">
+        <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-4 border-t">
           <Button 
             type="button" 
             variant="outline" 
             onClick={() => handleAction('DRAFT')}
             disabled={isSubmitting}
+            className="w-full sm:w-auto rounded-xl"
           >
-            <SaveIcon className="w-4 h-4 mr-2" />
-            Save Draft
+            {isSubmitting && activeAction === 'DRAFT' ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Saving Draft...
+              </>
+            ) : (
+              <>
+                <SaveIcon className="w-4 h-4 mr-2" />
+                Save Draft
+              </>
+            )}
           </Button>
           <Button 
             type="button" 
             onClick={() => handleAction('SUBMIT')}
             disabled={isSubmitting}
+            className="w-full sm:w-auto rounded-xl"
           >
-            <SendIcon className="w-4 h-4 mr-2" />
-            Submit Attendance
+            {isSubmitting && activeAction === 'SUBMIT' ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Submitting...
+              </>
+            ) : (
+              <>
+                <SendIcon className="w-4 h-4 mr-2" />
+                Submit Attendance
+              </>
+            )}
           </Button>
         </div>
       )}

@@ -210,30 +210,32 @@ export function FinanceSummaryTab() {
       {/* Monthly Table */}
       <Card>
         <CardContent className="p-0">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b bg-muted/50">
-                <th className="text-left p-3 font-semibold">Month</th>
-                <th className="text-right p-3 font-semibold text-green-700">Fee Income</th>
-                <th className="text-right p-3 font-semibold text-rose-600">Donations</th>
-                <th className="text-right p-3 font-semibold text-red-600">Expenses</th>
-                <th className="text-right p-3 font-semibold">Net</th>
-              </tr>
-            </thead>
-            <tbody>
-              {monthlyStats.map(m => (
-                <tr key={m.month} className="border-b hover:bg-muted/20">
-                  <td className="p-3 font-medium">{m.month}</td>
-                  <td className="p-3 text-right text-green-700">Rs.{m.income.toLocaleString("en-IN")}</td>
-                  <td className="p-3 text-right text-rose-600">Rs.{m.donations.toLocaleString("en-IN")}</td>
-                  <td className="p-3 text-right text-red-600">Rs.{m.expenses.toLocaleString("en-IN")}</td>
-                  <td className={`p-3 text-right font-bold ${m.net >= 0 ? "text-teal-700 dark:text-teal-400" : "text-red-600"}`}>
-                    {m.net >= 0 ? "+" : ""}Rs.{m.net.toLocaleString("en-IN")}
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm min-w-[500px]">
+              <thead>
+                <tr className="border-b bg-muted/50">
+                  <th className="text-left p-3 font-semibold">Month</th>
+                  <th className="text-right p-3 font-semibold text-green-700 dark:text-green-400">Fee Income</th>
+                  <th className="text-right p-3 font-semibold text-rose-600 dark:text-rose-400">Donations</th>
+                  <th className="text-right p-3 font-semibold text-red-600 dark:text-red-400">Expenses</th>
+                  <th className="text-right p-3 font-semibold">Net</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {monthlyStats.map(m => (
+                  <tr key={m.month} className="border-b hover:bg-muted/20">
+                    <td className="p-3 font-medium">{m.month}</td>
+                    <td className="p-3 text-right text-green-700 dark:text-green-400 font-medium">Rs.{m.income.toLocaleString("en-IN")}</td>
+                    <td className="p-3 text-right text-rose-600 dark:text-rose-400 font-medium">Rs.{m.donations.toLocaleString("en-IN")}</td>
+                    <td className="p-3 text-right text-red-600 dark:text-red-400 font-medium">Rs.{m.expenses.toLocaleString("en-IN")}</td>
+                    <td className={`p-3 text-right font-bold ${m.net >= 0 ? "text-teal-700 dark:text-teal-400" : "text-red-600 dark:text-red-400"}`}>
+                      {m.net >= 0 ? "+" : ""}Rs.{m.net.toLocaleString("en-IN")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </CardContent>
       </Card>
 
@@ -242,26 +244,28 @@ export function FinanceSummaryTab() {
         <Card>
           <CardHeader><CardTitle className="text-base">Recent Fee Collections</CardTitle></CardHeader>
           <CardContent className="p-0">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b bg-muted/50">
-                  <th className="text-left p-3 font-semibold">Receipt</th>
-                  <th className="text-left p-3 font-semibold">Date</th>
-                  <th className="text-left p-3 font-semibold">Method</th>
-                  <th className="text-right p-3 font-semibold">Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentPayments.map(p => (
-                  <tr key={p.id} className="border-b hover:bg-muted/20">
-                    <td className="p-3 font-mono text-xs text-muted-foreground">{p.paymentNo}</td>
-                    <td className="p-3">{p.paymentDate?.toDate ? format(p.paymentDate.toDate(), "dd MMM yyyy") : "-"}</td>
-                    <td className="p-3 text-muted-foreground">{p.paymentMethod?.replace("_", " ")}</td>
-                    <td className="p-3 text-right font-semibold text-green-700">Rs.{p.amount.toLocaleString("en-IN")}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm min-w-[500px]">
+                <thead>
+                  <tr className="border-b bg-muted/50">
+                    <th className="text-left p-3 font-semibold">Receipt</th>
+                    <th className="text-left p-3 font-semibold">Date</th>
+                    <th className="text-left p-3 font-semibold">Method</th>
+                    <th className="text-right p-3 font-semibold">Amount</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {recentPayments.map(p => (
+                    <tr key={p.id} className="border-b hover:bg-muted/20">
+                      <td className="p-3 font-mono text-xs text-muted-foreground">{p.paymentNo}</td>
+                      <td className="p-3">{p.paymentDate?.toDate ? format(p.paymentDate.toDate(), "dd MMM yyyy") : "-"}</td>
+                      <td className="p-3 text-muted-foreground">{p.paymentMethod?.replace("_", " ")}</td>
+                      <td className="p-3 text-right font-semibold text-green-700 dark:text-green-400">Rs.{p.amount.toLocaleString("en-IN")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </CardContent>
         </Card>
       )}

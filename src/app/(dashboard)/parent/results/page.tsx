@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { academicYearService } from "@/features/academic/services/academicYearService";
 import { AcademicYear } from "@/types/schema";
-import { FileText, CheckCircle2, XCircle, ChevronDown, ChevronUp } from "lucide-react";
+import { FileText, CheckCircle2, XCircle, ChevronDown, ChevronUp, Loader2, Trophy, GraduationCap } from "lucide-react";
 import { format } from "date-fns";
 
 function ResultCard({ result, exam, studentId }: { result: Result; exam: Exam; studentId: string }) {
@@ -174,35 +174,47 @@ export default function ParentResultsPage() {
   if (userData?.role !== "PARENT") return null;
 
   return (
-    <div className="space-y-6 p-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Academic Results</h1>
-        <p className="text-muted-foreground">View examination results for your children</p>
-      </div>
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
+            <Trophy className="h-6 w-6 text-primary" />
+            Academic Results
+          </h1>
+          <p className="text-muted-foreground text-sm mt-1">View examination results for your children.</p>
+        </div>
 
-      <div className="flex items-center gap-3">
-        <span className="text-sm font-medium">Academic Year:</span>
-        <Select value={selectedYearId} onValueChange={setSelectedYearId}>
-          <SelectTrigger className="w-[240px]">
-            <SelectValue placeholder="Select Academic Year" />
-          </SelectTrigger>
-          <SelectContent>
-            {academicYears.map(yr => (
-              <SelectItem key={yr.id!} value={yr.id!}>{yr.name}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-medium text-muted-foreground whitespace-nowrap">Year:</span>
+          <Select value={selectedYearId} onValueChange={setSelectedYearId}>
+            <SelectTrigger className="w-full sm:w-[200px]">
+              <SelectValue placeholder="Select Academic Year" />
+            </SelectTrigger>
+            <SelectContent>
+              {academicYears.map(yr => (
+                <SelectItem key={yr.id!} value={yr.id!}>{yr.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {loading ? (
-        <div className="h-48 flex items-center justify-center text-muted-foreground">Loading results...</div>
+        <div className="flex flex-col items-center justify-center py-16 gap-3">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-muted-foreground text-sm">Loading results...</p>
+        </div>
       ) : children.length === 0 ? (
         <div className="bg-card rounded-lg border shadow-sm p-12 text-center text-muted-foreground">
-          No children found linked to your account.
+          <GraduationCap className="h-10 w-10 mx-auto mb-3 opacity-30" />
+          <p>No children found linked to your account.</p>
         </div>
       ) : results.length === 0 ? (
         <div className="bg-card rounded-lg border shadow-sm p-12 text-center text-muted-foreground">
-          No published results found for this academic year yet. Results will appear here once your school publishes them.
+          <Trophy className="h-10 w-10 mx-auto mb-3 opacity-30" />
+          <p className="font-medium">No results yet</p>
+          <p className="text-sm mt-1">Results will appear here once your school publishes them.</p>
         </div>
       ) : (
         <div className="space-y-8">

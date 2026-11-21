@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { studyMaterialService } from "@/features/academic/services/studyMaterialService";
 import { useAuthStore } from "@/stores/authStore";
 import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
+import { Plus, Sparkles, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { DataTable } from "@/components/table/DataTable";
 import { Badge } from "@/components/ui/badge";
@@ -15,18 +15,21 @@ export default function StudyMaterialListPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (userData?.madrassaId && currentAcademicYear?.id) {
+    const academicYearId = currentAcademicYear?.id || (userData as any)?.madrassa?.currentAcademicYear;
+    if (userData?.madrassaId && academicYearId) {
       studyMaterialService.getMaterials(
         userData.madrassaId, 
-        currentAcademicYear.id
+        academicYearId
       ).then(res => {
         setMaterials(res.materials);
+        setLoading(false);
+      }).catch(() => {
         setLoading(false);
       });
     } else if (userData) {
       setLoading(false);
     }
-  }, [userData]);
+  }, [userData, currentAcademicYear?.id]);
 
   const columns = [
     {
@@ -56,19 +59,27 @@ export default function StudyMaterialListPage() {
   ];
 
   if (loading) {
-    return <div className="py-12 text-center">Loading study materials...</div>;
+    return (
+      <div className="py-16 text-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-3" />
+        <p className="text-sm text-muted-foreground">Loading study materials...</p>
+      </div>
+    );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="space-y-6 pb-10 max-w-7xl mx-auto">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Study Materials</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
+            <Sparkles className="h-6 w-6 text-primary" />
+            Study Materials
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
             Manage notes, resources, and study files.
           </p>
         </div>
-        <Button asChild>
+        <Button asChild className="self-start sm:self-auto">
           <Link href="/study-materials/new">
             <Plus className="mr-2 h-4 w-4" /> Upload Material
           </Link>
@@ -76,21 +87,18 @@ export default function StudyMaterialListPage() {
       </div>
 
       <div className="bg-card border rounded-lg overflow-hidden">
-        {loading ? (
-          <div className="h-48 flex justify-center items-center">Loading...</div>
-        ) : (
-          <DataTable
-            columns={columns}
-            data={materials}
-            searchKey="title"
-            onDelete={async (id: string) => {
-              if (userData?.uid) {
-                await studyMaterialService.updateStatus(id, "ARCHIVED", userData.uid);
-                setMaterials(prev => prev.filter(h => h.id !== id));
-              }
-            }}
-          />
-        )}
+        <DataTable
+          columns={columns}
+          data={materials}
+          searchKey="title"
+          onDelete={async (id: string) => {
+            const userId = userData?.id || userData?.uid;
+            if (userId) {
+              await studyMaterialService.updateStatus(id, "ARCHIVED", userId);
+              setMaterials(prev => prev.filter(h => h.id !== id));
+            }
+          }}
+        />
       </div>
     </div>
   );

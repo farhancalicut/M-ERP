@@ -35,7 +35,7 @@ export default function AlumniProfilePage() {
   }, [params.id]);
 
   if (loading) {
-    return <div className="p-8 flex justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+    return <div className="p-8 flex justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   }
 
   if (!alumni) {
@@ -43,7 +43,7 @@ export default function AlumniProfilePage() {
   }
 
   return (
-    <div className="py-6 space-y-6">
+    <div className="space-y-6 pb-10 max-w-5xl mx-auto">
       <div className="flex items-center space-x-4">
         <Button variant="ghost" size="icon" onClick={() => router.back()}>
           <ArrowLeft className="h-5 w-5" />

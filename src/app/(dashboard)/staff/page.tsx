@@ -11,7 +11,7 @@ import { staffService } from "@/features/staff/services/staffService";
 import { useAuthStore } from "@/stores/authStore";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MoreHorizontal, Edit, Eye } from "lucide-react";
+import { MoreHorizontal, Edit, Eye, Loader2 } from "lucide-react";
 import { ConfigureSalaryModal } from "@/features/finance/components/ConfigureSalaryModal";
 
 import { classService } from "@/features/academic/services/classService";
@@ -74,7 +74,7 @@ export default function StaffPage() {
     {
       accessorKey: "role",
       header: "Role",
-      cell: ({ row }) => <Badge>{row.original.role}</Badge>
+      cell: ({ row }) => <Badge variant="secondary" className="font-semibold">{row.original.role}</Badge>
     },
     {
       id: "classes",
@@ -86,7 +86,7 @@ export default function StaffPage() {
         if (!user.assignedClassIds || user.assignedClassIds.length === 0) {
           return (
             <Link href="/settings/classes">
-              <Button variant="link" className="p-0 h-auto text-amber-600 font-medium">Assign Class</Button>
+              <Button variant="link" className="p-0 h-auto text-amber-600 dark:text-amber-400 font-medium">Assign Class</Button>
             </Link>
           );
         }
@@ -99,24 +99,26 @@ export default function StaffPage() {
       header: "Salary",
       cell: ({ row }) => {
         const user = row.original;
-        const sal = salaries[user.uid];
+        const uId = user.uid || (user as any).id;
+        const sal = salaries[uId];
         
         if (!sal || sal.baseSalary === undefined || sal.baseSalary === null || sal.baseSalary === 0) {
           return (
             <ConfigureSalaryModal 
               madrassaId={userData!.madrassaId}
-              userId={user.uid}
+              userId={uId}
               userName={user.displayName}
             />
           );
         }
-        return <span className="text-sm font-medium">₹{sal.baseSalary}</span>;
+        return <span className="text-sm font-medium">₹{sal.baseSalary.toLocaleString("en-IN")}</span>;
       }
     },
     {
       id: "actions",
       cell: ({ row }) => {
         const staff = row.original;
+        const sId = staff.uid || (staff as any).id;
         return (
           <div className="flex justify-end">
             <DropdownMenu>
@@ -129,13 +131,13 @@ export default function StaffPage() {
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <Link href={`/staff/${staff.uid}`}>
+                <Link href={`/staff/${sId}`}>
                   <DropdownMenuItem className="cursor-pointer">
                     <Eye className="mr-2 h-4 w-4" />
                     <span>View Details</span>
                   </DropdownMenuItem>
                 </Link>
-                <Link href={`/staff/${staff.uid}/edit`}>
+                <Link href={`/staff/${sId}/edit`}>
                   <DropdownMenuItem className="cursor-pointer">
                     <Edit className="mr-2 h-4 w-4" />
                     <span>Edit Staff</span>
@@ -144,7 +146,7 @@ export default function StaffPage() {
                 {userData?.madrassaId && (
                   <ConfigureSalaryModal 
                     madrassaId={userData.madrassaId}
-                    userId={staff.uid}
+                    userId={sId}
                     userName={staff.displayName}
                     asDropdownItem
                   />
@@ -158,29 +160,32 @@ export default function StaffPage() {
   ];
 
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6 pb-10 max-w-7xl mx-auto">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Staff Management</h1>
-          <p className="text-muted-foreground">Manage your institution's staff members</p>
+          <h1 className="text-3xl font-bold tracking-tight">Staff Management</h1>
+          <p className="text-muted-foreground mt-1">Manage your institution's staff members and role assignments.</p>
         </div>
         <Link href="/staff/new">
-          <Button>
+          <Button className="font-semibold shadow-xs">
             <Plus className="mr-2 h-4 w-4" />
             Onboard Staff
           </Button>
         </Link>
       </div>
 
-      <div className="bg-card text-card-foreground rounded-lg border shadow-sm p-4">
+      <div className="bg-card text-card-foreground rounded-xl border shadow-sm p-4">
         {loading ? (
-          <div className="h-48 flex items-center justify-center">Loading...</div>
+          <div className="h-48 flex flex-col items-center justify-center text-muted-foreground">
+            <Loader2 className="h-8 w-8 animate-spin text-primary mb-2" />
+            <span className="text-sm font-medium">Loading staff members...</span>
+          </div>
         ) : (
           <DataTable 
             columns={columns} 
             data={data} 
-            searchKey="email" 
-            searchPlaceholder="Search staff by email..." 
+            searchKey="displayName" 
+            searchPlaceholder="Search staff by name..." 
           />
         )}
       </div>

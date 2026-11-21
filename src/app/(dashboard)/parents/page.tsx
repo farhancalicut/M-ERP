@@ -8,7 +8,7 @@ import { Parent, Student } from "@/features/students/types";
 import { useAuthStore } from "@/stores/authStore";
 import { RoleGuard } from "@/features/auth/components/RoleGuard";
 import { Input } from "@/components/ui/input";
-import { Search } from "lucide-react";
+import { Search, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 export default function ParentsPage() {
@@ -51,11 +51,12 @@ export default function ParentsPage() {
   }, [fetchParents, searchTerm]);
 
   const handleDelete = async (parentId: string) => {
-    if (!userData?.id || !userData?.madrassaId) return;
+    const userId = userData?.id || userData?.uid;
+    if (!userId || !userData?.madrassaId) return;
     
     if (confirm("Are you sure you want to delete this parent?")) {
       try {
-        await parentService.softDeleteParent(parentId, userData.id);
+        await parentService.softDeleteParent(parentId, userId);
         toast.success("Parent deleted successfully");
         fetchParents(searchTerm); // Refresh
       } catch (error: any) {
@@ -66,28 +67,28 @@ export default function ParentsPage() {
 
   return (
     <RoleGuard allowedRoles={["MANAGEMENT", "PRINCIPAL"]}>
-      <div className="p-6 space-y-6">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="space-y-6 pb-10 max-w-7xl mx-auto">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Parents</h1>
-            <p className="text-muted-foreground mt-1">Manage parent and guardian profiles.</p>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Parents</h1>
+            <p className="text-sm text-muted-foreground mt-0.5">Manage parent and guardian profiles.</p>
           </div>
-        </div>
-
-        <div className="bg-card p-4 rounded-xl border flex items-center gap-4">
-          <div className="relative flex-1 max-w-md">
+          <div className="relative w-full sm:w-72">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input 
-              placeholder="Search by name or mobile..." 
+            <Input
+              placeholder="Search by name or mobile..."
               className="pl-9"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
         </div>
-        
+
         {loading ? (
-          <div className="py-8 text-center text-muted-foreground">Loading parents...</div>
+          <div className="py-16 text-center">
+            <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-3" />
+            <p className="text-sm text-muted-foreground">Loading parents...</p>
+          </div>
         ) : (
           <ParentTable data={parents} students={students} onDelete={handleDelete} />
         )}

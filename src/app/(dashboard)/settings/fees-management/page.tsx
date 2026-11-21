@@ -8,7 +8,7 @@ import { Plus, ArrowRight, Loader2 } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import { useRouter } from "next/navigation";
 import { FeeCategory } from "@/types/schema";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { FeeCategoryFormClient } from "@/features/fees/components/FeeCategoryFormClient";
 import { toast } from "sonner";
 import { FeeCategoryFormValues } from "@/features/fees/schemas/feeSchemas";
@@ -39,13 +39,14 @@ export default function FeeManagementPage() {
   };
 
   const handleAction = async (data: FeeCategoryFormValues) => {
-    if (!userData?.madrassaId || !userData?.uid) return;
+    const userId = userData?.id || userData?.uid;
+    if (!userData?.madrassaId || !userId) return;
     if (editingCategory) {
       // updateFeeCategory signature: (id, data, updatedBy)
-      await feeCategoryService.updateFeeCategory(editingCategory.id as string, data as any, userData.uid);
+      await feeCategoryService.updateFeeCategory(editingCategory.id as string, data as any, userId);
     } else {
       // createFeeCategory signature: (madrassaId, data, createdBy)
-      await feeCategoryService.createFeeCategory(userData.madrassaId, data as any, userData.uid);
+      await feeCategoryService.createFeeCategory(userData.madrassaId, data as any, userId);
     }
     setIsDialogOpen(false);
     loadCategories(); // Refresh list
@@ -61,27 +62,37 @@ export default function FeeManagementPage() {
     setIsDialogOpen(true);
   };
 
-  if (loading) return <div>Loading...</div>;
+  if (loading) {
+    return (
+      <div className="py-16 text-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-3" />
+        <p className="text-sm text-muted-foreground">Loading fee categories...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Fee Management</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Fee Management</h1>
+          <p className="text-muted-foreground text-sm mt-0.5">
             Manage tuition, admission, and custom fee categories.
           </p>
         </div>
         
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
-            <Button onClick={handleOpenAdd}>
+            <Button onClick={handleOpenAdd} className="w-full sm:w-auto">
               <Plus className="mr-2 h-4 w-4" /> Add Fees
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{editingCategory ? "Edit Fee Category" : "Add Fee Category"}</DialogTitle>
+              <DialogDescription>
+                {editingCategory ? "Update the fee structure settings." : "Configure a new fee category for students."}
+              </DialogDescription>
             </DialogHeader>
             <FeeCategoryFormClient 
                {...(editingCategory ? { initialData: editingCategory } : {})}

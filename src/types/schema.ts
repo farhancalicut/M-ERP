@@ -385,7 +385,10 @@ export interface FeePayment extends Omit<BaseEntity, 'status'> {
   parentId: string;
   academicYearId: string;
   feeCategoryId: string;
-  assignedFeeId?: string;
+  assignedFeeId?: string | undefined;
+  feeName?: string | undefined;
+  month?: number | undefined;
+  year?: number | undefined;
   amount: number;
   paymentDate: Timestamp;
   paymentMethod: PaymentMethod;

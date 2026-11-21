@@ -12,10 +12,11 @@ interface NoticeTableProps {
   data: Notice[];
   isLoading: boolean;
   onDelete?: (id: string) => Promise<void>;
+  onRefresh?: () => void;
   baseRoute: string;
 }
 
-export function NoticeTable({ data, isLoading, onDelete, baseRoute }: NoticeTableProps) {
+export function NoticeTable({ data, isLoading, onDelete, onRefresh, baseRoute }: NoticeTableProps) {
   const columns = [
     {
       header: "Title",
@@ -77,7 +78,7 @@ export function NoticeTable({ data, isLoading, onDelete, baseRoute }: NoticeTabl
           <div className="flex items-center justify-end gap-2">
             <NoticeFormClient 
               initialData={notice} 
-              onSuccess={() => window.location.reload()} 
+              onSuccess={() => onRefresh ? onRefresh() : window.location.reload()} 
               trigger={<Button variant="ghost" size="icon"><Edit className="h-4 w-4" /></Button>}
             />
             {onDelete && (

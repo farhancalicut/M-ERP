@@ -24,7 +24,8 @@ import {
   Search, 
   Info,
   RotateCcw,
-  Users
+  Users,
+  Loader2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -157,7 +158,7 @@ export function RoutineReports() {
   if (loading) {
     return (
       <div className="py-16 text-center">
-        <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary mb-3"></div>
+        <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-3" />
         <p className="text-sm text-muted-foreground">Loading routine data...</p>
       </div>
     );
@@ -350,7 +351,7 @@ export function RoutineReports() {
       <div className="border rounded-xl bg-card overflow-hidden shadow-2xs">
         {fetchingReport ? (
           <div className="py-16 text-center text-muted-foreground">
-            <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-primary mb-2"></div>
+            <Loader2 className="h-6 w-6 animate-spin text-primary mx-auto mb-2" />
             <p className="text-sm">Updating report for {format(selectedDate, "MMM d, yyyy")}...</p>
           </div>
         ) : filteredStudents.length === 0 ? (

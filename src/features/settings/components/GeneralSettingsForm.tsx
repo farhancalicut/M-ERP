@@ -93,13 +93,14 @@ export function GeneralSettingsForm() {
   }, [userData?.madrassaId, madrassa, form]);
 
   const onSubmit = async (data: GeneralSettingsFormData) => {
-    if (!userData?.madrassaId || !userData?.id) return;
+    const userId = userData?.id || userData?.uid;
+    if (!userData?.madrassaId || !userId) return;
     
     let isNavigating = false;
     setLoading(true);
     try {
       await Promise.all([
-        generalSettingsService.updateGeneralSettings(userData.madrassaId, data, userData.id),
+        generalSettingsService.updateGeneralSettings(userData.madrassaId, data, userId),
         madrassaService.updateMadrassa(userData.madrassaId, { name: data.madrassaName })
       ]);
       
@@ -142,16 +143,20 @@ export function GeneralSettingsForm() {
   };
 
   if (initialLoading) {
-    return <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+    return (
+      <div className="flex justify-center py-16">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
   }
 
   return (
     <div className="space-y-6">
       {isSetupIncomplete && (
-        <Alert variant="default" className="bg-blue-50 text-blue-900 border-blue-200">
-          <AlertCircle className="h-4 w-4 text-blue-600" />
-          <AlertTitle className="font-semibold text-blue-800">Welcome to M-ERP!</AlertTitle>
-          <AlertDescription className="text-blue-700">
+        <Alert variant="default" className="bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200 border-blue-200 dark:border-blue-800">
+          <AlertCircle className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+          <AlertTitle className="font-semibold text-blue-800 dark:text-blue-300">Welcome to M-ERP!</AlertTitle>
+          <AlertDescription className="text-blue-700 dark:text-blue-300">
             Please complete your general settings to initialize the system. Some details have been pre-filled for you.
           </AlertDescription>
         </Alert>
@@ -163,18 +168,20 @@ export function GeneralSettingsForm() {
           <CardDescription>Update your institution's core details.</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex flex-col space-y-6 mb-6 pb-6 border-b">
-            <div className="flex items-center space-x-6">
-              <Avatar className="w-24 h-24">
+          <div className="mb-6 pb-6 border-b">
+            <div className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-4 sm:gap-6">
+              <Avatar className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 shadow-xs">
                 <AvatarImage src={madrassa?.logoUrl} />
                 <AvatarFallback className="text-2xl">{madrassa?.name?.charAt(0).toUpperCase()}</AvatarFallback>
               </Avatar>
-              <div>
+              <div className="space-y-1.5">
                 <Button 
+                  type="button"
                   variant="outline" 
                   size="sm" 
                   disabled={uploading}
                   onClick={() => fileInputRef.current?.click()}
+                  className="w-full sm:w-auto"
                 >
                   {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
                   Change Logo
@@ -186,7 +193,7 @@ export function GeneralSettingsForm() {
                   accept="image/*"
                   onChange={handleLogoChange}
                 />
-                <p className="text-xs text-muted-foreground mt-2">JPG, GIF or PNG. Max size 2MB.</p>
+                <p className="text-xs text-muted-foreground">JPG, GIF or PNG. Max size 2MB.</p>
               </div>
             </div>
           </div>
@@ -242,8 +249,13 @@ export function GeneralSettingsForm() {
 
             </div>
 
-            <div className="flex justify-end pt-4 space-x-4">
-              <Button type="submit" disabled={loading}>
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-4">
+              {!isSetupIncomplete && (
+                <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => { setLoading(true); router.push("/settings/academic"); }}>
+                  Next <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              )}
+              <Button type="submit" disabled={loading} className="w-full sm:w-auto">
                 {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {isSetupIncomplete ? (
                   <>Save & Continue <ArrowRight className="ml-2 h-4 w-4" /></>
@@ -251,11 +263,6 @@ export function GeneralSettingsForm() {
                   <><Save className="mr-2 h-4 w-4" /> Save Settings</>
                 )}
               </Button>
-              {!isSetupIncomplete && (
-                <Button type="button" variant="outline" onClick={() => { setLoading(true); router.push("/settings/academic"); }}>
-                  Next <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              )}
             </div>
           </form>
         </CardContent>

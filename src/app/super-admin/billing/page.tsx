@@ -94,11 +94,11 @@ export default function BillingPage() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6 pb-10 max-w-7xl mx-auto">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Billing & Payments</h1>
-          <p className="text-muted-foreground mt-1">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Billing & Payments</h1>
+          <p className="text-muted-foreground text-sm mt-0.5">
             Platform billing, invoices, and payment tracking.
           </p>
         </div>
@@ -121,7 +121,7 @@ export default function BillingPage() {
 
       <div className="border rounded-md bg-card">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left">
+          <table className="w-full text-sm text-left min-w-[700px]">
             <thead className="bg-muted text-muted-foreground">
               <tr>
                 <th className="px-4 py-3 font-medium">Invoice #</th>
@@ -148,7 +148,7 @@ export default function BillingPage() {
                   const m = madrassas.find(m => m.id === inv.madrassaId);
                   return (
                     <tr key={inv.id} className="border-t hover:bg-muted/50 transition-colors">
-                      <td className="px-4 py-3 font-medium text-blue-600">
+                      <td className="px-4 py-3 font-medium text-blue-600 dark:text-blue-400">
                         {inv.invoiceNumber}
                       </td>
                       <td className="px-4 py-3">
@@ -166,9 +166,9 @@ export default function BillingPage() {
                         <div className="flex items-center gap-1.5">
                           {getStatusIcon(inv.status)}
                           <span className={`text-xs font-medium ${
-                            inv.status === "PAID" ? "text-green-700" :
-                            inv.status === "PENDING" ? "text-blue-700" :
-                            inv.status === "OVERDUE" ? "text-orange-700" : "text-red-700"
+                            inv.status === "PAID" ? "text-green-700 dark:text-green-400" :
+                            inv.status === "PENDING" ? "text-blue-700 dark:text-blue-400" :
+                            inv.status === "OVERDUE" ? "text-orange-700 dark:text-orange-400" : "text-red-700 dark:text-red-400"
                           }`}>
                             {inv.status}
                           </span>
@@ -179,7 +179,7 @@ export default function BillingPage() {
                           <Button
                             variant="outline"
                             size="sm"
-                            className="h-8 text-green-700 hover:text-green-800 hover:bg-green-50 border-green-200"
+                            className="h-8 text-green-700 dark:text-green-400 hover:text-green-800 dark:hover:text-green-300 hover:bg-green-50 dark:hover:bg-green-950/40 border-green-200 dark:border-green-800"
                             onClick={() => setPayingInvoice(inv)}
                           >
                             <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
@@ -205,7 +205,7 @@ export default function BillingPage() {
         isOpen={isGenerateOpen}
         onClose={() => setIsGenerateOpen(false)}
         onSuccess={handleInvoiceGenerated}
-        currentUserId={userData?.id || ""}
+        currentUserId={userData?.id || userData?.uid || ""}
       />
 
       <RecordPaymentDialog
@@ -213,7 +213,7 @@ export default function BillingPage() {
         isOpen={!!payingInvoice}
         onClose={() => setPayingInvoice(null)}
         onSuccess={handlePaymentRecorded}
-        currentUserId={userData?.id || ""}
+        currentUserId={userData?.id || userData?.uid || ""}
       />
     </div>
   );

@@ -13,14 +13,14 @@ export default function NewHomeworkPage() {
           </Link>
         </Button>
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Create Homework</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Create Homework</h1>
+          <p className="text-muted-foreground text-sm mt-0.5">
             Assign homework to a class and subject.
           </p>
         </div>
       </div>
 
-      <div className="bg-card border rounded-lg p-6">
+      <div className="bg-card border rounded-lg p-4 sm:p-6">
         <HomeworkFormClient />
       </div>
     </div>

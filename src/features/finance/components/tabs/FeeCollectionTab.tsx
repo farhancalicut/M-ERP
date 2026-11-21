@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect } from "react";
 import { studentFeeService } from "@/features/fees/services/studentFeeService";
@@ -107,7 +107,7 @@ export function FeeCollectionTab() {
       {/* Fee Collection view */}
       {view === "COLLECT" && (
         <div className="animate-in fade-in duration-300">
-          <StudentFeeSearchClient classes={[]} />
+          <StudentFeeSearchClient />
         </div>
       )}
 
@@ -169,50 +169,52 @@ export function FeeCollectionTab() {
 
               <Card>
                 <CardContent className="p-0">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>#</TableHead>
-                        <TableHead>Student</TableHead>
-                        <TableHead>Class</TableHead>
-                        <TableHead className="text-right">Paid</TableHead>
-                        <TableHead className="text-right">Due</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filtered.length === 0 ? (
+                  <div className="overflow-x-auto">
+                    <Table className="min-w-[580px]">
+                      <TableHeader>
                         <TableRow>
-                          <TableCell colSpan={5} className="text-center p-8 text-muted-foreground">
-                            No defaulters found. All students are up to date.
-                          </TableCell>
+                          <TableHead>#</TableHead>
+                          <TableHead>Student</TableHead>
+                          <TableHead>Class</TableHead>
+                          <TableHead className="text-right">Paid</TableHead>
+                          <TableHead className="text-right">Due</TableHead>
                         </TableRow>
-                      ) : (
-                        filtered.map((d, i) => (
-                          <TableRow key={d.studentId}>
-                            <TableCell className="text-muted-foreground text-sm">{i + 1}</TableCell>
-                            <TableCell className="font-medium">{d.studentName}</TableCell>
-                            <TableCell className="text-sm text-muted-foreground">{d.className}</TableCell>
-                            <TableCell className="text-right text-sm text-green-600">
-                              Rs.{d.paidAmount.toLocaleString("en-IN")}
-                            </TableCell>
-                            <TableCell className="text-right font-bold text-amber-600">
-                              Rs.{d.dueAmount.toLocaleString("en-IN")}
+                      </TableHeader>
+                      <TableBody>
+                        {filtered.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={5} className="text-center p-8 text-muted-foreground">
+                              No defaulters found. All students are up to date.
                             </TableCell>
                           </TableRow>
-                        ))
+                        ) : (
+                          filtered.map((d, i) => (
+                            <TableRow key={d.studentId}>
+                              <TableCell className="text-muted-foreground text-sm">{i + 1}</TableCell>
+                              <TableCell className="font-medium">{d.studentName}</TableCell>
+                              <TableCell className="text-sm text-muted-foreground">{d.className}</TableCell>
+                              <TableCell className="text-right text-sm text-green-600 dark:text-green-400 font-medium">
+                                Rs.{d.paidAmount.toLocaleString("en-IN")}
+                              </TableCell>
+                              <TableCell className="text-right font-bold text-amber-600 dark:text-amber-400">
+                                Rs.{d.dueAmount.toLocaleString("en-IN")}
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                      {filtered.length > 0 && (
+                        <tfoot>
+                          <TableRow className="bg-muted/50 border-t-2 font-semibold">
+                            <TableCell colSpan={4} className="text-sm">Total Outstanding</TableCell>
+                            <TableCell className="text-right font-bold text-amber-600 dark:text-amber-400">
+                              Rs.{totalDue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                            </TableCell>
+                          </TableRow>
+                        </tfoot>
                       )}
-                    </TableBody>
-                    {filtered.length > 0 && (
-                      <tfoot>
-                        <TableRow className="bg-muted/50 border-t-2 font-semibold">
-                          <TableCell colSpan={4} className="text-sm">Total Outstanding</TableCell>
-                          <TableCell className="text-right font-bold text-amber-600">
-                            Rs.{totalDue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                          </TableCell>
-                        </TableRow>
-                      </tfoot>
-                    )}
-                  </Table>
+                    </Table>
+                  </div>
                 </CardContent>
               </Card>
             </>

@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { StudentAdmissionWizard } from "@/features/students/components/StudentAdmissionWizard";
 import { AdmissionSuccessModal } from "@/features/students/components/AdmissionSuccessModal";
 import { StudentAdmissionData } from "@/features/students/schemas/studentSchema";
@@ -67,11 +70,16 @@ export default function NewStudentPage() {
 
   return (
     <RoleGuard allowedRoles={["MANAGEMENT", "PRINCIPAL"]}>
-      <div className="p-6 max-w-4xl mx-auto space-y-6">
-        <div className="flex items-center justify-between">
+      <div className="space-y-6 pb-10 max-w-5xl mx-auto">
+        <div className="flex items-center gap-3">
+          <Button variant="outline" size="sm" asChild className="rounded-xl">
+            <Link href="/students">
+              <ArrowLeft className="h-4 w-4 mr-1.5" /> Back
+            </Link>
+          </Button>
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">New Admission</h1>
-            <p className="text-muted-foreground mt-1">Admit a new student to the institution.</p>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">New Admission</h1>
+            <p className="text-xs sm:text-sm text-muted-foreground">Admit a new student to the institution.</p>
           </div>
         </div>
 

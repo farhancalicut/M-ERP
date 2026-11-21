@@ -22,6 +22,11 @@ import { notificationService } from "@/features/notifications/services/notificat
 
 const COLLECTION = "feePayments";
 
+export interface FeePaymentAllocation {
+  assignedFeeId: string;
+  amount: number;
+}
+
 export const paymentService = {
   collectPayment: async (
     madrassaId: string,
@@ -103,13 +108,16 @@ export const paymentService = {
         academicYearId,
         feeCategoryId,
         assignedFeeId,
+        feeName: targetFee ? targetFee.feeName : (feeCategoryId === "DONATION" ? "Donation" : undefined),
+        month: targetFee?.month,
+        year: targetFee?.year,
         amount,
         paymentDate: pDate,
         paymentMethod,
         remarks: remarks || "",
         collectedBy: collectedByUid,
         status: "ACTIVE",
-        transactionType: "FEE",
+        transactionType: feeCategoryId === "DONATION" ? "DONATION" : "FEE",
         createdAt: serverTimestamp() as unknown as Timestamp,
       };
 
@@ -155,6 +163,142 @@ export const paymentService = {
     }
 
     return createdPayment;
+  },
+
+  collectMultiplePayments: async (
+    madrassaId: string,
+    studentId: string,
+    parentId: string,
+    academicYearId: string,
+    allocations: FeePaymentAllocation[],
+    paymentMethod: PaymentMethod,
+    collectedByUid: string,
+    collectorRole: string,
+    remarks?: string,
+    paymentDate?: Date
+  ): Promise<FeePayment[]> => {
+    if (!allocations || allocations.length === 0) {
+      throw new Error("No fees selected for payment.");
+    }
+
+    for (const alloc of allocations) {
+      if (alloc.amount <= 0) {
+        throw new Error("Payment amount for each month must be greater than zero.");
+      }
+    }
+
+    const docId = `${studentId}_${academicYearId}`;
+    const studentFeeRef = doc(db, "studentFees", docId as string);
+    const counterRef = doc(db, "counters", `${madrassaId}_payments`);
+
+    const createdPayments: FeePayment[] = [];
+
+    await runTransaction(db, async (transaction) => {
+      const studentFeeSnap = await transaction.get(studentFeeRef);
+      if (!studentFeeSnap.exists()) {
+        throw new Error("Student fee record not found.");
+      }
+
+      const studentFee = studentFeeSnap.data() as StudentFee;
+      const assignedFees = [...(studentFee.assignedFees || [])];
+
+      // Validate all allocations first
+      for (const alloc of allocations) {
+        const targetFee = assignedFees.find(f => f.id === alloc.assignedFeeId);
+        if (!targetFee) {
+          throw new Error(`Assigned fee (${alloc.assignedFeeId}) not found.`);
+        }
+        if (targetFee.status === 'PAID' || targetFee.status === 'WAIVED' || targetFee.status === 'CANCELLED') {
+          throw new Error(`Cannot collect payment for "${targetFee.feeName}" because it is already ${targetFee.status}.`);
+        }
+        if (alloc.amount > targetFee.dueAmount) {
+          throw new Error(`Payment amount of Rs.${alloc.amount} exceeds due amount of Rs.${targetFee.dueAmount} for "${targetFee.feeName}".`);
+        }
+      }
+
+      // Read counter snap once
+      const counterSnap = await transaction.get(counterRef);
+      let currentCounter = counterSnap.exists() ? (counterSnap.data().count || 0) : 0;
+      const pDate = paymentDate ? Timestamp.fromDate(paymentDate) : (serverTimestamp() as unknown as Timestamp);
+
+      // Process each allocation
+      for (const alloc of allocations) {
+        const targetIndex = assignedFees.findIndex(f => f.id === alloc.assignedFeeId);
+        const targetFee = assignedFees[targetIndex]!;
+
+        currentCounter += 1;
+        const paymentNo = `RCT-${String(currentCounter).padStart(6, '0')}`;
+        const paymentRef = doc(collection(db, COLLECTION));
+
+        const paymentDoc: FeePayment = {
+          id: paymentRef.id,
+          paymentNo,
+          receiptNo: paymentNo,
+          madrassaId,
+          studentId,
+          parentId,
+          academicYearId,
+          feeCategoryId: targetFee.feeCategoryId,
+          assignedFeeId: targetFee.id,
+          feeName: targetFee.feeName,
+          month: targetFee.month,
+          year: targetFee.year,
+          amount: alloc.amount,
+          paymentDate: pDate,
+          paymentMethod,
+          remarks: remarks || "",
+          collectedBy: collectedByUid,
+          status: "ACTIVE",
+          transactionType: "FEE",
+          createdAt: serverTimestamp() as unknown as Timestamp,
+        };
+
+        transaction.set(paymentRef, paymentDoc);
+        createdPayments.push(paymentDoc);
+
+        // Update target fee in ledger
+        targetFee.paidAmount += alloc.amount;
+        targetFee.dueAmount -= alloc.amount;
+        targetFee.status = targetFee.dueAmount === 0 ? 'PAID' : 'PARTIAL';
+        assignedFees[targetIndex] = targetFee;
+      }
+
+      // Update counter
+      transaction.set(counterRef, { count: currentCounter });
+
+      // Calculate new summary and update studentFees
+      const summary = studentFeeService.calculateSummary(assignedFees);
+      transaction.update(studentFeeRef, {
+        assignedFees,
+        totalAmount: summary.totalAmount,
+        paidAmount: summary.paidAmount,
+        dueAmount: summary.dueAmount,
+        status: summary.status,
+      });
+    });
+
+    if (createdPayments.length === 0) {
+      throw new Error("No payments were recorded.");
+    }
+
+    // Fire non-blocking parent notification
+    if (parentId) {
+      const totalCollected = allocations.reduce((s, a) => s + a.amount, 0);
+      const receiptNumbers = createdPayments.map(p => p.receiptNo).join(", ");
+      notificationService.createNotificationSafe({
+        madrassaId,
+        type: "FEES",
+        title: "Fee Payment Received",
+        message: `A payment of ₹${totalCollected.toLocaleString()} for ${createdPayments.length} fee(s) has been recorded. Receipt No(s): ${receiptNumbers}.`,
+        receiverType: "USER",
+        receiverIds: [parentId],
+        priority: "MEDIUM",
+        status: "ACTIVE",
+        readBy: [],
+      } as any);
+    }
+
+    return createdPayments;
   },
 
   deletePayment: async (

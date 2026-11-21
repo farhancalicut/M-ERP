@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/forms/FormField";
@@ -49,7 +49,7 @@ export default function EditStaffPage({ params }: { params: { id: string } }) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userData?.madrassaId || !userData?.uid) return;
+    if (!userData?.madrassaId) return;
     
     try {
       setIsSubmitting(true);
@@ -76,17 +76,24 @@ export default function EditStaffPage({ params }: { params: { id: string } }) {
     }
   };
 
-  if (loading) return <div className="p-6 flex justify-center items-center h-48">Loading staff data...</div>;
+  if (loading) {
+    return (
+      <div className="p-8 flex flex-col justify-center items-center h-[50vh] text-muted-foreground">
+        <Loader2 className="h-8 w-8 animate-spin text-primary mb-2" />
+        <span className="text-sm font-medium">Loading staff data...</span>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6 p-6 max-w-4xl mx-auto">
+    <div className="space-y-6 pb-10 max-w-4xl mx-auto">
       <div>
         <Button variant="ghost" className="mb-4 -ml-4" onClick={() => router.push("/staff")}>
           <ArrowLeft className="h-4 w-4 mr-2" />
           Back to Staff
         </Button>
-        <h1 className="text-2xl font-bold tracking-tight">Edit Staff</h1>
-        <p className="text-muted-foreground">Update staff member details.</p>
+        <h1 className="text-3xl font-bold tracking-tight">Edit Staff</h1>
+        <p className="text-muted-foreground mt-1">Update staff member details and assignments.</p>
       </div>
 
       <div className="bg-card rounded-lg border shadow-sm p-6">
@@ -177,6 +184,7 @@ export default function EditStaffPage({ params }: { params: { id: string } }) {
           <div className="flex justify-end gap-4">
             <Button type="button" variant="outline" onClick={() => router.push("/staff")}>Cancel</Button>
             <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isSubmitting ? "Saving..." : "Update Staff"}
             </Button>
           </div>

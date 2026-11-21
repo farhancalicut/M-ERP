@@ -12,7 +12,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Trash2, Plus, ArrowLeft, Check } from "lucide-react";
+import { Trash2, Plus, ArrowLeft, Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/stores/authStore";
 import { classService } from "@/features/academic/services/classService";
@@ -94,17 +94,18 @@ export function RoutineTemplateForm() {
   }, [userData?.madrassaId, isEdit, templateId, form, router]);
 
   const onSubmit = async (data: FormValues) => {
-    if (!userData?.madrassaId || !userData?.uid) return;
+    const userId = userData?.id || userData?.uid;
+    if (!userData?.madrassaId || !userId) return;
     
     try {
       if (isEdit) {
-        await routineService.updateTemplate(templateId!, data as any, userData.uid);
+        await routineService.updateTemplate(templateId!, data as any, userId);
         toast.success("Template updated successfully");
       } else {
         await routineService.createTemplate({
           ...data,
           madrassaId: userData.madrassaId,
-        } as any, userData.uid);
+        } as any, userId);
         toast.success("Template created successfully");
       }
       router.push("/routines");
@@ -114,11 +115,16 @@ export function RoutineTemplateForm() {
   };
 
   if (loading) {
-    return <div className="py-8 text-center text-muted-foreground">Loading form...</div>;
+    return (
+      <div className="py-16 text-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-3" />
+        <p className="text-sm text-muted-foreground">Loading form...</p>
+      </div>
+    );
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6 px-4 py-4 sm:px-6 sm:py-6">
+    <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6 pb-10">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => router.back()}>
           <ArrowLeft className="h-4 w-4" />

@@ -9,6 +9,8 @@ import { PageHeader } from "@/components/layouts/PageHeader";
 import { useAuth } from "@/hooks/useAuth";
 import { Notice } from "@/types/schema";
 import { Timestamp } from "firebase/firestore";
+import { ArrowLeft, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export default function EditNoticePage({ params }: { params: { id: string } }) {
   const router = useRouter();
@@ -44,7 +46,8 @@ export default function EditNoticePage({ params }: { params: { id: string } }) {
       });
 
       if (data.status === "PUBLISHED") {
-        await noticeService.publishNotice(params.id, userData.uid);
+        const userId = (userData as any).id || userData.uid || "SYSTEM";
+        await noticeService.publishNotice(params.id, userId);
       }
 
       router.push("/notices");
@@ -55,14 +58,27 @@ export default function EditNoticePage({ params }: { params: { id: string } }) {
     }
   };
 
-  if (!notice) return <p>Loading...</p>;
+  if (!notice) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
+        <Loader2 className="h-8 w-8 animate-spin text-primary mb-2" />
+        <span className="text-sm font-medium">Loading notice details...</span>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
-      <PageHeader
-        title="Edit Notice"
-        description="Update announcement details"
-      />
+    <div className="space-y-6 pb-10 max-w-4xl mx-auto">
+      <div>
+        <Button variant="ghost" className="mb-4 -ml-4" onClick={() => router.push("/notices")}>
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Back to Notices
+        </Button>
+        <PageHeader
+          title="Edit Notice"
+          description="Update announcement details"
+        />
+      </div>
       <NoticeForm 
         onSubmit={handleSubmit} 
         isSubmitting={isSubmitting} 

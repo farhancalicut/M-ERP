@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, User as UserIcon, Briefcase, Stethoscope, Mail, Phone, MapPin, Hash, Droplet } from "lucide-react";
+import { ArrowLeft, User as UserIcon, Briefcase, Stethoscope, Mail, Phone, MapPin, Hash, Droplet, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useAuthStore } from "@/stores/authStore";
@@ -32,7 +32,7 @@ export default function StaffDetailsPage({ params }: { params: { id: string } })
           if (userData?.madrassaId) {
              const [clsRes, sal] = await Promise.all([
                classService.getClasses(userData.madrassaId),
-               salaryService.getSalaryStructure(data.uid)
+               salaryService.getSalaryStructure(data.uid || (data as any).id)
              ]);
              setClasses(clsRes.classes);
              setSalary(sal);
@@ -51,31 +51,36 @@ export default function StaffDetailsPage({ params }: { params: { id: string } })
   }, [params.id, router, userData?.madrassaId]);
 
   if (loading) {
-    return <div className="p-8 flex justify-center items-center h-[50vh]">Loading...</div>;
+    return (
+      <div className="p-8 flex flex-col justify-center items-center h-[50vh] text-muted-foreground">
+        <Loader2 className="h-8 w-8 animate-spin text-primary mb-2" />
+        <span className="text-sm font-medium">Loading staff details...</span>
+      </div>
+    );
   }
 
   if (!staff) return null;
 
   return (
-    <div className="space-y-6 p-6 max-w-5xl mx-auto">
+    <div className="space-y-6 pb-10 max-w-5xl mx-auto">
       <div>
         <Button variant="ghost" className="mb-4 -ml-4" onClick={() => router.push("/staff")}>
           <ArrowLeft className="h-4 w-4 mr-2" />
           Back to Staff List
         </Button>
-        <div className="flex justify-between items-start">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
             <h1 className="text-3xl font-bold tracking-tight">{staff.displayName}</h1>
-            <p className="text-muted-foreground flex items-center mt-1">
-              <Badge variant="outline" className="mr-2">{staff.role}</Badge>
+            <div className="text-muted-foreground flex items-center gap-2 mt-1.5 flex-wrap">
+              <Badge variant="outline">{staff.role}</Badge>
               {staff.isActive ? (
-                <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Active</Badge>
+                <Badge className="bg-green-100 text-green-800 dark:bg-green-950/40 dark:text-green-400 border-0">Active</Badge>
               ) : (
                 <Badge variant="destructive">Inactive</Badge>
               )}
-            </p>
+            </div>
           </div>
-          <Button onClick={() => router.push(`/staff/${staff.uid}/edit`)}>Edit Staff</Button>
+          <Button onClick={() => router.push(`/staff/${staff.uid || (staff as any).id}/edit`)}>Edit Staff</Button>
         </div>
       </div>
 

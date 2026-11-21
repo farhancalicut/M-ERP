@@ -10,7 +10,7 @@ import { FeesReportGenerator } from "@/features/reports/components/FeesReportGen
 export default function ReportsDashboardPage() {
   return (
     <RoleGuard allowedRoles={["MANAGEMENT", "PRINCIPAL"]}>
-      <div className="space-y-6 p-6">
+      <div className="space-y-6 pb-10 max-w-7xl mx-auto">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Reports Hub</h1>
           <p className="text-muted-foreground">Generate comprehensive analytics and customized reports.</p>

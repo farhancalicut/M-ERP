@@ -6,7 +6,7 @@ import { classService } from "@/features/academic/services/classService";
 import { subjectService } from "@/features/academic/services/subjectService";
 import { useAuthStore } from "@/stores/authStore";
 import { Button } from "@/components/ui/button";
-import { Eye, Plus } from "lucide-react";
+import { Eye, Plus, BookOpen, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { DataTable } from "@/components/table/DataTable";
 import { Badge } from "@/components/ui/badge";
@@ -79,7 +79,12 @@ export default function HomeworkListPage() {
     {
       header: "Due Date",
       accessorKey: "dueDate",
-      cell: ({ row }: any) => row.original.dueDate ? new Date(row.original.dueDate.seconds * 1000).toLocaleDateString() : "-"
+      cell: ({ row }: any) => {
+        const d = row.original.dueDate;
+        if (!d) return "-";
+        const dateObj = typeof d.toDate === "function" ? d.toDate() : d.seconds ? new Date(d.seconds * 1000) : new Date(d);
+        return dateObj.toLocaleDateString();
+      }
     },
     {
       header: "Allow Submissions",
@@ -100,35 +105,42 @@ export default function HomeworkListPage() {
   ];
 
   if (loading) {
-    return <div className="py-12 text-center">Loading homeworks...</div>;
+    return (
+      <div className="py-20 flex flex-col items-center justify-center text-muted-foreground">
+        <Loader2 className="h-8 w-8 animate-spin text-primary mb-2" />
+        <p className="text-sm font-medium">Loading homeworks...</p>
+      </div>
+    );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="space-y-5 pb-10 max-w-7xl mx-auto">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Homework</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
+            <BookOpen className="h-6 w-6 text-primary" />
+            Homework
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
             Manage and review homework assignments.
           </p>
         </div>
-        <Button asChild>
+        <Button asChild className="self-start sm:self-auto font-semibold shadow-xs">
           <Link href="/homework/new">
             <Plus className="mr-2 h-4 w-4" /> Create Homework
           </Link>
         </Button>
       </div>
 
-      <div className="bg-card border rounded-lg overflow-hidden">
+      <div className="bg-card border rounded-xl overflow-hidden shadow-sm">
         <DataTable
           columns={columns}
           data={homeworks}
           searchKey="title"
           onDelete={async (id: string) => {
-            if (userData?.uid) {
-              await homeworkService.updateStatus(id, "ARCHIVED", userData.uid);
-              setHomeworks(prev => prev.filter(h => h.id !== id));
-            }
+            const userId = userData?.id || userData?.uid || "SYSTEM";
+            await homeworkService.updateStatus(id, "ARCHIVED", userId);
+            setHomeworks(prev => prev.filter(h => h.id !== id));
           }}
         />
       </div>

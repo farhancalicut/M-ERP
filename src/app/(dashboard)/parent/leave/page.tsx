@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, CalendarOff, Clock, CheckCircle2, XCircle } from "lucide-react";
+import { PlusCircle, CalendarOff, Clock, CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 
@@ -117,15 +117,15 @@ export default function ParentLeavePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
             <CalendarOff className="h-6 w-6 text-primary" />
             Leave Requests
           </h1>
           <p className="text-muted-foreground text-sm mt-1">Request and track leave for your child.</p>
         </div>
-        <Button onClick={() => setDialogOpen(true)} className="gap-2">
+        <Button onClick={() => setDialogOpen(true)} className="gap-2 w-full sm:w-auto">
           <PlusCircle className="h-4 w-4" />
           Request Leave
         </Button>
@@ -138,37 +138,42 @@ export default function ParentLeavePage() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="py-10 text-center text-muted-foreground">Loading...</div>
+            <div className="py-12 flex flex-col items-center gap-2 text-muted-foreground">
+              <Loader2 className="h-7 w-7 animate-spin text-primary" />
+              <p className="text-sm">Loading leave requests...</p>
+            </div>
           ) : requests.length === 0 ? (
             <div className="py-12 text-center text-muted-foreground">
               <CalendarOff className="h-10 w-10 mx-auto mb-3 opacity-30" />
               <p>No leave requests yet.</p>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Student</TableHead>
-                  <TableHead>Dates</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Reason</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Note</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {requests.map(r => (
-                  <TableRow key={r.id}>
-                    <TableCell className="font-medium">{r.requesterName}</TableCell>
-                    <TableCell className="text-sm">{formatDateRange(r.fromDate, r.toDate)}</TableCell>
-                    <TableCell><Badge variant="outline">{r.leaveType}</Badge></TableCell>
-                    <TableCell className="text-sm max-w-[200px] truncate">{r.reason}</TableCell>
-                    <TableCell><StatusBadge status={r.status} /></TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{r.reviewerNote || "—"}</TableCell>
+            <div className="overflow-x-auto rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Student</TableHead>
+                    <TableHead>Dates</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead className="hidden md:table-cell">Reason</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="hidden sm:table-cell">Note</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {requests.map(r => (
+                    <TableRow key={r.id}>
+                      <TableCell className="font-medium">{r.requesterName}</TableCell>
+                      <TableCell className="text-sm whitespace-nowrap">{formatDateRange(r.fromDate, r.toDate)}</TableCell>
+                      <TableCell><Badge variant="outline">{r.leaveType}</Badge></TableCell>
+                      <TableCell className="text-sm max-w-[200px] truncate hidden md:table-cell">{r.reason}</TableCell>
+                      <TableCell><StatusBadge status={r.status} /></TableCell>
+                      <TableCell className="text-sm text-muted-foreground hidden sm:table-cell">{r.reviewerNote || "—"}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -223,10 +228,10 @@ export default function ParentLeavePage() {
               />
             </div>
           </div>
-          <DialogFooter className="mt-2">
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleSubmit} disabled={submitting}>
-              {submitting ? "Submitting..." : "Submit Request"}
+          <DialogFooter className="mt-2 flex-col-reverse sm:flex-row gap-2">
+            <Button variant="outline" className="w-full sm:w-auto" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button className="w-full sm:w-auto" onClick={handleSubmit} disabled={submitting}>
+              {submitting ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Submitting...</> : "Submit Request"}
             </Button>
           </DialogFooter>
         </DialogContent>

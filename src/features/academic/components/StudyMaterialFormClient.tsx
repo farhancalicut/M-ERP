@@ -9,6 +9,7 @@ import { subjectService } from "@/features/academic/services/subjectService";
 import { studyMaterialService } from "@/features/academic/services/studyMaterialService";
 import { StudyMaterialFormValues } from "@/features/academic/schemas/academicSchemas";
 import { StudyMaterialForm } from "@/features/academic/components/StudyMaterialForm";
+import { Loader2 } from "lucide-react";
 
 export function StudyMaterialFormClient({ initialData, materialId }: { initialData?: any; materialId?: string }) {
   const router = useRouter();
@@ -21,7 +22,8 @@ export function StudyMaterialFormClient({ initialData, materialId }: { initialDa
   const [initialDataState, setInitialDataState] = useState<any>(initialData);
 
   useEffect(() => {
-    if (userData?.madrassaId && currentAcademicYear?.id) {
+    const academicYearId = currentAcademicYear?.id || (userData as any)?.madrassa?.currentAcademicYear;
+    if (userData?.madrassaId && academicYearId) {
       const fetchPromises: Promise<any>[] = [
         classService.getClasses(userData.madrassaId, "ALL", undefined, 500),
         subjectService.getSubjects(userData.madrassaId, "ALL", undefined, 500)
@@ -42,23 +44,29 @@ export function StudyMaterialFormClient({ initialData, materialId }: { initialDa
           setInitialDataState(results[2]);
         }
         setLoadingData(false);
+      }).catch(() => {
+        setLoadingData(false);
       });
+    } else if (userData) {
+      setLoadingData(false);
     }
-  }, [userData, materialId, initialData, currentAcademicYear]);
+  }, [userData, materialId, initialData, currentAcademicYear?.id]);
 
   const handleSubmit = async (data: StudyMaterialFormValues) => {
-    if (!userData?.madrassaId || !user || !currentAcademicYear?.id) return;
+    const userId = userData?.id || userData?.uid || user?.uid;
+    const academicYearId = currentAcademicYear?.id || (userData as any)?.madrassa?.currentAcademicYear;
+    if (!userData?.madrassaId || !userId || !academicYearId) return;
     try {
       setIsLoading(true);
       if (materialId) {
-        await studyMaterialService.updateMaterial(materialId, data, user.uid);
+        await studyMaterialService.updateMaterial(materialId, data, userId);
         toast.success("Study material updated successfully");
       } else {
         await studyMaterialService.createMaterial(
           userData.madrassaId,
-          currentAcademicYear.id,
+          academicYearId,
           data,
-          user.uid
+          userId
         );
         toast.success("Study Material created successfully");
       }
@@ -71,7 +79,14 @@ export function StudyMaterialFormClient({ initialData, materialId }: { initialDa
     }
   };
 
-  if (loadingData) return <div>Loading...</div>;
+  if (loadingData) {
+    return (
+      <div className="py-16 text-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-3" />
+        <p className="text-sm text-muted-foreground">Loading study material form...</p>
+      </div>
+    );
+  }
 
   return (
     <StudyMaterialForm 

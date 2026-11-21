@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Exam, Class, Mark } from "@/types/schema";
 import { Student } from "@/features/students/types";
@@ -56,13 +57,10 @@ export default function MarksEntryPage({ params }: { params: { examId: string; c
       }
 
       // Initialize or load Mark Document (Transactional)
-      const initializedMarkDoc = await marksService.initializeMarksDocument(examDoc, params.classId, userData.uid);
+      const uid = userData.uid || (userData as any).id || "SYSTEM";
+      const initializedMarkDoc = await marksService.initializeMarksDocument(examDoc, params.classId, uid);
 
-      // Load Students (But we only want to display the ones frozen in `studentIds` of the markDoc!)
-      // To ensure no breakage if a student transferred, we load all students in the school, or we can use the batch student loading.
-      // For Spark optimization, we load active students of this class, and if there are studentIds not in this list (transferred), 
-      // we'd theoretically need to fetch them. For now, fetch active students of the class. 
-      // The markDoc initialization already captures current active students.
+      // Load Students
       const studentRes = await studentService.searchStudents(userData.madrassaId, { classId: params.classId }, 500);
       
       // Filter strictly to the snapshot stored in `markDoc.studentIds`
@@ -85,24 +83,33 @@ export default function MarksEntryPage({ params }: { params: { examId: string; c
   }, [loadData]);
 
   if (loading) {
-    return <div className="p-12 text-center text-muted-foreground">Loading marks sheet...</div>;
+    return (
+      <div className="py-16 flex flex-col items-center justify-center gap-2 text-center">
+        <Loader2 className="h-7 w-7 animate-spin text-primary" />
+        <p className="text-sm text-muted-foreground">Loading marks entry sheet...</p>
+      </div>
+    );
   }
 
   if (!exam || !cls || !markDoc) return null;
 
+  const currentUid = userData?.uid || (userData as any)?.id || "SYSTEM";
+
   return (
-    <div className="space-y-4 md:space-y-6 p-2 md:p-6">
-      <div className="flex items-center gap-2 md:gap-4">
-        <Button variant="ghost" size="icon" onClick={() => router.push(`/marks/${exam.id}`)}>
-          <ArrowLeft className="h-4 w-4" />
+    <div className="space-y-6 pb-10 max-w-7xl mx-auto">
+      <div className="flex items-center gap-3">
+        <Button variant="outline" size="sm" asChild className="rounded-xl">
+          <Link href={`/marks/${exam.id}`}>
+            <ArrowLeft className="h-4 w-4 mr-1.5" /> Back to Classes
+          </Link>
         </Button>
         <div>
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight">Marks Entry - {cls.name}</h1>
-          <p className="text-sm md:text-base text-muted-foreground">{exam.name}</p>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Marks Entry — {cls.name}</h1>
+          <p className="text-xs sm:text-sm text-muted-foreground">{exam.name}</p>
         </div>
       </div>
 
-      <div className="bg-card text-card-foreground rounded-lg border shadow-sm p-3 md:p-6">
+      <div className="bg-card text-card-foreground rounded-xl border shadow-xs p-3 sm:p-6 overflow-x-auto">
         <MarksEntryForm 
           exam={exam}
           markDoc={markDoc}
@@ -110,7 +117,7 @@ export default function MarksEntryPage({ params }: { params: { examId: string; c
           students={students}
           assignedSubjects={userData?.assignedSubjects}
           userRole={userData?.role || ""}
-          uid={userData?.uid || ""}
+          uid={currentUid}
           onRefresh={loadData}
         />
       </div>

@@ -5,7 +5,7 @@ import { RoutineTemplate } from "@/types/schema";
 import { routineService } from "@/features/routines/services/routineService";
 import { useAuthStore } from "@/stores/authStore";
 import { Button } from "@/components/ui/button";
-import { Plus, Edit2, CheckCircle2, XCircle, Trash2 } from "lucide-react";
+import { Plus, Edit2, CheckCircle2, XCircle, Trash2, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
@@ -42,9 +42,10 @@ export function RoutineTemplatesList() {
   }, [userData?.madrassaId]);
 
   const handleToggleStatus = async (template: RoutineTemplate) => {
-    if (!userData?.uid) return;
+    const userId = userData?.id || userData?.uid;
+    if (!userId) return;
     try {
-      await routineService.updateTemplate(template.id!, { isActive: !template.isActive }, userData.uid);
+      await routineService.updateTemplate(template.id!, { isActive: !template.isActive }, userId);
       setTemplates(templates.map(t => t.id === template.id ? { ...t, isActive: !t.isActive } : t));
       toast.success(`Template ${template.isActive ? 'deactivated' : 'activated'} successfully`);
     } catch (error) {
@@ -64,7 +65,12 @@ export function RoutineTemplatesList() {
   };
 
   if (loading) {
-    return <div className="py-8 text-center text-muted-foreground">Loading templates...</div>;
+    return (
+      <div className="py-16 text-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-3" />
+        <p className="text-sm text-muted-foreground">Loading templates...</p>
+      </div>
+    );
   }
 
   return (

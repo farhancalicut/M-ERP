@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, MoreHorizontal } from "lucide-react";
+import { Plus, MoreHorizontal, Loader2, CheckSquare, Award } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
@@ -17,6 +17,7 @@ import { format } from "date-fns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { academicYearService } from "@/features/academic/services/academicYearService";
 import { AcademicYear } from "@/types/schema";
+import { cn } from "@/lib/utils";
 
 export default function ExamsDashboardPage() {
   const [data, setData] = useState<Exam[]>([]);
@@ -118,11 +119,12 @@ export default function ExamsDashboardPage() {
       header: "Status",
       cell: ({ row }) => {
         const status = row.original.status;
-        let color = "bg-gray-100 text-gray-800";
-        if (status === "ACTIVE") color = "bg-green-100 text-green-800";
-        if (status === "COMPLETED") color = "bg-blue-100 text-blue-800";
-        if (status === "ARCHIVED") color = "bg-red-100 text-red-800";
-        return <Badge variant="secondary" className={color}>{status}</Badge>;
+        let color = "bg-muted text-muted-foreground";
+        if (status === "ACTIVE") color = "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800";
+        if (status === "COMPLETED") color = "bg-blue-100 text-blue-800 dark:bg-blue-950/40 dark:text-blue-400 border-blue-200 dark:border-blue-800";
+        if (status === "ARCHIVED") color = "bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-400 border-rose-200 dark:border-rose-800";
+        if (status === "DRAFT") color = "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 border-amber-200 dark:border-amber-800";
+        return <Badge variant="secondary" className={cn("border font-medium", color)}>{status}</Badge>;
       }
     },
     {
@@ -130,49 +132,62 @@ export default function ExamsDashboardPage() {
       cell: ({ row }) => {
         const exam = row.original;
         return (
-          <div className="flex gap-2 justify-end">
-             <Button variant="outline" size="sm" onClick={() => router.push(`/exams/${exam.id}/edit`)}>
-               {exam.status === 'ARCHIVED' ? 'View' : 'Edit'}
-             </Button>
-             
-             {isManagementOrPrincipal && (
-               <DropdownMenu>
-                 <DropdownMenuTrigger asChild>
-                   <Button variant="ghost" className="h-8 w-8 p-0">
-                     <span className="sr-only">Open menu</span>
-                     <MoreHorizontal className="h-4 w-4" />
-                   </Button>
-                 </DropdownMenuTrigger>
-                 <DropdownMenuContent align="end">
-                   <DropdownMenuLabel>Change Status</DropdownMenuLabel>
-                   <DropdownMenuSeparator />
-                   
-                   {exam.status === "DRAFT" && (
-                     <DropdownMenuItem onClick={() => handleStatusChange(exam, "ACTIVE")}>
-                       Mark as Active
-                     </DropdownMenuItem>
-                   )}
-                   
-                   {exam.status === "ACTIVE" && (
-                     <DropdownMenuItem onClick={() => handleStatusChange(exam, "COMPLETED")}>
-                       Mark as Completed
-                     </DropdownMenuItem>
-                   )}
-                   
-                   {exam.status === "COMPLETED" && (
-                     <DropdownMenuItem onClick={() => handleStatusChange(exam, "ACTIVE")}>
-                       Reopen (Active)
-                     </DropdownMenuItem>
-                   )}
-                   
-                   {exam.status !== "ARCHIVED" && (
-                     <DropdownMenuItem onClick={() => handleArchive(exam)} className="text-red-600 focus:bg-red-50 focus:text-red-700">
-                       Archive Exam
-                     </DropdownMenuItem>
-                   )}
-                 </DropdownMenuContent>
-               </DropdownMenu>
-             )}
+          <div className="flex gap-1.5 justify-end items-center">
+            <Button variant="outline" size="sm" onClick={() => router.push(`/marks/${exam.id}`)} className="h-8 text-xs hidden md:inline-flex rounded-lg">
+              Marks
+            </Button>
+
+            <Button variant="outline" size="sm" onClick={() => router.push(`/exams/${exam.id}/edit`)} className="h-8 text-xs rounded-lg">
+              {exam.status === 'ARCHIVED' ? 'View' : 'Edit'}
+            </Button>
+            
+            {isManagementOrPrincipal && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" className="h-8 w-8 p-0 rounded-lg">
+                    <span className="sr-only">Open menu</span>
+                    <MoreHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuItem onClick={() => router.push(`/marks/${exam.id}`)} className="md:hidden">
+                    Enter Marks
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => router.push(`/results/${exam.id}`)}>
+                    View Results
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>Change Status</DropdownMenuLabel>
+                  
+                  {exam.status === "DRAFT" && (
+                    <DropdownMenuItem onClick={() => handleStatusChange(exam, "ACTIVE")}>
+                      Mark as Active
+                    </DropdownMenuItem>
+                  )}
+                  
+                  {exam.status === "ACTIVE" && (
+                    <DropdownMenuItem onClick={() => handleStatusChange(exam, "COMPLETED")}>
+                      Mark as Completed
+                    </DropdownMenuItem>
+                  )}
+                  
+                  {exam.status === "COMPLETED" && (
+                    <DropdownMenuItem onClick={() => handleStatusChange(exam, "ACTIVE")}>
+                      Reopen (Active)
+                    </DropdownMenuItem>
+                  )}
+                  
+                  {exam.status !== "ARCHIVED" && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => handleArchive(exam)} className="text-red-600 focus:bg-red-50 focus:text-red-700 dark:text-red-400 dark:focus:bg-red-950/40">
+                        Archive Exam
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         );
       }
@@ -180,41 +195,61 @@ export default function ExamsDashboardPage() {
   ];
 
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-5 pb-10 max-w-7xl mx-auto">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Exams</h1>
-          <p className="text-muted-foreground">Manage examinations, subjects, and schedules</p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Exams</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Manage examinations, subjects, schedules, and grading</p>
         </div>
-        {isManagementOrPrincipal && (
-          <Link href={`/exams/new?yearId=${selectedYearId}`}>
-            <Button disabled={!selectedYearId}>
-              <Plus className="mr-2 h-4 w-4" />
-              New Exam
-            </Button>
-          </Link>
-        )}
+        <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+          <Button variant="outline" size="sm" asChild className="h-9 gap-1.5 rounded-xl border">
+            <Link href="/marks">
+              <CheckSquare className="h-4 w-4" />
+              <span>Marks Entry</span>
+            </Link>
+          </Button>
+
+          <Button variant="outline" size="sm" asChild className="h-9 gap-1.5 rounded-xl border">
+            <Link href="/results">
+              <Award className="h-4 w-4" />
+              <span>Results</span>
+            </Link>
+          </Button>
+
+          <div className="flex items-center gap-2 bg-card border rounded-xl px-3 py-1.5 shadow-xs">
+            <span className="text-xs font-semibold text-muted-foreground whitespace-nowrap">Year</span>
+            <Select value={selectedYearId} onValueChange={setSelectedYearId}>
+              <SelectTrigger className="w-[120px] sm:w-[160px] border-none h-7 shadow-none p-0 pl-1 font-medium">
+                <SelectValue placeholder="Select Year" />
+              </SelectTrigger>
+              <SelectContent>
+                {academicYears.map(yr => (
+                  <SelectItem key={yr.id} value={yr.id as string}>{yr.name} ({yr.status})</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {isManagementOrPrincipal && (
+            <Link href={`/exams/new?yearId=${selectedYearId}`}>
+              <Button disabled={!selectedYearId} className="h-9 rounded-xl gap-1">
+                <Plus className="h-4 w-4" />
+                <span>New Exam</span>
+              </Button>
+            </Link>
+          )}
+        </div>
       </div>
 
-      <div className="flex items-center gap-4">
-        <span className="text-sm font-medium">Academic Year:</span>
-        <Select value={selectedYearId} onValueChange={setSelectedYearId}>
-          <SelectTrigger className="w-[250px]">
-            <SelectValue placeholder="Select Academic Year" />
-          </SelectTrigger>
-          <SelectContent>
-             {academicYears.map(yr => (
-               <SelectItem key={yr.id} value={yr.id as string}>{yr.name} ({yr.status})</SelectItem>
-             ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="bg-card text-card-foreground rounded-lg border shadow-sm p-4">
+      <div className="bg-card text-card-foreground rounded-xl border shadow-xs overflow-hidden">
         {loading ? (
-          <div className="h-48 flex items-center justify-center">Loading...</div>
+          <div className="py-16 flex flex-col items-center justify-center gap-2 text-center">
+            <Loader2 className="h-7 w-7 animate-spin text-primary" />
+            <p className="text-sm text-muted-foreground">Loading exams...</p>
+          </div>
         ) : !selectedYearId ? (
-          <div className="h-48 flex items-center justify-center text-muted-foreground">Select an academic year first</div>
+          <div className="py-16 flex items-center justify-center text-muted-foreground text-sm">
+            Select an academic year to view exams.
+          </div>
         ) : (
           <DataTable 
             columns={columns} 

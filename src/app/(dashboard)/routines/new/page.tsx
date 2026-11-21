@@ -6,7 +6,7 @@ import { RoutineTemplateForm } from "@/features/routines/components/RoutineTempl
 export default function NewRoutinePage() {
   return (
     <RoleGuard allowedRoles={["PRINCIPAL"]}>
-      <div className="p-6">
+      <div className="space-y-6 pb-10 max-w-5xl mx-auto">
         <RoutineTemplateForm />
       </div>
     </RoleGuard>

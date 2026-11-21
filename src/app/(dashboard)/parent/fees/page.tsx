@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState, Suspense } from "react";
 import { studentService } from "@/features/students/services/studentService";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuthStore } from "@/stores/authStore";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle2, CreditCard, History, Loader2 } from "lucide-react";
+import { CheckCircle2, CreditCard, History, Loader2, Wallet } from "lucide-react";
 import { format } from "date-fns";
 import { ReceiptModal } from "@/features/fees/components/ReceiptModal";
 
@@ -87,9 +87,24 @@ function ParentFeesDashboardContent() {
     }
   };
 
-  if (loading) return <div className="p-8 text-center text-muted-foreground animate-pulse">Loading fee dashboard...</div>;
-  if (!currentAcademicYear?.id) return <div className="p-8 text-center text-muted-foreground">No active academic year found.</div>;
-  if (!activeStudent) return <div className="p-8 text-center text-muted-foreground">No student records found for your account.</div>;
+  if (loading) return (
+    <div className="flex flex-col items-center justify-center min-h-[50vh] gap-3">
+      <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <p className="text-muted-foreground text-sm">Loading fee dashboard...</p>
+    </div>
+  );
+  if (!currentAcademicYear?.id) return (
+    <div className="flex flex-col items-center justify-center py-16 gap-3 text-center text-muted-foreground">
+      <Wallet className="h-10 w-10 opacity-30" />
+      <p className="text-sm">No active academic year found.</p>
+    </div>
+  );
+  if (!activeStudent) return (
+    <div className="flex flex-col items-center justify-center py-16 gap-3 text-center text-muted-foreground">
+      <Wallet className="h-10 w-10 opacity-30" />
+      <p className="text-sm">No student records found for your account.</p>
+    </div>
+  );
 
   // FIX: Use assignedFees (not fees)
   const outstandingFees = feeSummary?.assignedFees?.filter((f: any) => f.dueAmount > 0) || [];
@@ -97,9 +112,12 @@ function ParentFeesDashboardContent() {
 
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
-      <div className="flex items-start justify-between flex-wrap gap-4">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">My Fee Account</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
+            <CreditCard className="h-6 w-6 text-primary" />
+            My Fee Account
+          </h1>
           <p className="text-muted-foreground mt-1 text-sm">
             {madrassa?.name || "Institution"} · {currentAcademicYear.name}
           </p>

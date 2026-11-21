@@ -13,14 +13,14 @@ export default function NewStudyMaterialPage() {
           </Link>
         </Button>
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Upload Study Material</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Upload Study Material</h1>
+          <p className="text-muted-foreground text-sm mt-0.5">
             Share notes, slides, and resources with students.
           </p>
         </div>
       </div>
 
-      <div className="bg-card border rounded-lg p-6">
+      <div className="bg-card border rounded-lg p-4 sm:p-6">
         <StudyMaterialFormClient />
       </div>
     </div>

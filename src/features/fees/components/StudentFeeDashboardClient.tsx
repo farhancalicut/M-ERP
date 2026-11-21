@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { Student, StudentFee, FeePayment } from "@/types/schema";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -89,17 +89,17 @@ export function StudentFeeDashboardClient({ student, feeSummary, payments, class
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Paid</span>
-                <span className="font-semibold text-green-600">Rs.{totalPaid.toLocaleString("en-IN")}</span>
+                <span className="font-semibold text-green-600 dark:text-green-400">Rs.{totalPaid.toLocaleString("en-IN")}</span>
               </div>
               <div className="flex justify-between text-sm border-t pt-3">
                 <span className="font-semibold">Outstanding</span>
-                <span className={`font-bold text-base ${totalDue > 0 ? "text-red-600" : "text-green-600"}`}>
+                <span className={`font-bold text-base ${totalDue > 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}`}>
                   Rs.{totalDue.toLocaleString("en-IN")}
                 </span>
               </div>
 
               {totalDue === 0 ? (
-                <div className="flex items-center gap-2 text-green-600 text-sm font-medium pt-1">
+                <div className="flex items-center gap-2 text-green-600 dark:text-green-400 text-sm font-medium pt-1">
                   <CheckCircle2 className="h-4 w-4" /> All dues cleared
                 </div>
               ) : (
@@ -122,7 +122,7 @@ export function StudentFeeDashboardClient({ student, feeSummary, payments, class
                 {outstandingFees.map(fee => (
                   <div key={fee.id} className="flex justify-between items-center text-sm">
                     <span className="text-foreground">{fee.feeName}</span>
-                    <span className="font-bold text-red-600">Rs.{fee.dueAmount.toLocaleString("en-IN")}</span>
+                    <span className="font-bold text-red-600 dark:text-red-400">Rs.{fee.dueAmount.toLocaleString("en-IN")}</span>
                   </div>
                 ))}
               </CardContent>
@@ -148,13 +148,20 @@ export function StudentFeeDashboardClient({ student, feeSummary, payments, class
                   {payments.map(p => (
                     <div key={p.id} className="flex items-center justify-between px-4 py-3">
                       <div>
-                        <p className="text-sm font-semibold text-foreground">Rs.{p.amount.toLocaleString("en-IN")}</p>
+                        <p className="text-sm font-semibold text-foreground">
+                          Rs.{p.amount.toLocaleString("en-IN")}
+                          {p.feeName && (
+                            <span className="ml-2 text-xs font-normal text-muted-foreground bg-muted px-2 py-0.5 rounded">
+                              {p.feeName}
+                            </span>
+                          )}
+                        </p>
                         <p className="text-xs text-muted-foreground mt-0.5">
                           {p.paymentDate?.toDate ? format(p.paymentDate.toDate(), "dd MMM yyyy") : "—"} · {p.paymentMethod?.replace("_", " ")} · #{p.paymentNo}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Badge className={`text-[10px] font-bold border-0 ${p.status === "VOID" ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"}`}>
+                        <Badge className={`text-[10px] font-bold border-0 ${p.status === "VOID" ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400" : "bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400"}`}>
                           {p.status === "VOID" ? "VOIDED" : "PAID"}
                         </Badge>
                         <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setReceiptPayment(p)}>

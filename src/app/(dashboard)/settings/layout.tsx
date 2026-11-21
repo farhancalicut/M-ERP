@@ -12,15 +12,15 @@ export default function SettingsLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 pb-10 max-w-5xl mx-auto">
       <div>
-        <h3 className="text-2xl font-bold tracking-tight">Settings</h3>
-        <p className="text-muted-foreground">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Settings</h1>
+        <p className="text-muted-foreground text-sm mt-0.5">
           Manage your system preferences and account settings.
         </p>
       </div>
       <SettingsTabs />
-      <div className="pt-2 pb-8">
+      <div>
         {children}
       </div>
     </div>

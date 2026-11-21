@@ -9,7 +9,7 @@ import { ParentStudentSwitcher } from "@/components/shared/ParentStudentSwitcher
 import { DataTable } from "@/components/table/DataTable";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Eye, Download } from "lucide-react";
+import { Eye, Download, Sparkles, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { Student, StudyMaterial, PlatformQuestionPaper } from "@/types/schema";
 import { useAuth } from "@/hooks/useAuth";
@@ -153,8 +153,11 @@ export default function ParentStudyMaterialPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Learning Resources</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
+            <Sparkles className="h-6 w-6 text-primary" />
+            Learning Resources
+          </h1>
+          <p className="text-muted-foreground text-sm mt-1">
             Access study materials and board question papers for your children.
           </p>
         </div>
@@ -167,27 +170,31 @@ export default function ParentStudyMaterialPage() {
       </div>
 
       <Tabs defaultValue="materials" className="w-full">
-        <TabsList className="mb-4">
-          <TabsTrigger value="materials">Class Study Materials</TabsTrigger>
-          <TabsTrigger value="question-papers">Board Question Papers</TabsTrigger>
+        <TabsList className="mb-4 w-full sm:w-auto">
+          <TabsTrigger value="materials" className="flex-1 sm:flex-none text-xs sm:text-sm">Class Materials</TabsTrigger>
+          <TabsTrigger value="question-papers" className="flex-1 sm:flex-none text-xs sm:text-sm">Board Papers</TabsTrigger>
         </TabsList>
 
         {/* STUDY MATERIALS TAB */}
         <TabsContent value="materials">
           <div className="bg-card border rounded-lg overflow-hidden">
             {students.length === 0 && !loading ? (
-              <div className="p-8 text-center text-muted-foreground">No active students found.</div>
+              <div className="p-8 text-center text-muted-foreground">
+                <Sparkles className="h-10 w-10 mx-auto mb-3 opacity-30" />
+                <p className="text-sm">No active students found.</p>
+              </div>
+            ) : loading ? (
+              <div className="py-12 flex flex-col items-center gap-2 text-muted-foreground">
+                <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                <p className="text-sm">Loading class materials...</p>
+              </div>
             ) : (
-              loading ? (
-                <div className="h-48 flex justify-center items-center">Loading class materials...</div>
-              ) : (
-                <DataTable
-                  columns={columns as any}
-                  data={materials}
-                  searchKey="title"
-                  hideActions={true}
-                />
-              )
+              <DataTable
+                columns={columns as any}
+                data={materials}
+                searchKey="title"
+                hideActions={true}
+              />
             )}
           </div>
         </TabsContent>
@@ -197,13 +204,16 @@ export default function ParentStudyMaterialPage() {
           <div className="bg-card border rounded-lg overflow-hidden">
             {!madrassa?.board ? (
               <div className="p-8 text-center text-muted-foreground">
-                <p>No educational board is configured for this madrassa.</p>
+                <p className="text-sm">No educational board is configured for this madrassa.</p>
               </div>
             ) : qpLoading ? (
-              <div className="h-48 flex justify-center items-center">Loading question papers...</div>
+              <div className="py-12 flex flex-col items-center gap-2 text-muted-foreground">
+                <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                <p className="text-sm">Loading question papers...</p>
+              </div>
             ) : questionPapers.length === 0 ? (
               <div className="p-8 text-center text-muted-foreground">
-                <p>No question papers are currently available for your board ({madrassa.board}).</p>
+                <p className="text-sm">No question papers are currently available for your board ({madrassa.board}).</p>
               </div>
             ) : (
               <DataTable

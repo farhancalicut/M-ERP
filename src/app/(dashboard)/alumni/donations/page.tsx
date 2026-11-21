@@ -15,7 +15,7 @@ import { toast } from "sonner";
 export default function AlumniDonationsPage() {
   const { userData } = useAuthStore();
   const madrassaId = userData?.madrassaId;
-  const alumniId = userData?.userId;
+  const alumniId = userData?.id || userData?.uid || (userData as any)?.userId;
 
   const [settings, setSettings] = useState<DonationSettings | null>(null);
   const [pledges, setPledges] = useState<DonationPledge[]>([]);
@@ -56,11 +56,11 @@ export default function AlumniDonationsPage() {
   };
 
   if (loading) {
-    return <div className="p-8 flex justify-center"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>;
+    return <div className="p-8 flex justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   }
 
   return (
-    <div className="py-6 space-y-8 max-w-4xl mx-auto">
+    <div className="space-y-8 pb-10 max-w-4xl mx-auto">
       <div className="flex items-center space-x-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Support Your Alma Mater</h1>

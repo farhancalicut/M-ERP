@@ -40,7 +40,7 @@ export default function ManagementDashboard() {
 
   return (
     <RoleGuard allowedRoles={['SUPER_ADMIN', 'MANAGEMENT']}>
-      <div className="space-y-8 pb-8">
+      <div className="space-y-8 pb-10 max-w-7xl mx-auto">
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>

@@ -2,18 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ExamForm, ExamFormValues } from "@/features/exams/components/ExamForm";
 import { examService } from "@/features/exams/services/examService";
 import { classService } from "@/features/academic/services/classService";
 import { useAuthStore } from "@/stores/authStore";
-import { Class, Exam } from "@/types/schema";
+import { Class, Exam, ExamSubject } from "@/types/schema";
 import { toast } from "sonner";
 import { parseISO } from "date-fns";
 import { Timestamp } from "firebase/firestore";
 import { subjectService } from "@/features/academic/services/subjectService";
-import { ExamSubject } from "@/types/schema";
 
 export default function EditExamPage({ params }: { params: { id: string } }) {
   const router = useRouter();
@@ -82,7 +82,8 @@ export default function EditExamPage({ params }: { params: { id: string } }) {
         classSubjects
       };
 
-      await examService.updateExam(exam.id as string, examData, userData.uid);
+      const uid = userData.uid || (userData as any).id || "SYSTEM";
+      await examService.updateExam(exam.id as string, examData, uid);
       toast.success("Exam updated successfully");
       router.push("/exams");
     } catch (error: unknown) {
@@ -95,24 +96,29 @@ export default function EditExamPage({ params }: { params: { id: string } }) {
   const isReadonly = exam?.status === "ARCHIVED" || userData?.role === "TEACHER";
 
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => router.back()}>
-          <ArrowLeft className="h-4 w-4" />
+    <div className="space-y-6 pb-10 max-w-7xl mx-auto">
+      <div className="flex items-center gap-3">
+        <Button variant="outline" size="sm" asChild className="rounded-xl">
+          <Link href="/exams">
+            <ArrowLeft className="h-4 w-4 mr-1.5" /> Back
+          </Link>
         </Button>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
             {isReadonly ? "View Exam" : "Edit Exam"}
           </h1>
-          <p className="text-muted-foreground">
-            {isReadonly ? "Examination details (Read Only)" : "Modify examination details and subjects"}
+          <p className="text-xs sm:text-sm text-muted-foreground">
+            {isReadonly ? "Examination details (Read Only)" : "Modify examination details, dates, and subjects"}
           </p>
         </div>
       </div>
 
-      <div className="bg-card text-card-foreground rounded-lg border shadow-sm p-6">
+      <div className="bg-card text-card-foreground rounded-xl border shadow-xs p-4 sm:p-6">
         {loading ? (
-          <div className="h-48 flex items-center justify-center">Loading exam data...</div>
+          <div className="py-16 flex flex-col items-center justify-center text-center">
+            <Loader2 className="h-7 w-7 animate-spin text-primary mb-2" />
+            <p className="text-sm text-muted-foreground">Loading exam details...</p>
+          </div>
         ) : exam ? (
           <ExamForm 
             initialData={exam}
@@ -122,7 +128,9 @@ export default function EditExamPage({ params }: { params: { id: string } }) {
             disabled={isReadonly}
           />
         ) : (
-          <div className="h-48 flex items-center justify-center">Exam not found.</div>
+          <div className="py-16 text-center text-muted-foreground text-sm">
+            Exam not found.
+          </div>
         )}
       </div>
     </div>

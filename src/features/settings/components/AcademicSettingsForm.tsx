@@ -52,7 +52,8 @@ export function AcademicSettingsForm() {
 
   const handleAddYear = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newYearName.trim() || !newYearStartDate || !newYearEndDate || !userData?.madrassaId || !userData?.id) return;
+    const userId = userData?.id || userData?.uid;
+    if (!newYearName.trim() || !newYearStartDate || !newYearEndDate || !userData?.madrassaId || !userId) return;
     
     const start = new Date(newYearStartDate);
     const end = new Date(newYearEndDate);
@@ -84,7 +85,7 @@ export function AcademicSettingsForm() {
         endDate: Timestamp.fromDate(end),
         status: "UPCOMING",
         isCurrent: false,
-      }, userData.id);
+      }, userId);
       
       setYears([newYear, ...years]);
       setNewYearName("");
@@ -108,14 +109,15 @@ export function AcademicSettingsForm() {
   };
 
   const confirmFinishYear = async () => {
-    if (!finishingYear || !userData?.madrassaId || !userData?.id) return;
+    const userId = userData?.id || userData?.uid;
+    if (!finishingYear || !userData?.madrassaId || !userId) return;
     
     // Find the next upcoming year to activate
     const upcomingYears = years.filter(y => y.status === "UPCOMING").sort((a, b) => (a.startDate as any).toMillis() - (b.startDate as any).toMillis());
     const nextYear = (upcomingYears.length > 0 ? upcomingYears[0] : null) as AcademicYear | null;
 
     try {
-      await academicYearService.finishAcademicYear(userData.madrassaId, finishingYear.id!, nextYear, userData.id);
+      await academicYearService.finishAcademicYear(userData.madrassaId, finishingYear.id!, nextYear, userId);
       toast.success("Academic year finished successfully!");
       
       // Update local state
@@ -143,7 +145,8 @@ export function AcademicSettingsForm() {
   };
 
   const deleteYear = async (year: AcademicYear) => {
-    if (!userData?.madrassaId || !userData?.id) return;
+    const userId = userData?.id || userData?.uid;
+    if (!userData?.madrassaId || !userId) return;
     if (!window.confirm(`Are you sure you want to delete the academic year "${year.name}"?`)) return;
     try {
       await academicYearService.deleteAcademicYear(year.id!);
@@ -156,7 +159,11 @@ export function AcademicSettingsForm() {
 
 
   if (loading) {
-    return <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+    return (
+      <div className="flex justify-center py-16">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
   }
 
   return (
@@ -196,14 +203,14 @@ export function AcademicSettingsForm() {
                 className="w-full md:w-40"
               />
             </div>
-            <Button type="submit" disabled={isSubmittingYear || !newYearName.trim() || !newYearStartDate || !newYearEndDate}>
+            <Button type="submit" disabled={isSubmittingYear || !newYearName.trim() || !newYearStartDate || !newYearEndDate} className="w-full md:w-auto">
               {isSubmittingYear ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
               Add Year
             </Button>
           </form>
 
-          <div className="border rounded-md">
-            <table className="w-full text-sm">
+          <div className="border rounded-md overflow-x-auto">
+            <table className="w-full text-sm min-w-[480px]">
               <thead className="bg-muted">
                 <tr>
                   <th className="px-4 py-2 text-left font-medium">Name</th>

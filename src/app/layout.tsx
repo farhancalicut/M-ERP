@@ -77,7 +77,7 @@ export default function RootLayout({
               {children}
             </ThemeWrapper>
           </Providers>
-          <Toaster />
+          <Toaster position="top-right" richColors closeButton />
         </ThemeProvider>
       </body>
     </html>

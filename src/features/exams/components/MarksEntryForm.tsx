@@ -12,7 +12,7 @@ import { marksService } from "@/features/exams/services/marksService";
 import { toast } from "sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Save, Lock, Unlock, Send } from "lucide-react";
+import { Save, Lock, Unlock, Send, Loader2 } from "lucide-react";
 
 interface MarksEntryFormProps {
   exam: Exam;
@@ -157,28 +157,32 @@ export function MarksEntryForm({ exam, markDoc, classId, students, assignedSubje
           </Badge>
           {isDirty && <span className="text-sm text-amber-600 font-medium ml-2">* Unsaved changes</span>}
         </div>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {canEdit && (
             <>
-              <Button size="sm" variant="outline" onClick={handleSubmit(handleSaveDraft)} disabled={isSubmitting || (!isDirty && !isPrincipal)}>
-                <Save className="h-4 w-4 mr-2" /> Save Draft
+              <Button size="sm" variant="outline" onClick={handleSubmit(handleSaveDraft)} disabled={isSubmitting || (!isDirty && !isPrincipal)} className="rounded-xl">
+                {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Save className="h-4 w-4 mr-1.5" />}
+                Save Draft
               </Button>
               {!isPrincipal && (
-                <Button size="sm" onClick={handleSubmitMarks} disabled={isSubmitting}>
-                  <Send className="h-4 w-4 mr-2" /> Submit Marks
+                <Button size="sm" onClick={handleSubmitMarks} disabled={isSubmitting} className="rounded-xl">
+                  {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Send className="h-4 w-4 mr-1.5" />}
+                  Submit Marks
                 </Button>
               )}
               {isPrincipal && !isLocked && (
-                <Button size="sm" variant="destructive" onClick={handleLockAndSubmit} disabled={isSubmitting}>
-                  <Lock className="h-4 w-4 mr-2" /> Lock & Submit Marks
+                <Button size="sm" variant="destructive" onClick={handleLockAndSubmit} disabled={isSubmitting} className="rounded-xl">
+                  {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Lock className="h-4 w-4 mr-1.5" />}
+                  Lock & Submit
                 </Button>
               )}
             </>
           )}
           {isPrincipal && isLocked && (
-             <Button size="sm" variant="outline" onClick={handleUnlock} disabled={isSubmitting}>
-               <Unlock className="h-4 w-4 mr-2" /> Unlock Marks
-             </Button>
+            <Button size="sm" variant="outline" onClick={handleUnlock} disabled={isSubmitting} className="rounded-xl">
+              {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Unlock className="h-4 w-4 mr-1.5" />}
+              Unlock Marks
+            </Button>
           )}
         </div>
       </div>

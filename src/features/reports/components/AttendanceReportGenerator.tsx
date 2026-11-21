@@ -88,7 +88,7 @@ export function AttendanceReportGenerator() {
   }, [madrassaId, isInitialized]);
 
   const generateReport = async () => {
-    if (!madrassaId || !activeYearId || !selectedClassId) return;
+    if (!madrassaId || !selectedClassId) return;
 
     // Validate Custom Range
     if (reportMode === "custom") {
@@ -180,7 +180,7 @@ export function AttendanceReportGenerator() {
       setReportData(rows);
     } catch (error) {
       console.error(error);
-      toast.error("Failed to generate report");
+      toast.error((error as any)?.message || "Failed to generate report");
     } finally {
       setLoading(false);
     }

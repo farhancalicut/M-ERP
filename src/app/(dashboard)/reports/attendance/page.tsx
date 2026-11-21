@@ -56,7 +56,7 @@ export default function AttendanceReportsPage() {
   ];
 
   return (
-    <div className="py-6 space-y-6">
+    <div className="space-y-6 pb-10 max-w-7xl mx-auto">
       <h1 className="text-3xl font-bold tracking-tight">Attendance Reports</h1>
 
       <Card>
@@ -98,7 +98,7 @@ export default function AttendanceReportsPage() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>
+            <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
           ) : (
             <ReportTable columns={columns} data={data} />
           )}

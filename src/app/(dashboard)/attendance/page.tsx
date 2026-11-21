@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuthStore } from "@/stores/authStore";
 import { Class, Attendance } from "@/types/schema";
 import { classService } from "@/features/academic/services/classService";
@@ -10,30 +10,39 @@ import { academicYearService } from "@/features/academic/services/academicYearSe
 import { attendanceSettingsService } from "@/features/settings/services/attendanceSettingsService";
 import { Role } from "@/types/enums";
 import { AttendanceSettings } from "@/types/schema";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import { format, subDays } from "date-fns";
 import { toast } from "sonner";
-import { Loader2, CheckCircle2, Lock, Unlock, Edit, AlertCircle } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Loader2, CheckCircle2, Lock, Unlock, Edit, AlertCircle, Users, Calendar, ChevronLeft, ChevronRight, RotateCcw, BarChart3 } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 type ClassWithAttendance = Class & {
   attendanceRecord?: Attendance | null;
   statusText: string;
 };
 
-export default function AttendanceDashboardPage() {
+function AttendanceDashboardContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const dateParam = searchParams.get("date");
+
   const { userData, currentAcademicYear, isInitialized } = useAuthStore();
   const madrassaId = userData?.madrassaId;
   const user = userData;
-  
+
   const [classes, setClasses] = useState<ClassWithAttendance[]>([]);
-  const [selectedDate, setSelectedDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [selectedDate, setSelectedDate] = useState(() => dateParam || format(new Date(), "yyyy-MM-dd"));
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (dateParam && dateParam !== selectedDate) {
+      setSelectedDate(dateParam);
+    }
+  }, [dateParam]);
 
   const isPrincipalOrAdmin = user?.role === "PRINCIPAL" || user?.role === "MANAGEMENT" || user?.role === "SUPER_ADMIN";
 
@@ -54,7 +63,6 @@ export default function AttendanceDashboardPage() {
 
   useEffect(() => {
     if (!isInitialized) return;
-
     if (!madrassaId || !activeYear) {
       setLoading(false);
       return;
@@ -65,24 +73,21 @@ export default function AttendanceDashboardPage() {
       try {
         const [classesRes, settingsRes] = await Promise.all([
           classService.getClasses(madrassaId, "ALL", undefined, 100),
-          attendanceSettingsService.getAttendanceSettings(madrassaId)
+          attendanceSettingsService.getAttendanceSettings(madrassaId),
         ]);
-        
+
         setSettings(settingsRes);
         const allClasses = classesRes.classes;
-        
+
         let filteredClasses = allClasses;
         if (user?.role === "TEACHER") {
           const assignedIds = user.assignedClassIds || [];
           filteredClasses = allClasses.filter(c => assignedIds.includes(c.id as string));
         }
 
-        // Fetch attendance for all these classes for the selected date
-        const attendancePromises = filteredClasses.map(c => 
-          attendanceService.getAttendance(madrassaId, c.id as string, selectedDate)
+        const attendanceResults = await Promise.all(
+          filteredClasses.map(c => attendanceService.getAttendance(madrassaId, c.id as string, selectedDate))
         );
-        
-        const attendanceResults = await Promise.all(attendancePromises);
 
         const combinedData: ClassWithAttendance[] = filteredClasses.map((c, index) => {
           const record = attendanceResults[index];
@@ -92,18 +97,13 @@ export default function AttendanceDashboardPage() {
             else if (record.status === "LOCKED") statusText = "Locked";
             else statusText = "Draft";
           }
-
-          return {
-            ...c,
-            attendanceRecord: record || null,
-            statusText
-          };
+          return { ...c, attendanceRecord: record || null, statusText };
         });
 
         setClasses(combinedData);
       } catch (error) {
         console.error("Failed to load attendance data:", error);
-        toast.error("Failed to load attendance data: " + (error instanceof Error ? error.message : "Unknown error"));
+        toast.error("Failed to load attendance data.");
       } finally {
         setLoading(false);
       }
@@ -113,31 +113,15 @@ export default function AttendanceDashboardPage() {
 
   const handleMarkAllPresent = async (classItem: ClassWithAttendance) => {
     if (!madrassaId || !activeYear || !user?.id) return;
-    
     setProcessingId(classItem.id as string);
     try {
-      // 1. Initialize Draft (marks everyone present by default)
       const draft = await attendanceService.initializeDraft(
-        madrassaId,
-        activeYear.id,
-        classItem.id as string,
-        selectedDate,
-        user.id,
-        user.role as Role
+        madrassaId, activeYear.id, classItem.id as string, selectedDate, user.id, user.role as Role
       );
-
-      // 2. Submit it immediately
       await attendanceService.submitAttendance(
-        classItem.id as string,
-        selectedDate,
-        draft.attendance,
-        user.id,
-        user.role as Role
+        classItem.id as string, selectedDate, draft.attendance, user.id, user.role as Role
       );
-
       toast.success(`${classItem.name} marked as all present`);
-      
-      // Update local state
       const updatedRecord = await attendanceService.getAttendance(madrassaId, classItem.id as string, selectedDate);
       setClasses(prev => prev.map(c => c.id === classItem.id ? { ...c, attendanceRecord: updatedRecord, statusText: "Submitted" } : c));
     } catch (error: any) {
@@ -150,20 +134,12 @@ export default function AttendanceDashboardPage() {
   const handleToggleLock = async (classItem: ClassWithAttendance, isLocked: boolean) => {
     if (!user?.id) return;
     setProcessingId(classItem.id as string);
-      
     let draft = classItem.attendanceRecord;
     if (!draft) {
       draft = await attendanceService.initializeDraft(
-        madrassaId!, 
-        activeYear!.id, 
-        classItem.id as string, 
-        selectedDate, 
-        user.id, 
-        user.role as Role, 
-        settings || undefined
+        madrassaId!, activeYear!.id, classItem.id as string, selectedDate, user.id, user.role as Role, settings || undefined
       );
     }
-
     try {
       if (isLocked) {
         await attendanceService.unlockAttendance(classItem.id as string, selectedDate, user.id, user.role as Role);
@@ -172,12 +148,10 @@ export default function AttendanceDashboardPage() {
         await attendanceService.lockAttendance(classItem.id as string, selectedDate, user.id, user.role as Role);
         toast.success("Attendance locked");
       }
-      
       const updatedRecord = await attendanceService.getAttendance(madrassaId!, classItem.id as string, selectedDate);
-      setClasses(prev => prev.map(c => c.id === classItem.id ? { 
-        ...c, 
-        attendanceRecord: updatedRecord, 
-        statusText: updatedRecord?.status === "LOCKED" ? "Locked" : "Submitted" 
+      setClasses(prev => prev.map(c => c.id === classItem.id ? {
+        ...c, attendanceRecord: updatedRecord,
+        statusText: updatedRecord?.status === "LOCKED" ? "Locked" : "Submitted"
       } : c));
     } catch (error: any) {
       toast.error(error.message || "Failed to toggle lock");
@@ -186,28 +160,13 @@ export default function AttendanceDashboardPage() {
     }
   };
 
-  const getMinMaxDates = () => {
-    const today = new Date();
-    const todayStr = format(today, 'yyyy-MM-dd');
-    if (user?.role === "TEACHER") {
-      return {
-        min: format(subDays(today, 3), 'yyyy-MM-dd'),
-        max: todayStr
-      };
-    }
-    return { min: undefined, max: todayStr };
+  const today = format(new Date(), "yyyy-MM-dd");
+  const getMinDate = () => {
+    if (user?.role === "TEACHER") return format(subDays(new Date(), 3), "yyyy-MM-dd");
+    return undefined;
   };
 
-  const { min, max } = getMinMaxDates();
-
-  const getStatusBadge = (statusText: string) => {
-    switch (statusText) {
-      case "Locked": return <Badge variant="default" className="bg-slate-700">Locked</Badge>;
-      case "Submitted": return <Badge variant="default" className="bg-green-600">Submitted</Badge>;
-      case "Draft": return <Badge variant="secondary">Draft</Badge>;
-      default: return <Badge variant="outline" className="text-muted-foreground">Not Taken</Badge>;
-    }
-  };
+  const isWeekend = settings && settings.weekendDays.includes(new Date(selectedDate).getDay());
 
   const overallStats = classes.reduce((acc, c) => {
     if (c.attendanceRecord) {
@@ -218,182 +177,296 @@ export default function AttendanceDashboardPage() {
     }
     return acc;
   }, { present: 0, absent: 0, leave: 0, total: 0 });
+
   const attendancePercentage = overallStats.total > 0 ? Math.round((overallStats.present / overallStats.total) * 100) : 0;
 
+  const getStatusVariant = (statusText: string) => {
+    switch (statusText) {
+      case "Locked": return "bg-slate-700 text-white";
+      case "Submitted": return "bg-emerald-600 text-white";
+      case "Draft": return "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300";
+      default: return "bg-muted text-muted-foreground";
+    }
+  };
+
+  const submittedCount = classes.filter(c => c.statusText === "Submitted" || c.statusText === "Locked").length;
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-5 pb-10 max-w-7xl mx-auto">
+      {/* Page Header with Date Controls */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Attendance Dashboard</h1>
-          <p className="text-muted-foreground">Manage and monitor daily attendance across all classes.</p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Attendance</h1>
+          <p className="text-muted-foreground text-sm mt-0.5">
+            {user?.role === "TEACHER" ? "Manage attendance for your assigned classes." : "Monitor and manage daily attendance across all classes."}
+          </p>
         </div>
-        
-        <div className="flex items-center gap-2 bg-card border rounded-lg p-2 shadow-sm">
-          <Label htmlFor="date-picker" className="font-medium px-2">Date:</Label>
-          <Input 
-            id="date-picker"
-            type="date" 
-            value={selectedDate} 
-            onChange={(e) => setSelectedDate(e.target.value)} 
-            min={min}
-            max={max}
-            className="w-[160px] border-none bg-muted/50 focus-visible:ring-0"
-          />
+
+        <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+          <Button variant="outline" size="sm" asChild className="h-9 gap-1.5 rounded-xl border">
+            <Link href="/attendance/reports">
+              <BarChart3 className="h-4 w-4" />
+              <span>Reports</span>
+            </Link>
+          </Button>
+
+          {/* Date Picker with Prev/Next arrows */}
+          <div className="flex items-center gap-2 bg-card border rounded-xl px-2 py-1.5 shadow-xs">
+          <button
+            type="button"
+            onClick={() => {
+              const d = new Date(selectedDate);
+              d.setDate(d.getDate() - 1);
+              const newDate = format(d, "yyyy-MM-dd");
+              if (!getMinDate() || newDate >= getMinDate()!) setSelectedDate(newDate);
+            }}
+            className="p-1.5 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+            title="Previous day"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+
+          <div className="relative flex items-center gap-1.5 px-2 cursor-pointer group">
+            <Calendar className="h-4 w-4 text-muted-foreground" />
+            <span className="text-sm font-medium min-w-[100px] text-center">
+              {selectedDate === today ? "Today" : format(new Date(selectedDate), "MMM d, yyyy")}
+            </span>
+            <input
+              type="date"
+              value={selectedDate}
+              max={today}
+              min={getMinDate()}
+              onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
+              className="absolute inset-0 opacity-0 cursor-pointer w-full"
+              title="Pick a date"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              const d = new Date(selectedDate);
+              d.setDate(d.getDate() + 1);
+              const newDate = format(d, "yyyy-MM-dd");
+              if (newDate <= today) setSelectedDate(newDate);
+            }}
+            disabled={selectedDate >= today}
+            className="p-1.5 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed"
+            title="Next day"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+
+          {selectedDate !== today && (
+            <button
+              type="button"
+              onClick={() => setSelectedDate(today)}
+              className="ml-1 flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              title="Go to today"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Today
+            </button>
+          )}
         </div>
       </div>
+    </div>
 
-      {!loading && classes.length > 0 && isPrincipalOrAdmin && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Card className="bg-primary/5 border-primary/20">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Overall Attendance</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-primary">{attendancePercentage}%</div>
-              <p className="text-xs text-muted-foreground mt-1">Based on submitted records</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Total Present</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-green-600">{overallStats.present}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Total Absent</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-red-600">{overallStats.absent}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">On Leave</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-yellow-600">{overallStats.leave}</div>
-            </CardContent>
-          </Card>
+      {/* Weekend Warning */}
+      {isWeekend && (
+        <div className="p-3.5 bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300 border border-amber-200 dark:border-amber-800 rounded-xl flex items-start gap-3 text-sm">
+          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+          <div>
+            <strong>Weekend day selected.</strong> Based on your attendance settings, this is a non-working day. You can still record attendance if this is a special working day.
+          </div>
         </div>
       )}
 
-      <Card>
-        <CardHeader className="pb-4">
-          <CardTitle>Class Overview ({format(new Date(selectedDate), 'MMM dd, yyyy')})</CardTitle>
-          <CardDescription>
-            {user?.role === "TEACHER" 
-              ? "Showing your assigned classes for the selected date." 
-              : "Overview of all classes for the selected date."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {settings && settings.weekendDays.includes(new Date(selectedDate).getDay()) && (
-            <div className="mb-6 p-4 bg-amber-50 text-amber-800 border border-amber-200 rounded-md flex items-start">
-              <AlertCircle className="w-5 h-5 mr-3 mt-0.5 shrink-0" />
-              <div>
-                <p className="font-medium">Weekend Warning</p>
-                <p className="text-sm mt-1">The selected date falls on a weekend based on your configuration. You can still mark attendance if this is a special working day.</p>
-              </div>
-            </div>
-          )}
-          {loading ? (
-            <div className="flex justify-center p-8">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-          ) : classes.length === 0 ? (
-            <div className="text-center py-12 bg-muted/30 rounded-lg border border-dashed">
-              <AlertCircle className="mx-auto h-8 w-8 text-muted-foreground mb-3" />
-              <p className="text-lg font-medium text-muted-foreground">No Classes Found</p>
-              <p className="text-sm text-muted-foreground max-w-sm mx-auto mt-1">
-                {user?.role === "TEACHER" 
-                  ? "You have not been assigned to any classes." 
-                  : "There are no active classes or academic years in the system. Please ensure an Academic Year is active."}
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/50 border-y">
-                  <tr>
-                    <th className="px-4 py-3 text-left font-semibold">Class Name</th>
-                    <th className="px-4 py-3 text-left font-semibold">Status</th>
-                    <th className="px-4 py-3 text-center font-semibold">Stats (P/A/L)</th>
-                    <th className="px-4 py-3 text-right font-semibold">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {classes.map((c) => {
-                    const rec = c.attendanceRecord;
-                    const isLocked = rec?.status === "LOCKED";
-                    const isProcessing = processingId === c.id;
+      {/* Summary KPI Cards — shown only when data is loaded */}
+      {!loading && classes.length > 0 && isPrincipalOrAdmin && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="p-3.5 bg-primary/5 border border-primary/20 rounded-xl">
+            <p className="text-xs font-medium text-muted-foreground mb-1">Overall Attendance</p>
+            <div className="text-2xl font-bold text-primary">{attendancePercentage}%</div>
+            <p className="text-[11px] text-muted-foreground mt-0.5">From submitted records</p>
+          </div>
+          <div className="p-3.5 bg-card border rounded-xl">
+            <p className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" /> Present
+            </p>
+            <div className="text-2xl font-bold text-emerald-600">{overallStats.present}</div>
+          </div>
+          <div className="p-3.5 bg-card border rounded-xl">
+            <p className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-rose-500 inline-block" /> Absent
+            </p>
+            <div className="text-2xl font-bold text-rose-600">{overallStats.absent}</div>
+          </div>
+          <div className="p-3.5 bg-card border rounded-xl">
+            <p className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-amber-500 inline-block" /> On Leave
+            </p>
+            <div className="text-2xl font-bold text-amber-600">{overallStats.leave}</div>
+          </div>
+        </div>
+      )}
 
-                    return (
-                      <tr key={c.id} className="hover:bg-muted/30 transition-colors">
-                        <td className="px-4 py-3 font-medium text-base">{c.name}</td>
-                        <td className="px-4 py-3">{getStatusBadge(c.statusText)}</td>
-                        <td className="px-4 py-3 text-center">
-                          {rec ? (
-                            <div className="flex items-center justify-center gap-2 text-xs font-medium">
-                              <span className="text-green-600 bg-green-100 px-2 py-0.5 rounded">{rec.presentCount} P</span>
-                              <span className="text-red-600 bg-red-100 px-2 py-0.5 rounded">{rec.absentCount} A</span>
-                              <span className="text-yellow-600 bg-yellow-100 px-2 py-0.5 rounded">{rec.leaveCount} L</span>
-                            </div>
+      {/* Class Cards Grid */}
+      <div>
+        {loading ? (
+          <div className="py-16 text-center">
+            <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-3" />
+            <p className="text-sm text-muted-foreground">Loading attendance data...</p>
+          </div>
+        ) : classes.length === 0 ? (
+          <div className="text-center py-16 bg-card border border-dashed rounded-xl">
+            <AlertCircle className="mx-auto h-8 w-8 text-muted-foreground mb-3" />
+            <p className="text-base font-semibold text-foreground mb-1">No Classes Found</p>
+            <p className="text-sm text-muted-foreground max-w-sm mx-auto">
+              {user?.role === "TEACHER"
+                ? "You have not been assigned to any classes yet."
+                : "No active classes found. Please ensure an Academic Year and classes are configured."}
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Progress summary bar */}
+            <div className="flex items-center justify-between mb-3 text-sm">
+              <span className="font-medium text-foreground">
+                {submittedCount}/{classes.length} classes recorded
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {format(new Date(selectedDate), "EEEE, MMMM d, yyyy")}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+              {classes.map((c) => {
+                const rec = c.attendanceRecord;
+                const isLocked = rec?.status === "LOCKED";
+                const isProcessing = processingId === c.id;
+                const total = (rec?.presentCount || 0) + (rec?.absentCount || 0) + (rec?.leaveCount || 0);
+                const presentPct = total > 0 ? Math.round(((rec?.presentCount || 0) / total) * 100) : 0;
+
+                return (
+                  <div
+                    key={c.id}
+                    className={cn(
+                      "flex flex-col p-4 rounded-xl border bg-card transition-all",
+                      isProcessing && "opacity-70"
+                    )}
+                  >
+                    {/* Card Header */}
+                    <div className="flex items-start justify-between mb-3">
+                      <div>
+                        <h3 className="font-semibold text-base text-foreground">{c.name}</h3>
+                        {c.capacity && (
+                          <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                            <Users className="w-3 h-3" /> {c.capacity} students
+                          </p>
+                        )}
+                      </div>
+                      <span className={cn("inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold", getStatusVariant(c.statusText))}>
+                        {c.statusText}
+                      </span>
+                    </div>
+
+                    {/* Attendance Stats */}
+                    {rec ? (
+                      <div className="mb-3 space-y-2">
+                        <div className="flex items-center gap-2 text-xs">
+                          <span className="flex-1 font-medium text-muted-foreground">Attendance</span>
+                          <span className="font-bold text-foreground">{presentPct}%</span>
+                        </div>
+                        <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
+                          <div
+                            className={cn("h-1.5 rounded-full transition-all", presentPct >= 75 ? "bg-emerald-500" : presentPct >= 50 ? "bg-amber-500" : "bg-rose-500")}
+                            style={{ width: `${presentPct}%` }}
+                          />
+                        </div>
+                        <div className="flex gap-2 text-[11px] font-medium">
+                          <span className="text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded">
+                            {rec.presentCount} Present
+                          </span>
+                          <span className="text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.5 rounded">
+                            {rec.absentCount} Absent
+                          </span>
+                          {(rec.leaveCount || 0) > 0 && (
+                            <span className="text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 rounded">
+                              {rec.leaveCount} Leave
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mb-3 h-[60px] flex items-center justify-center rounded-lg bg-muted/30 border border-dashed">
+                        <span className="text-xs text-muted-foreground">No record for this date</span>
+                      </div>
+                    )}
+
+                    {/* Action Buttons */}
+                    <div className="mt-auto flex flex-wrap gap-2 pt-3 border-t">
+                      {!rec && isPrincipalOrAdmin && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={isProcessing}
+                          onClick={() => handleMarkAllPresent(c)}
+                          className="flex-1 h-8 text-xs gap-1"
+                        >
+                          {isProcessing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />}
+                          All Present
+                        </Button>
+                      )}
+
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => router.push(`/attendance/${c.id}?date=${selectedDate}`)}
+                        className="flex-1 h-8 text-xs gap-1"
+                      >
+                        <Edit className="h-3.5 w-3.5" />
+                        {rec && isLocked && !isPrincipalOrAdmin ? "View" : "Open"}
+                      </Button>
+
+                      {rec && isPrincipalOrAdmin && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={isProcessing}
+                          onClick={() => handleToggleLock(c, isLocked)}
+                          className={cn("h-8 text-xs gap-1", isLocked ? "" : "border-slate-400")}
+                        >
+                          {isProcessing ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : isLocked ? (
+                            <><Unlock className="h-3.5 w-3.5" /> Unlock</>
                           ) : (
-                            <span className="text-muted-foreground">-</span>
+                            <><Lock className="h-3.5 w-3.5" /> Lock</>
                           )}
-                        </td>
-                        <td className="px-4 py-3 text-right space-x-2">
-                          {!rec && isPrincipalOrAdmin && (
-                            <Button 
-                              variant="outline" 
-                              size="sm" 
-                              disabled={isProcessing}
-                              onClick={() => handleMarkAllPresent(c)}
-                            >
-                              {isProcessing ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <CheckCircle2 className="h-4 w-4 mr-1 text-green-600" />}
-                              All Present
-                            </Button>
-                          )}
-                          
-                          <Button 
-                            variant="secondary" 
-                            size="sm"
-                            onClick={() => router.push(`/attendance/${c.id}?date=${selectedDate}`)}
-                          >
-                            <Edit className="h-4 w-4 mr-1" />
-                            {rec && isLocked && !isPrincipalOrAdmin ? "View" : "Edit"}
-                          </Button>
-
-                          {rec && isPrincipalOrAdmin && (
-                            <Button 
-                              variant={isLocked ? "outline" : "default"}
-                              size="sm" 
-                              disabled={isProcessing}
-                              onClick={() => handleToggleLock(c, isLocked)}
-                              className={isLocked ? "border-slate-300" : "bg-slate-700 hover:bg-slate-800"}
-                            >
-                              {isProcessing ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : isLocked ? (
-                                <><Unlock className="h-4 w-4 mr-1" /> Unlock</>
-                              ) : (
-                                <><Lock className="h-4 w-4 mr-1" /> Lock</>
-                              )}
-                            </Button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          )}
-        </CardContent>
-      </Card>
+          </>
+        )}
+      </div>
     </div>
+  );
+}
+
+export default function AttendanceDashboardPage() {
+  return (
+    <Suspense fallback={
+      <div className="py-16 text-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-3" />
+        <p className="text-sm text-muted-foreground">Loading attendance...</p>
+      </div>
+    }>
+      <AttendanceDashboardContent />
+    </Suspense>
   );
 }

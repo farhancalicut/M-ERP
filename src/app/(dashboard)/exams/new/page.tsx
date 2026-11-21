@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, Loader2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ExamForm, ExamFormValues } from "@/features/exams/components/ExamForm";
 import { examService } from "@/features/exams/services/examService";
@@ -17,15 +18,18 @@ import { subjectService } from "@/features/academic/services/subjectService";
 export default function NewExamPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const yearId = searchParams.get("yearId");
-  const { userData } = useAuthStore();
+  const { userData, currentAcademicYear } = useAuthStore();
+  const yearId = searchParams.get("yearId") || currentAcademicYear?.id;
   
   const [classes, setClasses] = useState<Class[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!userData?.madrassaId || !yearId) return;
+    if (!userData?.madrassaId || !yearId) {
+      setLoading(false);
+      return;
+    }
 
     const loadFormData = async () => {
       try {
@@ -75,7 +79,8 @@ export default function NewExamPage() {
         classSubjects
       };
 
-      await examService.createExam(examData, userData.uid);
+      const uid = userData.uid || (userData as any).id || "SYSTEM";
+      await examService.createExam(examData, uid);
       toast.success("Exam created successfully");
       router.push("/exams");
     } catch (error: unknown) {
@@ -86,25 +91,50 @@ export default function NewExamPage() {
   };
 
   if (!yearId) {
-    return <div className="p-6">Error: No academic year selected.</div>;
+    return (
+      <div className="space-y-6 pb-10 max-w-7xl mx-auto">
+        <div className="flex items-center gap-3">
+          <Button variant="outline" size="sm" asChild className="rounded-xl">
+            <Link href="/exams">
+              <ArrowLeft className="h-4 w-4 mr-1.5" /> Back to Exams
+            </Link>
+          </Button>
+        </div>
+        <div className="p-8 text-center bg-card border rounded-xl shadow-xs">
+          <AlertCircle className="h-10 w-10 text-amber-500 mx-auto mb-3" />
+          <h2 className="text-lg font-semibold">No Academic Year Selected</h2>
+          <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
+            Please select an active academic year on the exams dashboard before creating an examination.
+          </p>
+          <Button asChild className="mt-4 rounded-xl">
+            <Link href="/exams">Go to Exams</Link>
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => router.back()}>
-          <ArrowLeft className="h-4 w-4" />
+    <div className="space-y-6 pb-10 max-w-7xl mx-auto">
+      <div className="flex items-center gap-3">
+        <Button variant="outline" size="sm" asChild className="rounded-xl">
+          <Link href="/exams">
+            <ArrowLeft className="h-4 w-4 mr-1.5" /> Back
+          </Link>
         </Button>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Create New Exam</h1>
-          <p className="text-muted-foreground">Define examination details and configure subjects</p>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Create New Exam</h1>
+          <p className="text-xs sm:text-sm text-muted-foreground">Define examination details and configure subjects</p>
         </div>
       </div>
 
       {/* Exam form container */}
-      <div className="bg-card text-card-foreground rounded-lg border shadow-sm p-6">
+      <div className="bg-card text-card-foreground rounded-xl border shadow-xs p-4 sm:p-6">
         {loading ? (
-          <div className="h-48 flex items-center justify-center">Loading form data...</div>
+          <div className="py-16 flex flex-col items-center justify-center text-center">
+            <Loader2 className="h-7 w-7 animate-spin text-primary mb-2" />
+            <p className="text-sm text-muted-foreground">Loading form data...</p>
+          </div>
         ) : (
           <ExamForm 
             classes={classes} 

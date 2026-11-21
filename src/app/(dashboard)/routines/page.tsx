@@ -14,10 +14,10 @@ export default function RoutinesDashboardPage() {
   
   return (
     <RoleGuard allowedRoles={["PRINCIPAL", "TEACHER"]}>
-      <div className="p-3 sm:p-6 space-y-6 max-w-7xl mx-auto">
-        <div className="border-b pb-4">
+      <div className="space-y-5 pb-10 max-w-7xl mx-auto">
+        <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Daily Routines</h1>
-          <p className="text-sm text-muted-foreground mt-1">
+          <p className="text-sm text-muted-foreground mt-0.5">
             {isTeacher 
               ? "Monitor and review student daily routine compliance." 
               : "Manage routine templates and monitor class compliance."}

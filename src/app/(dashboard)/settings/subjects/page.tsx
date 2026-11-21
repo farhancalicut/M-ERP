@@ -86,11 +86,12 @@ export default function SubjectsPage() {
   }, [userData?.madrassaId, selectedYearId]);
 
   const handleArchive = async (sub: Subject) => {
-    if (!userData?.madrassaId) return;
+    const userId = userData?.id || userData?.uid;
+    if (!userData?.madrassaId || !userId) return;
     if (!confirm("Are you sure you want to archive this subject?")) return;
     
     try {
-      await subjectService.archiveSubject(sub.id!, userData.madrassaId, userData.uid!);
+      await subjectService.archiveSubject(sub.id!, userData.madrassaId, userId);
       toast.success("Subject archived successfully");
       loadData();
     } catch (error: unknown) {
@@ -99,7 +100,8 @@ export default function SubjectsPage() {
   };
 
   const handleFormSubmit = async (data: SubjectFormData) => {
-    if (!userData?.madrassaId || !userData?.uid) return;
+    const userId = userData?.id || userData?.uid;
+    if (!userData?.madrassaId || !userId) return;
     if (!selectedYearId) {
       setFormError("No academic year selected");
       return;
@@ -116,7 +118,7 @@ export default function SubjectsPage() {
           defaultTotalMarks: data.defaultTotalMarks,
           defaultPassMarks: data.defaultPassMarks,
           madrassaId: editingSubject.madrassaId,
-        }, userData.uid);
+        }, userId);
         toast.success("Subject updated successfully");
       } else {
         await subjectService.createSubject({
@@ -128,7 +130,7 @@ export default function SubjectsPage() {
           defaultTotalMarks: data.defaultTotalMarks,
           defaultPassMarks: data.defaultPassMarks,
           status: "ACTIVE" as Status,
-        }, userData.uid);
+        }, userId);
         toast.success("Subject created successfully");
       }
       
@@ -151,7 +153,9 @@ export default function SubjectsPage() {
       header: "Status",
       cell: ({ row }) => {
         const status = row.original.status;
-        const color = status === "ACTIVE" ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-800";
+        const color = status === "ACTIVE" 
+          ? "bg-green-100 text-green-800 dark:bg-green-950/40 dark:text-green-300" 
+          : "bg-gray-100 text-gray-800 dark:bg-muted dark:text-muted-foreground";
         return <Badge variant="secondary" className={color}>{status}</Badge>;
       }
     },
@@ -181,25 +185,29 @@ export default function SubjectsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Subjects</h1>
-          <p className="text-muted-foreground">Manage subjects for the academic year</p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Subjects</h1>
+          <p className="text-muted-foreground text-sm mt-0.5">Manage subjects for the academic year</p>
         </div>
-        <Button disabled={!selectedYearId} onClick={() => {
-          setEditingSubject(null);
-          setFormError(undefined);
-          setIsModalOpen(true);
-        }}>
+        <Button 
+          disabled={!selectedYearId} 
+          onClick={() => {
+            setEditingSubject(null);
+            setFormError(undefined);
+            setIsModalOpen(true);
+          }}
+          className="w-full sm:w-auto"
+        >
           <Plus className="mr-2 h-4 w-4" />
           New Subject
         </Button>
       </div>
 
-      <div className="flex items-center gap-4">
-        <span className="text-sm font-medium">Academic Year:</span>
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 p-3 bg-muted/30 rounded-lg border">
+        <span className="text-sm font-medium shrink-0">Academic Year:</span>
         <Select value={selectedYearId} onValueChange={setSelectedYearId}>
-          <SelectTrigger className="w-[250px]">
+          <SelectTrigger className="w-full sm:w-[250px] bg-background">
             <SelectValue placeholder="Select Academic Year" />
           </SelectTrigger>
           <SelectContent>
@@ -210,9 +218,12 @@ export default function SubjectsPage() {
         </Select>
       </div>
 
-      <div className="bg-card text-card-foreground rounded-lg border shadow-sm p-4">
+      <div className="bg-card text-card-foreground rounded-lg border shadow-sm p-4 overflow-x-auto">
         {loading ? (
-          <div className="h-48 flex items-center justify-center">Loading...</div>
+          <div className="h-48 flex flex-col items-center justify-center gap-2 text-muted-foreground">
+            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            <p className="text-sm">Loading subjects...</p>
+          </div>
         ) : !selectedYearId ? (
           <div className="h-48 flex items-center justify-center text-muted-foreground">Select an academic year first</div>
         ) : (

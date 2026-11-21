@@ -14,7 +14,7 @@ import { PromotionSummaryCard } from "@/features/promotion/components/PromotionS
 import { PromotionConfirmationDialog } from "@/features/promotion/components/PromotionConfirmationDialog";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2 } from "lucide-react";
+import { Loader2, ArrowLeft } from "lucide-react";
 import { PromotionStudent } from "@/types/schema";
 
 export default function PromotionExecutionPage() {
@@ -121,7 +121,7 @@ export default function PromotionExecutionPage() {
       nextAcademicYearId: data.nextAcademicYearId,
       fromClassId: classId,
       students: data.students,
-      processedByUid: userData!.uid
+      processedByUid: userData?.id || userData?.uid || "SYSTEM"
     };
     if (data.toClassId) {
       payloadToSet.toClassId = data.toClassId;
@@ -131,14 +131,23 @@ export default function PromotionExecutionPage() {
   };
 
   if (loading) {
-    return <div className="p-8 flex justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+    return (
+      <div className="py-20 flex flex-col items-center justify-center text-muted-foreground">
+        <Loader2 className="h-8 w-8 animate-spin text-primary mb-2" />
+        <span className="text-sm font-medium">Loading candidate data...</span>
+      </div>
+    );
   }
 
   return (
-    <div className="py-6 space-y-6">
+    <div className="space-y-6 pb-10 max-w-7xl mx-auto">
       <div>
+        <Button variant="ghost" className="mb-3 -ml-4" onClick={() => router.push("/promotion")}>
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Back to Promotions
+        </Button>
         <h1 className="text-3xl font-bold tracking-tight">Promote: {sourceClass?.name}</h1>
-        <p className="text-muted-foreground">Select the destination settings and adjust individual student actions if needed.</p>
+        <p className="text-muted-foreground mt-1">Select the destination settings and adjust individual student actions if needed.</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-muted/20 p-4 rounded-lg border">

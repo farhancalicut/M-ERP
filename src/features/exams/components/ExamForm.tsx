@@ -4,9 +4,10 @@ import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import { Exam, Class, Subject } from "@/types/schema";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, Check } from "lucide-react";
+import { Plus, Trash2, Check, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 
 export interface ExamFormValues {
@@ -230,15 +231,19 @@ export function ExamForm({ initialData, classes, onSubmit, isSubmitting, disable
       </div>
 
       {!disabled && (
-        <div className="flex justify-end gap-4">
-          <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? "Saving..." : (initialData ? "Update Exam" : "Create Exam")}
+        <div className="flex justify-end gap-3 pt-4 border-t">
+          <Button type="submit" disabled={isSubmitting} className="rounded-xl w-full sm:w-auto">
+            {isSubmitting ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              initialData ? "Update Exam" : "Create Exam"
+            )}
           </Button>
         </div>
       )}
     </form>
   );
 }
-
-// Ensure Badge is available, imported it above.
-import { Badge } from "@/components/ui/badge";

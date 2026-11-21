@@ -135,7 +135,7 @@ export function AuditLogTable() {
         </form>
 
         <div className="rounded-md border overflow-x-auto">
-          <Table>
+          <Table className="min-w-[650px]">
             <TableHeader>
               <TableRow>
                 <TableHead>Date & Time</TableHead>
@@ -150,7 +150,7 @@ export function AuditLogTable() {
               {loading && logs.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="h-24 text-center">
-                    <Loader2 className="h-6 w-6 animate-spin mx-auto" />
+                    <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
                   </TableCell>
                 </TableRow>
               ) : logs.length === 0 ? (

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StudentTable } from "@/features/students/components/StudentTable";
 import { StudentFilters } from "@/features/students/components/StudentFilters";
@@ -46,11 +46,12 @@ export default function StudentsPage() {
   }, [fetchStudents, filters]);
 
   const handleDelete = async (studentId: string) => {
-    if (!userData?.id || !userData?.madrassaId) return;
+    const uid = userData?.id || userData?.uid || "SYSTEM";
+    if (!userData?.madrassaId) return;
     
     if (confirm("Are you sure you want to delete this student?")) {
       try {
-        await studentService.softDeleteStudent(studentId, userData.id);
+        await studentService.softDeleteStudent(studentId, uid);
         toast.success("Student deleted successfully");
         fetchStudents(filters); // Refresh
       } catch (error: any) {
@@ -61,14 +62,14 @@ export default function StudentsPage() {
 
   return (
     <RoleGuard allowedRoles={["MANAGEMENT", "PRINCIPAL", "TEACHER"]}>
-      <div className="p-6 space-y-6">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="space-y-5 pb-10 max-w-7xl mx-auto">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Students</h1>
-            <p className="text-muted-foreground mt-1">Manage and search enrolled students.</p>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Students</h1>
+            <p className="text-sm text-muted-foreground mt-0.5">Manage and search enrolled students.</p>
           </div>
           {(userData?.role === 'MANAGEMENT' || userData?.role === 'PRINCIPAL') && (
-            <Button asChild>
+            <Button asChild className="self-start sm:self-auto rounded-xl">
               <Link href="/students/new">
                 <Plus className="mr-2 h-4 w-4" />
                 New Admission
@@ -80,7 +81,10 @@ export default function StudentsPage() {
         <StudentFilters onSearch={setFilters} classes={classes} />
         
         {loading ? (
-          <div className="py-8 text-center text-muted-foreground">Loading students...</div>
+          <div className="py-16 flex flex-col items-center justify-center text-center">
+            <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" />
+            <p className="text-sm text-muted-foreground">Loading students...</p>
+          </div>
         ) : (
           <StudentTable data={students} classes={classes} onDelete={handleDelete} />
         )}

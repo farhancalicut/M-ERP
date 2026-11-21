@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect, useMemo } from "react";
 import { FeeCategory, AssignedFee } from "@/types/schema";
@@ -16,7 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ArrowLeft, Loader2, Search, CheckCircle2, AlertTriangle, Clock, Zap, BookOpen } from "lucide-react";
+import { ArrowLeft, Loader2, Search, CheckCircle2, AlertTriangle, Clock, Zap, BookOpen, Users } from "lucide-react";
 import { QuickCollectSheet } from "./QuickCollectSheet";
 import { toast } from "sonner";
 
@@ -172,6 +172,7 @@ function ClassCard({ cls, stats, amount, onClick }: {
 export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearchClientProps) {
   const { userData, currentAcademicYear } = useAuthStore();
   const isManagementOrPrincipal = userData?.role === "MANAGEMENT" || userData?.role === "PRINCIPAL";
+  const isTeacher = userData?.role === "TEACHER";
 
   const [isLoading, setIsLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -190,7 +191,7 @@ export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearc
   const [nameSearch, setNameSearch] = useState("");
 
   // Collect sheet
-  const [collectTarget, setCollectTarget] = useState<{ student: any; assignedFee: AssignedFee } | null>(null);
+  const [collectTarget, setCollectTarget] = useState<{ student: any; assignedFees: AssignedFee[] } | null>(null);
 
   // Auto-assign state (for one-time fees)
   const [isAutoAssigning, setIsAutoAssigning] = useState(false);
@@ -210,12 +211,23 @@ export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearc
           studentFeeService.getAllStudentFees(userData.madrassaId, currentAcademicYear.id!),
           classService.getClasses(userData.madrassaId, "ACTIVE", undefined, 200),
         ]);
+
+        let targetClasses = (classesProp && classesProp.length > 0) ? classesProp : classRes.classes;
+        let targetStudents = students;
+        let targetFees = allFees;
+
+        if (userData?.role === "TEACHER") {
+          const assignedIds = (userData as any)?.assignedClassIds || [];
+          targetClasses = targetClasses.filter((c: any) => assignedIds.includes(c.id as string));
+          targetStudents = students.filter((s: any) => assignedIds.includes(s.classId));
+          const allowedStudentIds = new Set(targetStudents.map((s: any) => s.id));
+          targetFees = allFees.filter((f: any) => allowedStudentIds.has(f.studentId));
+        }
+
         setFeeCategories(catRes.categories);
-        setAllStudents(students);
-        setAllStudentFees(allFees);
-        // Use prop classes if provided, otherwise use fetched ones
-        const cls = (classesProp && classesProp.length > 0) ? classesProp : classRes.classes;
-        setLoadedClasses(cls);
+        setAllStudents(targetStudents);
+        setAllStudentFees(targetFees);
+        setLoadedClasses(targetClasses);
       } catch {
         toast.error("Failed to load fee data.");
       } finally {
@@ -223,7 +235,17 @@ export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearc
       }
     };
     load();
-  }, [userData?.madrassaId, currentAcademicYear?.id, refreshKey]);
+  }, [userData?.madrassaId, currentAcademicYear?.id, refreshKey, userData?.role, (userData as any)?.assignedClassIds]);
+
+  // Ensure selectedClass belongs to assigned classes for teachers
+  useEffect(() => {
+    if (userData?.role === "TEACHER" && selectedClass) {
+      const assignedIds = (userData as any)?.assignedClassIds || [];
+      if (!assignedIds.includes(selectedClass.id as string)) {
+        setSelectedClass(null);
+      }
+    }
+  }, [userData, selectedClass]);
 
   // Auto-assign one-time fees to all students in the class when the table view opens
   useEffect(() => {
@@ -280,14 +302,16 @@ export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearc
     studentsInClass.forEach(s => {
       const fee = feesMap.get(s.id as string);
       if (!fee) return;
-      const af = (fee.assignedFees || []).find(
+      const matching = (fee.assignedFees || []).filter(
         (af: any) => af.feeCategoryId === cat.id && af.status !== "CANCELLED" && af.status !== "WAIVED"
       );
-      if (af) {
+      if (matching.length > 0) {
         assignedCount++;
-        paid += af.paidAmount || 0;
-        due += af.dueAmount || 0;
-        total += af.amount || 0;
+        matching.forEach((af: any) => {
+          paid += af.paidAmount || 0;
+          due += af.dueAmount || 0;
+          total += af.amount || 0;
+        });
       }
     });
 
@@ -309,13 +333,41 @@ export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearc
       .filter(s => s.classId === selectedClass.id)
       .map(s => {
         const fee = feesMap.get(s.id as string);
-        const assignedFees: any[] = (fee?.assignedFees || []).filter(
+        const assignedFees: AssignedFee[] = (fee?.assignedFees || []).filter(
           (af: any) => af.feeCategoryId === selectedCategory.id && af.status !== "CANCELLED" && af.status !== "WAIVED"
         );
-        const assignedFee = assignedFees.length > 0
-          ? assignedFees.sort((a: any, b: any) => (b.assignedAt?.toMillis?.() || 0) - (a.assignedAt?.toMillis?.() || 0))[0]
-          : null;
-        return { ...s, assignedFee };
+        // Sort chronologically: oldest month/year first
+        assignedFees.sort((a: any, b: any) => {
+          if (a.year !== undefined && b.year !== undefined && a.year !== b.year) return a.year - b.year;
+          if (a.month !== undefined && b.month !== undefined && a.month !== b.month) return a.month - b.month;
+          return (a.assignedAt?.toMillis?.() || 0) - (b.assignedAt?.toMillis?.() || 0);
+        });
+
+        const pendingFees = assignedFees.filter(af => af.status !== "PAID" && af.dueAmount > 0);
+        const totalAmount = assignedFees.reduce((sum, af) => sum + (af.amount || 0), 0);
+        const totalPaid = assignedFees.reduce((sum, af) => sum + (af.paidAmount || 0), 0);
+        const totalDue = assignedFees.reduce((sum, af) => sum + (af.dueAmount || 0), 0);
+
+        let overallStatus: "PAID" | "PARTIAL" | "UNPAID" | "UNASSIGNED" = "UNASSIGNED";
+        if (assignedFees.length > 0) {
+          if (totalDue === 0) {
+            overallStatus = "PAID";
+          } else if (totalPaid > 0) {
+            overallStatus = "PARTIAL";
+          } else {
+            overallStatus = "UNPAID";
+          }
+        }
+
+        return {
+          ...s,
+          assignedFees,
+          pendingFees,
+          totalAmount,
+          totalPaid,
+          totalDue,
+          overallStatus,
+        };
       });
   }, [selectedCategory, selectedClass, allStudents, allStudentFees]);
 
@@ -325,12 +377,20 @@ export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearc
     return tableData.filter(s => s.name?.toLowerCase().includes(q) || s.admissionNo?.toLowerCase().includes(q));
   }, [tableData, nameSearch]);
 
-  const statusBadge = (af: any) => {
-    if (!af) return <Badge className="bg-muted text-muted-foreground border-0 text-[10px] font-bold">PENDING</Badge>;
-    if (af.status === "PAID") return <Badge className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 border-0 text-[10px] font-bold">PAID</Badge>;
-    if (af.status === "WAIVED") return <Badge className="bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400 border-0 text-[10px] font-bold">WAIVED</Badge>;
-    if (af.status === "PARTIAL") return <Badge className="bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 border-0 text-[10px] font-bold">PARTIAL</Badge>;
-    return <Badge className="bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 border-0 text-[10px] font-bold">UNPAID</Badge>;
+  const statusBadge = (status: string) => {
+    if (status === "PAID") return <Badge className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 border-0 text-[10px] font-bold">PAID</Badge>;
+    if (status === "WAIVED") return <Badge className="bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400 border-0 text-[10px] font-bold">WAIVED</Badge>;
+    if (status === "PARTIAL") return <Badge className="bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 border-0 text-[10px] font-bold">PARTIAL</Badge>;
+    if (status === "UNPAID") return <Badge className="bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 border-0 text-[10px] font-bold">UNPAID</Badge>;
+    return <Badge className="bg-muted text-muted-foreground border-0 text-[10px] font-bold">UNASSIGNED</Badge>;
+  };
+
+  const formatFeeMonth = (af: AssignedFee) => {
+    if (af.month && af.year) {
+      const d = new Date(af.year, af.month - 1, 1);
+      return d.toLocaleString("en-US", { month: "short", year: "2-digit" });
+    }
+    return af.feeName;
   };
 
   const refresh = () => setRefreshKey(k => k + 1);
@@ -341,10 +401,10 @@ export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearc
   if (selectedCategory && selectedClass) {
     const catAmount = getFeeAmount(selectedCategory, selectedClass);
     const tableStats = {
-      paid: filteredTable.reduce((s, t) => s + (t.assignedFee?.paidAmount || 0), 0),
-      due: filteredTable.reduce((s, t) => s + (t.assignedFee?.dueAmount || 0), 0),
-      paidCount: filteredTable.filter(t => t.assignedFee?.status === "PAID").length,
-      unpaidCount: filteredTable.filter(t => t.assignedFee && t.assignedFee.status !== "PAID" && t.assignedFee.status !== "WAIVED").length,
+      paid: filteredTable.reduce((s, t) => s + (t.totalPaid || 0), 0),
+      due: filteredTable.reduce((s, t) => s + (t.totalDue || 0), 0),
+      paidCount: filteredTable.filter(t => t.assignedFees.length > 0 && t.totalDue === 0).length,
+      unpaidCount: filteredTable.filter(t => t.totalDue > 0).length,
     };
     return (
       <div className="space-y-4 animate-in slide-in-from-right-3 duration-300">
@@ -398,57 +458,96 @@ export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearc
         {/* Student table */}
         <Card>
           <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Student</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                  <TableHead className="text-right">Paid</TableHead>
-                  <TableHead className="text-right">Due</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredTable.length === 0 ? (
+            <div className="overflow-x-auto">
+              <Table className="min-w-[700px]">
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">No students found.</TableCell>
+                    <TableHead>Student</TableHead>
+                    <TableHead>Months / Breakdown</TableHead>
+                    <TableHead className="text-right">Total Fee</TableHead>
+                    <TableHead className="text-right">Paid</TableHead>
+                    <TableHead className="text-right">Due</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
                   </TableRow>
-                ) : filteredTable.map(s => {
-                  const af = s.assignedFee;
-                  const isPaid = af?.status === "PAID";
-                  return (
-                    <TableRow key={s.id as string}>
-                      <TableCell>
-                        <p className="font-semibold text-sm">{s.name}</p>
-                        <p className="text-xs text-muted-foreground">{s.admissionNo || "—"}</p>
-                      </TableCell>
-                      <TableCell className="text-right text-sm">
-                        {af ? `Rs.${af.amount.toLocaleString("en-IN")}` : "—"}
-                      </TableCell>
-                      <TableCell className="text-right text-sm text-green-600 font-medium">
-                        {af ? `Rs.${af.paidAmount.toLocaleString("en-IN")}` : "—"}
-                      </TableCell>
-                      <TableCell className="text-right text-sm font-bold">
-                        {af?.status === "PAID" ? <span className="text-green-500 font-semibold">✓ Cleared</span>
-                          : af?.status === "WAIVED" ? <span className="text-purple-500 font-semibold">Waived</span>
-                          : af ? <span className="text-red-600">Rs.{af.dueAmount.toLocaleString("en-IN")}</span>
-                          : <span className="text-muted-foreground">—</span>}
-                      </TableCell>
-                      <TableCell>{statusBadge(af)}</TableCell>
-                      <TableCell className="text-right">
-                        {af && af.status !== "PAID" && af.status !== "WAIVED" && (
-                          <Button size="sm" className="text-xs h-8"
-                            onClick={() => setCollectTarget({ student: s, assignedFee: af })}>
-                            Collect
-                          </Button>
-                        )}
-                      </TableCell>
+                </TableHeader>
+                <TableBody>
+                  {filteredTable.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">No students found.</TableCell>
                     </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                  ) : filteredTable.map(s => {
+                    const isAllPaid = s.assignedFees.length > 0 && s.totalDue === 0;
+                    return (
+                      <TableRow key={s.id as string}>
+                        <TableCell>
+                          <p className="font-semibold text-sm">{s.name}</p>
+                          <p className="text-xs text-muted-foreground">{s.admissionNo || "—"}</p>
+                        </TableCell>
+                        <TableCell>
+                          {s.assignedFees.length === 0 ? (
+                            <span className="text-muted-foreground text-xs italic">Not assigned</span>
+                          ) : s.pendingFees.length === 0 ? (
+                            <span className="text-xs text-green-600 dark:text-green-400 font-semibold flex items-center gap-1">
+                              <CheckCircle2 className="w-3.5 h-3.5" /> All cleared ({s.assignedFees.length} mo)
+                            </span>
+                          ) : (
+                            <div className="flex flex-wrap gap-1 max-w-[280px]">
+                              {s.pendingFees.slice(0, 3).map((pf: AssignedFee) => (
+                                <Badge
+                                  key={pf.id}
+                                  variant="outline"
+                                  className="text-[10px] font-medium border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 py-0.5 px-1.5"
+                                >
+                                  {formatFeeMonth(pf)}: ₹{pf.dueAmount.toLocaleString("en-IN")}
+                                </Badge>
+                              ))}
+                              {s.pendingFees.length > 3 && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] font-medium border-slate-300 dark:border-slate-700 text-muted-foreground py-0.5 px-1.5"
+                                >
+                                  +{s.pendingFees.length - 3} more
+                                </Badge>
+                              )}
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right text-sm">
+                          {s.assignedFees.length > 0 ? `Rs.${s.totalAmount.toLocaleString("en-IN")}` : "—"}
+                        </TableCell>
+                        <TableCell className="text-right text-sm text-green-600 dark:text-green-400 font-medium">
+                          {s.assignedFees.length > 0 ? `Rs.${s.totalPaid.toLocaleString("en-IN")}` : "—"}
+                        </TableCell>
+                        <TableCell className="text-right text-sm font-bold">
+                          {isAllPaid ? (
+                            <span className="text-green-600 dark:text-green-400 font-semibold">✓ Cleared</span>
+                          ) : s.assignedFees.length > 0 ? (
+                            <span className="text-red-600 dark:text-red-400">Rs.{s.totalDue.toLocaleString("en-IN")}</span>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell>{statusBadge(s.overallStatus)}</TableCell>
+                        <TableCell className="text-right">
+                          {s.totalDue > 0 ? (
+                            <Button
+                              size="sm"
+                              className="text-xs h-8"
+                              onClick={() => setCollectTarget({ student: s, assignedFees: s.assignedFees })}
+                            >
+                              Collect
+                            </Button>
+                          ) : s.assignedFees.length > 0 ? (
+                            <span className="text-xs text-green-600 dark:text-green-400 font-medium mr-2">Paid ✓</span>
+                          ) : null}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
           </CardContent>
         </Card>
 
@@ -458,7 +557,7 @@ export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearc
             onClose={() => setCollectTarget(null)}
             student={collectTarget.student}
             category={selectedCategory}
-            assignedFee={collectTarget.assignedFee}
+            assignedFees={collectTarget.assignedFees}
             academicYearId={currentAcademicYear.id}
             madrassaId={userData?.madrassaId || ""}
             onSuccess={() => { setCollectTarget(null); refresh(); }}
@@ -476,6 +575,18 @@ export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearc
 
   if (isLoading) {
     return <div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>;
+  }
+
+  if (isTeacher && loadedClasses.length === 0) {
+    return (
+      <div className="text-center py-16 bg-card border border-dashed rounded-xl p-8 max-w-lg mx-auto">
+        <Users className="h-10 w-10 mx-auto mb-3 text-muted-foreground opacity-40" />
+        <h3 className="font-semibold text-base mb-1">No Assigned Classes</h3>
+        <p className="text-sm text-muted-foreground">
+          You have not been assigned to any classes yet. Please contact management or your principal to assign classes to your account.
+        </p>
+      </div>
+    );
   }
 
   if (feeCategories.length === 0) {
@@ -528,9 +639,11 @@ export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearc
                 {/* Class cards */}
                 {applicable.length === 0 ? (
                   <p className="text-xs text-muted-foreground pl-1">
-                    {cat.isClassWise
-                      ? "No classes configured. Go to Settings → Fee Management to set class-wise amounts."
-                      : "No classes found."}
+                    {isTeacher
+                      ? "No assigned classes configured for this fee category."
+                      : cat.isClassWise
+                        ? "No classes configured. Go to Settings → Fee Management to set class-wise amounts."
+                        : "No classes found."}
                   </p>
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">

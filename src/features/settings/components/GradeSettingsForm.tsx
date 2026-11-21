@@ -85,7 +85,8 @@ export function GradeSettingsForm() {
   }, [userData?.madrassaId, form]);
 
   const onSubmit = async (data: GradeSettingsFormData) => {
-    if (!userData?.madrassaId || !userData?.id) return;
+    const userId = userData?.id || userData?.uid;
+    if (!userData?.madrassaId || !userId) return;
     
     let isNavigating = false;
     setLoading(true);
@@ -95,7 +96,7 @@ export function GradeSettingsForm() {
       
       await gradeSettingsService.updateGradeSettings(userData.madrassaId, {
         grades: data.grades
-      }, userData.id);
+      }, userId);
       
       toast.success("Grade settings saved successfully");
       
@@ -113,7 +114,11 @@ export function GradeSettingsForm() {
   };
 
   if (initialLoading) {
-    return <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+    return (
+      <div className="flex justify-center py-16">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
   }
 
   return (
@@ -164,8 +169,13 @@ export function GradeSettingsForm() {
             </div>
           </div>
 
-          <div className="flex justify-end pt-4 space-x-4">
-            <Button type="submit" disabled={loading}>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-4">
+            {!isSetupIncomplete && (
+              <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => { setLoading(true); router.push("/settings/attendance"); }}>
+                Next <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            )}
+            <Button type="submit" disabled={loading} className="w-full sm:w-auto">
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isSetupIncomplete ? (
                 <>Save & Continue <ArrowRight className="ml-2 h-4 w-4" /></>
@@ -173,11 +183,6 @@ export function GradeSettingsForm() {
                 <><Save className="mr-2 h-4 w-4" /> Save Settings</>
               )}
             </Button>
-            {!isSetupIncomplete && (
-              <Button type="button" variant="outline" onClick={() => { setLoading(true); router.push("/settings/attendance"); }}>
-                Next <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            )}
           </div>
         </form>
       </CardContent>

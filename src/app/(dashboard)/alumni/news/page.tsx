@@ -33,7 +33,7 @@ export default function AlumniNewsPage() {
   }, [madrassaId]);
 
   return (
-    <div className="py-6 space-y-6 max-w-4xl mx-auto">
+    <div className="space-y-6 pb-10 max-w-4xl mx-auto">
       <div className="flex items-center space-x-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-primary">News & Announcements</h1>
@@ -43,7 +43,7 @@ export default function AlumniNewsPage() {
 
       {loading ? (
         <div className="flex justify-center p-12">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
       ) : notices.length === 0 ? (
         <div className="bg-white dark:bg-slate-900 border border-dashed rounded-xl p-12 text-center shadow-sm">

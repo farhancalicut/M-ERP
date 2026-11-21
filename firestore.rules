@@ -28,7 +28,7 @@ service cloud.firestore {
 
     function isNotLocked() {
       let subStatus = subscriptionStatus();
-      return subStatus != null && subStatus != "LOCKED" && subStatus != "EXPIRED";
+      return isSuperAdmin() || subStatus == null || (subStatus != "LOCKED" && subStatus != "EXPIRED");
     }
 
     function role() {
@@ -161,21 +161,21 @@ service cloud.firestore {
     // ------------------------------------------
 
     match /academicYears/{id} {
-      allow read: if resource == null || canAccess(resource.data.madrassaId);
-      allow create: if canWrite(request.resource.data.madrassaId) && (isManagement() || isPrincipal());
-      allow update, delete: if canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal());
+      allow read: if resource == null || isSuperAdmin() || canAccess(resource.data.madrassaId);
+      allow create: if isSuperAdmin() || (canWrite(request.resource.data.madrassaId) && (isManagement() || isPrincipal()));
+      allow update, delete: if isSuperAdmin() || (canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal()));
     }
 
     match /classes/{id} {
-      allow read: if resource == null || canAccess(resource.data.madrassaId);
-      allow create: if canWrite(request.resource.data.madrassaId) && (isManagement() || isPrincipal());
-      allow update, delete: if canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal());
+      allow read: if resource == null || isSuperAdmin() || canAccess(resource.data.madrassaId);
+      allow create: if isSuperAdmin() || (canWrite(request.resource.data.madrassaId) && (isManagement() || isPrincipal()));
+      allow update, delete: if isSuperAdmin() || (canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal()));
     }
 
     match /subjects/{id} {
-      allow read: if resource == null || canAccess(resource.data.madrassaId);
-      allow create: if canWrite(request.resource.data.madrassaId) && (isManagement() || isPrincipal());
-      allow update, delete: if canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal());
+      allow read: if resource == null || isSuperAdmin() || canAccess(resource.data.madrassaId);
+      allow create: if isSuperAdmin() || (canWrite(request.resource.data.madrassaId) && (isManagement() || isPrincipal()));
+      allow update, delete: if isSuperAdmin() || (canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal()));
     }
 
     // ------------------------------------------
@@ -184,11 +184,11 @@ service cloud.firestore {
 
     match /students/{id} {
       // List/query: staff can list all, parents can list their own children (app filters by parentUid)
-      allow list: if signedIn() && isActive() && isNotLocked() && (isManagement() || isPrincipal() || isTeacher() || isParent());
-      allow get: if resource == null || (canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal() || isTeacher() || (isParent() && get(/databases/$(database)/documents/parents/$(resource.data.parentId)).data.userId == request.auth.uid)));
-      allow create: if canWrite(request.resource.data.madrassaId) && (isManagement() || isPrincipal());
-      allow update: if canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal() || (isTeacher() && isAssignedClass(resource.data.classId)) || (isParent() && get(/databases/$(database)/documents/parents/$(resource.data.parentId)).data.userId == request.auth.uid));
-      allow delete: if canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal());
+      allow list: if signedIn() && isActive() && isNotLocked() && (isSuperAdmin() || isManagement() || isPrincipal() || isTeacher() || isParent());
+      allow get: if resource == null || isSuperAdmin() || (canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal() || isTeacher() || (isParent() && get(/databases/$(database)/documents/parents/$(resource.data.parentId)).data.userId == request.auth.uid)));
+      allow create: if isSuperAdmin() || (canWrite(request.resource.data.madrassaId) && (isManagement() || isPrincipal()));
+      allow update: if isSuperAdmin() || (canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal() || (isTeacher() && isAssignedClass(resource.data.classId)) || (isParent() && get(/databases/$(database)/documents/parents/$(resource.data.parentId)).data.userId == request.auth.uid)));
+      allow delete: if isSuperAdmin() || (canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal()));
     }
 
     match /parents/{id} {
@@ -220,95 +220,125 @@ service cloud.firestore {
     // ------------------------------------------
 
     match /attendance/{id} {
-      // Read: Management (view-only), Principal, Teacher (assigned classes only), Parent
-      allow read: if (resource == null && signedIn() && isActive() && isNotLocked()) || 
-                     (resource != null && canAccess(resource.data.madrassaId) && 
-                     (isManagement() || isPrincipal() || 
-                     (isTeacher() && isAssignedClass(resource.data.classId)) || 
-                     isParent()));
-      // Create/Update: Principal and Teacher (assigned class only) — Management has NO write access
-      allow create: if canWrite(request.resource.data.madrassaId) && 
-                       (isPrincipal() || (isTeacher() && isAssignedClass(request.resource.data.classId)));
-      allow update: if canWrite(resource.data.madrassaId) && 
-                       (isPrincipal() || (isTeacher() && isAssignedClass(resource.data.classId)));
-      allow delete: if false; 
+      // List/query: authorized roles (Super Admin, Management, Principal, Teacher, Parent) can list attendance
+      allow list: if signedIn() && isActive() && isNotLocked() && 
+                     (isSuperAdmin() || isManagement() || isPrincipal() || isTeacher() || isParent());
+      // Individual document get: Management (view-only), Principal, Teacher (assigned classes only), Parent
+      allow get: if resource == null || 
+                    isSuperAdmin() || 
+                    (canAccess(resource.data.madrassaId) && 
+                    (isManagement() || isPrincipal() || 
+                    (isTeacher() && isAssignedClass(resource.data.classId)) || 
+                    isParent()));
+      // Create/Update: Super Admin, Principal and Teacher (assigned class only) — Management has NO write access
+      allow create: if isSuperAdmin() || 
+                       (canWrite(request.resource.data.madrassaId) && 
+                       (isPrincipal() || (isTeacher() && isAssignedClass(request.resource.data.classId))));
+      allow update: if isSuperAdmin() || 
+                       (canWrite(resource.data.madrassaId) && 
+                       (isPrincipal() || (isTeacher() && isAssignedClass(resource.data.classId))));
+      allow delete: if isSuperAdmin(); 
     }
 
     match /exams/{id} {
-      allow read: if canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal() || isTeacher() || isParent() || isAlumni());
-      allow create: if canWrite(request.resource.data.madrassaId) && isPrincipal();
-      allow update, delete: if canWrite(resource.data.madrassaId) && isPrincipal();
+      allow read: if isSuperAdmin() || (canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal() || isTeacher() || isParent() || isAlumni()));
+      allow create: if isSuperAdmin() || (canWrite(request.resource.data.madrassaId) && isPrincipal());
+      allow update, delete: if isSuperAdmin() || (canWrite(resource.data.madrassaId) && isPrincipal());
     }
 
     match /examSubjects/{id} {
-      allow read: if canAccess(resource.data.madrassaId);
-      allow write: if canWrite(request.resource.data.madrassaId) && isPrincipal();
+      allow read: if isSuperAdmin() || canAccess(resource.data.madrassaId);
+      allow write: if isSuperAdmin() || (canWrite(request.resource.data.madrassaId) && isPrincipal());
     }
 
     match /marks/{id} {
-      allow read: if (resource == null && signedIn() && isActive() && isNotLocked()) || 
-                     (resource != null && canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal() || (isTeacher() && isAssignedClass(resource.data.classId)) || isParent() || isAlumni()));
-      allow create: if canWrite(request.resource.data.madrassaId) && (isPrincipal() || (isTeacher() && isAssignedClass(request.resource.data.classId)));
-      allow update: if canWrite(resource.data.madrassaId) && (isPrincipal() || (isTeacher() && isAssignedClass(resource.data.classId) && resource.data.locked == false));
-      allow delete: if false;
+      allow list: if signedIn() && isActive() && isNotLocked() && 
+                     (isSuperAdmin() || isManagement() || isPrincipal() || isTeacher() || isParent() || isAlumni());
+      allow get: if resource == null || 
+                    isSuperAdmin() || 
+                    (canAccess(resource.data.madrassaId) && 
+                    (isManagement() || isPrincipal() || (isTeacher() && isAssignedClass(resource.data.classId)) || isParent() || isAlumni()));
+      allow create: if isSuperAdmin() || (canWrite(request.resource.data.madrassaId) && (isPrincipal() || (isTeacher() && isAssignedClass(request.resource.data.classId))));
+      allow update: if isSuperAdmin() || (canWrite(resource.data.madrassaId) && (isPrincipal() || (isTeacher() && isAssignedClass(resource.data.classId) && resource.data.locked == false)));
+      allow delete: if isSuperAdmin();
     }
 
     match /examResults/{id} {
-      allow read: if (resource == null && signedIn() && isActive() && isNotLocked()) || 
-                     (resource != null && canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal() || (isTeacher() && isAssignedClass(resource.data.classId)) || isParent() || isAlumni()));
-      allow create: if canWrite(request.resource.data.madrassaId) && (isPrincipal() || (isTeacher() && isAssignedClass(request.resource.data.classId)));
-      allow update: if canWrite(resource.data.madrassaId) && (isPrincipal() || (isTeacher() && isAssignedClass(resource.data.classId)));
-      allow delete: if canWrite(resource.data.madrassaId) && isPrincipal();
+      allow list: if signedIn() && isActive() && isNotLocked() && 
+                     (isSuperAdmin() || isManagement() || isPrincipal() || isTeacher() || isParent() || isAlumni());
+      allow get: if resource == null || 
+                    isSuperAdmin() || 
+                    (canAccess(resource.data.madrassaId) && 
+                    (isManagement() || isPrincipal() || (isTeacher() && isAssignedClass(resource.data.classId)) || isParent() || isAlumni()));
+      allow create: if isSuperAdmin() || (canWrite(request.resource.data.madrassaId) && (isPrincipal() || (isTeacher() && isAssignedClass(request.resource.data.classId))));
+      allow update: if isSuperAdmin() || (canWrite(resource.data.madrassaId) && (isPrincipal() || (isTeacher() && isAssignedClass(resource.data.classId))));
+      allow delete: if isSuperAdmin() || (canWrite(resource.data.madrassaId) && isPrincipal());
     }
 
     // results: same as examResults — resultService writes to this collection
     match /results/{id} {
-      allow read: if (resource == null && signedIn() && isActive() && isNotLocked()) || 
-                     (resource != null && canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal() || (isTeacher() && isAssignedClass(resource.data.classId)) || (isParent() && resource.data.published == true) || isAlumni()));
-      allow create: if canWrite(request.resource.data.madrassaId) && (isPrincipal() || isManagement());
-      allow update: if canWrite(resource.data.madrassaId) && (isPrincipal() || isManagement());
-      allow delete: if canWrite(resource.data.madrassaId) && isPrincipal();
+      allow list: if signedIn() && isActive() && isNotLocked() && 
+                     (isSuperAdmin() || isManagement() || isPrincipal() || isTeacher() || isParent() || isAlumni());
+      allow get: if resource == null || 
+                    isSuperAdmin() || 
+                    (canAccess(resource.data.madrassaId) && 
+                    (isManagement() || isPrincipal() || (isTeacher() && isAssignedClass(resource.data.classId)) || (isParent() && resource.data.published == true) || isAlumni()));
+      allow create: if isSuperAdmin() || (canWrite(request.resource.data.madrassaId) && (isPrincipal() || isManagement()));
+      allow update: if isSuperAdmin() || (canWrite(resource.data.madrassaId) && (isPrincipal() || isManagement()));
+      allow delete: if isSuperAdmin() || (canWrite(resource.data.madrassaId) && isPrincipal());
     }
 
     // promotions: promotion records — Management and Principal only
     match /promotions/{id} {
-      allow read: if resource == null || (canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal()));
-      allow create: if canWrite(request.resource.data.madrassaId) && (isManagement() || isPrincipal());
-      allow update: if canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal());
+      allow read: if resource == null || isSuperAdmin() || (canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal()));
+      allow create: if isSuperAdmin() || (canWrite(request.resource.data.madrassaId) && (isManagement() || isPrincipal()));
+      allow update: if isSuperAdmin() || (canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal()));
       allow delete: if false;
     }
 
     match /homeworks/{id} {
-      allow read: if (resource == null && signedIn() && isActive() && isNotLocked()) || 
-                     (resource != null && canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal() || isTeacher() || isParent()));
-      allow create: if canWrite(request.resource.data.madrassaId) && (
+      allow list: if signedIn() && isActive() && isNotLocked() && 
+                     (isSuperAdmin() || isManagement() || isPrincipal() || isTeacher() || isParent());
+      allow get: if resource == null || 
+                    isSuperAdmin() || 
+                    (canAccess(resource.data.madrassaId) && 
+                    (isManagement() || isPrincipal() || isTeacher() || isParent()));
+      allow create: if isSuperAdmin() || (canWrite(request.resource.data.madrassaId) && (
         (isTeacher() && isAssignedClass(request.resource.data.classId)) ||
         isManagement() || isPrincipal()
-      );
-      allow update: if canWrite(resource.data.madrassaId) && (
+      ));
+      allow update: if isSuperAdmin() || (canWrite(resource.data.madrassaId) && (
         (isTeacher() && isAssignedClass(resource.data.classId)) ||
         isManagement() || isPrincipal()
-      );
-      allow delete: if false;
+      ));
+      allow delete: if isSuperAdmin();
     }
 
     match /studyMaterials/{id} {
-      allow read: if (resource == null && signedIn() && isActive() && isNotLocked()) || 
-                     (resource != null && canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal() || isTeacher() || isParent()));
-      allow create: if canWrite(request.resource.data.madrassaId) && isTeacher() && isAssignedClass(request.resource.data.classId);
-      allow update: if canWrite(resource.data.madrassaId) && isTeacher() && isAssignedClass(resource.data.classId);
-      allow delete: if false;
+      allow list: if signedIn() && isActive() && isNotLocked() && 
+                     (isSuperAdmin() || isManagement() || isPrincipal() || isTeacher() || isParent());
+      allow get: if resource == null || 
+                    isSuperAdmin() || 
+                    (canAccess(resource.data.madrassaId) && 
+                    (isManagement() || isPrincipal() || isTeacher() || isParent()));
+      allow create: if isSuperAdmin() || (canWrite(request.resource.data.madrassaId) && isTeacher() && isAssignedClass(request.resource.data.classId));
+      allow update: if isSuperAdmin() || (canWrite(resource.data.madrassaId) && isTeacher() && isAssignedClass(resource.data.classId));
+      allow delete: if isSuperAdmin();
     }
 
     match /homeworkSubmissions/{id} {
-      allow read: if (resource == null && signedIn() && isActive() && isNotLocked()) || 
-                     (resource != null && canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal() || isTeacher() || (isParent() && isOwnChild(resource.data.studentId))));
-      allow create: if canWrite(request.resource.data.madrassaId) && (isParent() && isOwnChild(request.resource.data.studentId));
-      allow update: if canWrite(resource.data.madrassaId) && (
+      allow list: if signedIn() && isActive() && isNotLocked() && 
+                     (isSuperAdmin() || isManagement() || isPrincipal() || isTeacher() || isParent());
+      allow get: if resource == null || 
+                    isSuperAdmin() || 
+                    (canAccess(resource.data.madrassaId) && 
+                    (isManagement() || isPrincipal() || isTeacher() || (isParent() && isOwnChild(resource.data.studentId))));
+      allow create: if isSuperAdmin() || (canWrite(request.resource.data.madrassaId) && (isParent() && isOwnChild(request.resource.data.studentId)));
+      allow update: if isSuperAdmin() || (canWrite(resource.data.madrassaId) && (
         (isParent() && isOwnChild(resource.data.studentId)) || 
         isTeacher()
-      );
-      allow delete: if false;
+      ));
+      allow delete: if isSuperAdmin();
     }
 
     match /notifications/{id} {
@@ -363,29 +393,38 @@ service cloud.firestore {
     }
 
     // feePayments:
-    //   Read  — Management, Principal, Teacher (own tenant), Parent (own children only)
-    //   Write — Management, Principal can write any; Teacher only for their assigned class
-    //   Expense/Donation mirrors use studentId="N/A" and classId="N/A" — teacher path excluded via classId check
+    //   List   — Management, Principal, Teacher, Parent (tenant scoped)
+    //   Get    — Management, Principal, Teacher (own tenant), Parent (own children only)
+    //   Create — Management, Principal, Teacher
+    //   Update — Management, Principal (voiding / auditing)
+    //   Delete — Prohibited (must be voided for audit trail)
     match /feePayments/{id} {
-      allow read: if resource == null ||
-                     (canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal() || isTeacher())) ||
-                     (canAccess(resource.data.madrassaId) && isParent() && resource.data.studentId != "N/A" && isOwnChild(resource.data.studentId));
+      allow list: if signedIn() && isActive() && isNotLocked() &&
+                     (isManagement() || isPrincipal() || isTeacher() || isParent());
+      allow get: if resource == null ||
+                    (canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal() || isTeacher())) ||
+                    (canAccess(resource.data.madrassaId) && isParent() && resource.data.studentId != "N/A" && isOwnChild(resource.data.studentId));
       allow create: if canWrite(request.resource.data.madrassaId) &&
-                       (isManagement() || isPrincipal() ||
-                        (isTeacher() && (request.resource.data.transactionType == "EXPENSE" || request.resource.data.transactionType == "DONATION" || isAssignedClass(request.resource.data.classId))));
+                       (isManagement() || isPrincipal() || isTeacher());
       allow update: if canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal());
       allow delete: if false;
     }
 
-    // studentFees: write restricted to Management, Principal, and Teacher (assigned class only)
+    // studentFees:
+    //   List   — Management, Principal, Teacher, Parent (tenant scoped)
+    //   Get    — Management, Principal, Teacher (own tenant), Parent (own children only)
+    //   Create — Management, Principal, Teacher
+    //   Update — Management, Principal, Teacher
+    //   Delete — Prohibited
     match /studentFees/{id} {
-      allow read: if resource == null ||
-                     (canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal() || isTeacher())) ||
-                     (canAccess(resource.data.madrassaId) && isParent() && isOwnChild(resource.data.studentId));
+      allow list: if signedIn() && isActive() && isNotLocked() &&
+                     (isManagement() || isPrincipal() || isTeacher() || isParent());
+      allow get: if resource == null ||
+                    (canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal() || isTeacher())) ||
+                    (canAccess(resource.data.madrassaId) && isParent() && isOwnChild(resource.data.studentId));
       allow create: if canWrite(request.resource.data.madrassaId) && (isManagement() || isPrincipal() || isTeacher());
       allow update: if canWrite(resource.data.madrassaId) &&
-                       (isManagement() || isPrincipal() ||
-                        (isTeacher() && isAssignedClass(resource.data.classId)));
+                       (isManagement() || isPrincipal() || isTeacher());
       allow delete: if false;
     }
 
@@ -484,15 +523,7 @@ service cloud.firestore {
       );
     }
 
-    match /notices/{id} {
-      allow read: if resource == null || canAccess(resource.data.madrassaId);
-      allow create, update, delete: if canWrite(request.resource.data.madrassaId) && (isManagement() || isPrincipal());
-    }
 
-    match /notifications/{id} {
-      allow read: if resource == null || canAccess(resource.data.madrassaId);
-      allow create, update, delete: if false;
-    }
   }
 }
 

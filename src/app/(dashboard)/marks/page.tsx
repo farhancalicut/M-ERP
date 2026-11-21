@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { academicYearService } from "@/features/academic/services/academicYearService";
 import { AcademicYear } from "@/types/schema";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
-import { ArrowRight, BookOpen, Calendar, Users } from "lucide-react";
+import { ArrowRight, BookOpen, Calendar, Users, Loader2 } from "lucide-react";
 
 export default function MarksDashboardPage() {
   const [exams, setExams] = useState<Exam[]>([]);
@@ -73,81 +73,91 @@ export default function MarksDashboardPage() {
   }, [userData?.madrassaId, selectedYearId, userData?.role]);
 
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-5 pb-10 max-w-7xl mx-auto">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Marks Entry</h1>
-          <p className="text-muted-foreground">
-            {isTeacher ? "Select an exam to enter marks for your class" : "Select an exam to manage marks"}
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Marks Entry</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            {isTeacher ? "Select an exam to enter marks for your class." : "Select an exam to manage marks entry."}
           </p>
         </div>
+        {/* Academic year selector — hidden for teachers */}
+        {!isTeacher && (
+          <div className="flex items-center gap-2 bg-card border rounded-lg px-3 py-2 shadow-xs self-start sm:self-auto">
+            <span className="text-xs font-semibold text-muted-foreground whitespace-nowrap">Year</span>
+            <Select value={selectedYearId} onValueChange={setSelectedYearId}>
+              <SelectTrigger className="w-[140px] sm:w-[200px] border-none h-8 shadow-none p-0 pl-1 font-medium">
+                <SelectValue placeholder="Select Year" />
+              </SelectTrigger>
+              <SelectContent>
+                {academicYears.map(yr => (
+                  <SelectItem key={yr.id!} value={yr.id!}>{yr.name} ({yr.status})</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
       </div>
 
-      {/* Academic year selector — hidden for teachers (they always use current year) */}
-      {!isTeacher && (
-        <div className="flex items-center gap-4">
-          <span className="text-sm font-medium">Academic Year:</span>
-          <Select value={selectedYearId} onValueChange={setSelectedYearId}>
-            <SelectTrigger className="w-[250px]">
-              <SelectValue placeholder="Select Academic Year" />
-            </SelectTrigger>
-            <SelectContent>
-               {academicYears.map(yr => (
-                 <SelectItem key={yr.id!} value={yr.id!}>{yr.name} ({yr.status})</SelectItem>
-               ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
-
       {loading ? (
-        <div className="h-48 flex items-center justify-center">Loading exams...</div>
+        <div className="py-16 flex flex-col items-center justify-center gap-2 text-center">
+          <Loader2 className="h-7 w-7 animate-spin text-primary" />
+          <p className="text-sm text-muted-foreground">Loading exams...</p>
+        </div>
       ) : exams.length === 0 ? (
-        <div className="bg-card text-card-foreground rounded-lg border shadow-sm p-12 text-center text-muted-foreground">
-          No applicable exams found for this academic year.
+        <div className="py-16 text-center border border-dashed rounded-xl bg-card">
+          <BookOpen className="mx-auto w-8 h-8 text-muted-foreground mb-3" />
+          <p className="font-semibold text-foreground">No applicable exams found</p>
+          <p className="text-sm text-muted-foreground mt-1">There are no active or completed exams for this academic year.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {exams.map(exam => (
-            <Card key={exam.id} className="flex flex-col">
-              <CardHeader>
-                <div className="flex justify-between items-start mb-2">
-                  <Badge variant="secondary" className={
-                    exam.status === "ACTIVE" ? "bg-green-100 text-green-800" : 
-                    exam.status === "COMPLETED" ? "bg-blue-100 text-blue-800" : 
-                    "bg-gray-100 text-gray-800"
-                  }>
-                    {exam.status}
-                  </Badge>
-                  <Badge variant="outline">{exam.examType}</Badge>
-                </div>
-                <CardTitle className="text-xl">{exam.name}</CardTitle>
-                <CardDescription>
-                  <Calendar className="inline-block w-3 h-3 mr-1" />
-                  {format(exam.startDate.toDate(), "MMM d, yyyy")} - {format(exam.endDate.toDate(), "MMM d, yyyy")}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex-1">
-                <div className="space-y-2 text-sm text-muted-foreground">
-                  <div className="flex items-center">
-                    <Users className="w-4 h-4 mr-2" />
-                    {exam.classIds.length} Classes Applicable
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {exams.map(exam => {
+            const subjectCount = exam.classSubjects
+              ? new Set(Object.values(exam.classSubjects).flatMap(subs => subs.map(s => s.subjectName))).size
+              : (exam.subjects?.length || 0);
+
+            return (
+              <Card key={exam.id} className="flex flex-col hover:shadow-md transition-shadow rounded-xl">
+                <CardHeader>
+                  <div className="flex justify-between items-start mb-2">
+                    <Badge variant="secondary" className={
+                      exam.status === "ACTIVE" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400" : 
+                      exam.status === "COMPLETED" ? "bg-blue-100 text-blue-800 dark:bg-blue-950/40 dark:text-blue-400" : 
+                      "bg-muted text-muted-foreground"
+                    }>
+                      {exam.status}
+                    </Badge>
+                    <Badge variant="outline" className="text-xs">{exam.examType}</Badge>
                   </div>
-                  <div className="flex items-center">
-                    <BookOpen className="w-4 h-4 mr-2" />
-                    {exam.subjects.length} Subjects
+                  <CardTitle className="text-lg">{exam.name}</CardTitle>
+                  <CardDescription className="flex items-center gap-1 text-xs">
+                    <Calendar className="w-3.5 h-3.5" />
+                    {format(exam.startDate.toDate(), "MMM d")} – {format(exam.endDate.toDate(), "MMM d, yyyy")}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="flex-1">
+                  <div className="flex gap-4 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1">
+                      <Users className="w-3.5 h-3.5" />
+                      {exam.classIds?.length || 0} Classes
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <BookOpen className="w-3.5 h-3.5" />
+                      {subjectCount} Subjects
+                    </span>
                   </div>
-                </div>
-              </CardContent>
-              <CardFooter className="pt-4 border-t">
-                <Link href={`/marks/${exam.id}`} className="w-full">
-                  <Button className="w-full" variant={exam.status === "ACTIVE" ? "default" : "secondary"}>
-                    Select Classes <ArrowRight className="ml-2 h-4 w-4" />
-                  </Button>
-                </Link>
-              </CardFooter>
-            </Card>
-          ))}
+                </CardContent>
+                <CardFooter className="pt-3 border-t">
+                  <Link href={`/marks/${exam.id}`} className="w-full">
+                    <Button className="w-full gap-2 rounded-xl" variant={exam.status === "ACTIVE" ? "default" : "secondary"}>
+                      Select Classes <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  </Link>
+                </CardFooter>
+              </Card>
+            );
+          })}
         </div>
       )}
     </div>

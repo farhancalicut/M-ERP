@@ -129,7 +129,7 @@ export function StudyMaterialForm({ initialData, onSubmit, isLoading, classes, s
         />
 
         <div className="space-y-4 border rounded-md p-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Files (Required, Max 10)</label>
             <FileUpload onUpload={handleUpload} maxSizeMB={10} label="Upload File" />
           </div>
@@ -154,7 +154,7 @@ export function StudyMaterialForm({ initialData, onSubmit, isLoading, classes, s
         </div>
 
         <div className="flex justify-end gap-2">
-          <Button type="submit" disabled={isLoading}>
+          <Button type="submit" disabled={isLoading} className="w-full sm:w-auto">
             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             <span>{initialData ? "Update Material" : "Publish Material"}</span>
           </Button>

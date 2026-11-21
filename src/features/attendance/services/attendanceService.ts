@@ -284,39 +284,64 @@ export const attendanceService = {
    */
   listAttendance: async (
     madrassaId: string,
-    academicYearId: string,
-    classId: string,
+    academicYearId?: string,
+    classId?: string,
     month?: number,
     year?: number,
-    pageSize: number = 20,
+    pageSize: number = 100,
     lastDoc?: QueryDocumentSnapshot
   ): Promise<{ attendanceList: Attendance[], lastDoc: QueryDocumentSnapshot | null }> => {
-    let q = query(
-      collection(db, COLLECTION),
-      where("madrassaId", "==", madrassaId),
-      where("academicYearId", "==", academicYearId),
-      where("classId", "==", classId),
-      orderBy("date", "desc")
-    );
+    try {
+      const constraints: any[] = [
+        where("madrassaId", "==", madrassaId)
+      ];
 
-    if (month) {
-      q = query(q, where("month", "==", month));
+      if (classId) {
+        constraints.push(where("classId", "==", classId));
+      }
+
+      const q = query(
+        collection(db, COLLECTION),
+        ...constraints
+      );
+
+      const snap = await getDocs(q);
+      let docs = snap.docs.map(d => d.data() as Attendance);
+
+      if (academicYearId) {
+        docs = docs.filter(d => !d.academicYearId || d.academicYearId === academicYearId);
+      }
+
+      if (month !== undefined) {
+        docs = docs.filter(d => {
+          if (d.month !== undefined) return Number(d.month) === Number(month);
+          if (d.date) {
+            const m = parseInt(d.date.split('-')[1] || '0', 10);
+            return m === Number(month);
+          }
+          return false;
+        });
+      }
+
+      if (year !== undefined) {
+        docs = docs.filter(d => {
+          if (d.year !== undefined) return Number(d.year) === Number(year);
+          if (d.date) {
+            const y = parseInt(d.date.split('-')[0] || '0', 10);
+            return y === Number(year);
+          }
+          return false;
+        });
+      }
+
+      // Sort by date descending
+      docs.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+      return { attendanceList: docs.slice(0, pageSize), lastDoc: null };
+    } catch (error) {
+      console.error("Failed to list attendance:", error);
+      throw error;
     }
-    if (year) {
-      q = query(q, where("year", "==", year));
-    }
-
-    if (lastDoc) {
-      q = query(q, startAfter(lastDoc));
-    }
-
-    q = query(q, limit(pageSize));
-
-    const snap = await getDocs(q);
-    const attendanceList = snap.docs.map(d => d.data() as Attendance);
-    const newLastDoc = snap.docs.length > 0 ? (snap.docs[snap.docs.length - 1] || null) : null;
-
-    return { attendanceList, lastDoc: newLastDoc };
   },
 
   /**
@@ -324,24 +349,32 @@ export const attendanceService = {
    */
   listAttendanceByDateRange: async (
     madrassaId: string,
-    academicYearId: string,
+    academicYearId: string | undefined,
     classId: string,
     startDate: string,
     endDate: string
   ): Promise<{ attendanceList: Attendance[] }> => {
-    const q = query(
-      collection(db, COLLECTION),
-      where("madrassaId", "==", madrassaId),
-      where("academicYearId", "==", academicYearId),
-      where("classId", "==", classId),
-      where("date", ">=", startDate),
-      where("date", "<=", endDate),
-      orderBy("date", "asc")
-    );
+    try {
+      const q = query(
+        collection(db, COLLECTION),
+        where("madrassaId", "==", madrassaId),
+        where("classId", "==", classId)
+      );
 
-    const snap = await getDocs(q);
-    const attendanceList = snap.docs.map(d => d.data() as Attendance);
+      const snap = await getDocs(q);
+      let docs = snap.docs.map(d => d.data() as Attendance);
 
-    return { attendanceList };
+      if (academicYearId) {
+        docs = docs.filter(d => !d.academicYearId || d.academicYearId === academicYearId);
+      }
+
+      docs = docs.filter(d => d.date >= startDate && d.date <= endDate);
+      docs.sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+
+      return { attendanceList: docs };
+    } catch (error) {
+      console.error("Failed to list attendance by date range:", error);
+      throw error;
+    }
   }
 };

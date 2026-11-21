@@ -46,7 +46,7 @@ export default function AcademicReportsPage() {
   ];
 
   return (
-    <div className="py-6 space-y-6">
+    <div className="space-y-6 pb-10 max-w-7xl mx-auto">
       <h1 className="text-3xl font-bold tracking-tight">Academic Reports</h1>
 
       <Card>

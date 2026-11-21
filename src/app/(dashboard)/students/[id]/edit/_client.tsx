@@ -2,6 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import { ArrowLeft, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { StudentEditForm } from "@/features/students/components/StudentEditForm";
 import { studentService } from "@/features/students/services/studentService";
 import { classService } from "@/features/academic/services/classService";
@@ -71,16 +74,26 @@ export default function EditStudentPage() {
 
   return (
     <RoleGuard allowedRoles={["MANAGEMENT", "PRINCIPAL"]}>
-      <div className="p-6 max-w-4xl mx-auto space-y-6">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Edit Student</h1>
-          <p className="text-muted-foreground mt-1">Update student personal and academic details.</p>
+      <div className="space-y-6 pb-10 max-w-5xl mx-auto">
+        <div className="flex items-center gap-3">
+          <Button variant="outline" size="sm" asChild className="rounded-xl">
+            <Link href={`/students/${id}`}>
+              <ArrowLeft className="h-4 w-4 mr-1.5" /> Back
+            </Link>
+          </Button>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Edit Student</h1>
+            <p className="text-xs sm:text-sm text-muted-foreground">Update student personal and academic details.</p>
+          </div>
         </div>
 
         {loading ? (
-          <div className="py-8 text-center text-muted-foreground">Loading student data...</div>
+          <div className="py-16 flex flex-col items-center justify-center gap-2 text-center bg-card border rounded-xl">
+            <Loader2 className="h-7 w-7 animate-spin text-primary" />
+            <p className="text-sm text-muted-foreground">Loading student data...</p>
+          </div>
         ) : student ? (
-          <div className="bg-card border rounded-xl p-6">
+          <div className="bg-card border rounded-xl p-4 sm:p-6 shadow-xs">
             <StudentEditForm 
               initialData={student} 
               classes={classes} 
@@ -91,7 +104,9 @@ export default function EditStudentPage() {
             />
           </div>
         ) : (
-          <div className="py-8 text-center text-muted-foreground">Student not found.</div>
+          <div className="py-16 text-center text-muted-foreground bg-card border border-dashed rounded-xl">
+            Student not found.
+          </div>
         )}
       </div>
     </RoleGuard>

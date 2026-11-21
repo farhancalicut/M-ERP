@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect } from "react";
 import { useAuthStore } from "@/stores/authStore";
@@ -44,7 +44,8 @@ export function RecordsTab() {
     if (!expAmount || !expDesc) { toast.error("Please fill all fields"); return; }
     try {
       setExpSubmitting(true);
-      await expenseService.createExpense(userData!.madrassaId, parseFloat(expAmount), expDesc, userData!.uid);
+      const recordedBy = userData?.id || userData?.uid || "SYSTEM";
+      await expenseService.createExpense(userData!.madrassaId, parseFloat(expAmount), expDesc, recordedBy);
       toast.success("Expense recorded");
       setExpAmount(""); setExpDesc(""); setExpDialogOpen(false);
       loadExpenses();
@@ -82,7 +83,8 @@ export function RecordsTab() {
     if (!donorName || !donAmount) { toast.error("Donor name and amount are required"); return; }
     try {
       setDonSubmitting(true);
-      await donationService.createDonation(userData!.madrassaId, donorName, parseFloat(donAmount), paymentMethod, userData!.uid, donorContact, purpose);
+      const recordedBy = userData?.id || userData?.uid || "SYSTEM";
+      await donationService.createDonation(userData!.madrassaId, donorName, parseFloat(donAmount), paymentMethod, recordedBy, donorContact, purpose);
       toast.success("Donation recorded");
       setDonorName(""); setDonorContact(""); setPurpose(""); setDonAmount(""); setPaymentMethod("CASH");
       setDonDialogOpen(false);
@@ -167,43 +169,45 @@ export function RecordsTab() {
           ) : (
             <Card>
               <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Description</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
-                      <TableHead className="w-12" />
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {expenses.length === 0 ? (
-                      <TableRow><TableCell colSpan={4} className="text-center p-8 text-muted-foreground">No expenses recorded yet.</TableCell></TableRow>
-                    ) : (
-                      expenses.map(e => (
-                        <TableRow key={e.id}>
-                          <TableCell className="text-sm text-muted-foreground">{(e.date as any)?.toDate ? format((e.date as any).toDate(), "dd MMM yyyy") : "-"}</TableCell>
-                          <TableCell className="font-medium">{e.description}</TableCell>
-                          <TableCell className="text-right font-semibold text-red-600">-Rs.{e.amount.toFixed(2)}</TableCell>
-                          <TableCell>
-                            <Button variant="ghost" size="icon" onClick={() => handleDeleteExpense(e.id as string)}>
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                  {expenses.length > 0 && (
-                    <tfoot>
-                      <TableRow className="bg-muted/50 border-t-2 font-semibold">
-                        <TableCell colSpan={2} className="text-sm">Total</TableCell>
-                        <TableCell className="text-right text-red-600 font-bold">-Rs.{expTotal.toFixed(2)}</TableCell>
-                        <TableCell />
+                <div className="overflow-x-auto">
+                  <Table className="min-w-[500px]">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Description</TableHead>
+                        <TableHead className="text-right">Amount</TableHead>
+                        <TableHead className="w-12" />
                       </TableRow>
-                    </tfoot>
-                  )}
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {expenses.length === 0 ? (
+                        <TableRow><TableCell colSpan={4} className="text-center p-8 text-muted-foreground">No expenses recorded yet.</TableCell></TableRow>
+                      ) : (
+                        expenses.map(e => (
+                          <TableRow key={e.id}>
+                            <TableCell className="text-sm text-muted-foreground">{(e.date as any)?.toDate ? format((e.date as any).toDate(), "dd MMM yyyy") : "-"}</TableCell>
+                            <TableCell className="font-medium">{e.description}</TableCell>
+                            <TableCell className="text-right font-semibold text-red-600 dark:text-red-400">-Rs.{e.amount.toFixed(2)}</TableCell>
+                            <TableCell>
+                              <Button variant="ghost" size="icon" onClick={() => handleDeleteExpense(e.id as string)}>
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                    {expenses.length > 0 && (
+                      <tfoot>
+                        <TableRow className="bg-muted/50 border-t-2 font-semibold">
+                          <TableCell colSpan={2} className="text-sm">Total</TableCell>
+                          <TableCell className="text-right text-red-600 dark:text-red-400 font-bold">-Rs.{expTotal.toFixed(2)}</TableCell>
+                          <TableCell />
+                        </TableRow>
+                      </tfoot>
+                    )}
+                  </Table>
+                </div>
               </CardContent>
             </Card>
           )}
@@ -216,7 +220,7 @@ export function RecordsTab() {
           <div className="flex justify-between items-center flex-wrap gap-3">
             <div>
               <h3 className="font-semibold text-lg">Donations</h3>
-              <p className="text-sm text-muted-foreground">Total received: <span className="font-bold text-rose-600">Rs.{donTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></p>
+              <p className="text-sm text-muted-foreground">Total received: <span className="font-bold text-rose-600 dark:text-rose-400">Rs.{donTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></p>
             </div>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" disabled={donations.length === 0} onClick={async () => {
@@ -278,47 +282,49 @@ export function RecordsTab() {
           ) : (
             <Card>
               <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Donor</TableHead>
-                      <TableHead>Purpose</TableHead>
-                      <TableHead>Method</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
-                      <TableHead className="w-12" />
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {donations.length === 0 ? (
-                      <TableRow><TableCell colSpan={6} className="text-center p-8 text-muted-foreground">No donations recorded yet.</TableCell></TableRow>
-                    ) : (
-                      donations.map(d => (
-                        <TableRow key={d.id}>
-                          <TableCell className="text-sm text-muted-foreground">{(d.date as any)?.toDate ? format((d.date as any).toDate(), "dd MMM yyyy") : "-"}</TableCell>
-                          <TableCell className="font-medium">{d.donorName || "-"}</TableCell>
-                          <TableCell className="text-sm text-muted-foreground">{(d as any).purpose || "-"}</TableCell>
-                          <TableCell className="text-sm">{d.paymentMethod}</TableCell>
-                          <TableCell className="text-right font-semibold text-rose-600">Rs.{d.amount.toFixed(2)}</TableCell>
-                          <TableCell>
-                            <Button variant="ghost" size="icon" onClick={() => handleDeleteDonation(d.id as string)}>
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                  {donations.length > 0 && (
-                    <tfoot>
-                      <TableRow className="bg-muted/50 border-t-2 font-semibold">
-                        <TableCell colSpan={4} className="text-sm">Total Received</TableCell>
-                        <TableCell className="text-right text-rose-600 font-bold">Rs.{donTotal.toFixed(2)}</TableCell>
-                        <TableCell />
+                <div className="overflow-x-auto">
+                  <Table className="min-w-[550px]">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Donor</TableHead>
+                        <TableHead>Purpose</TableHead>
+                        <TableHead>Method</TableHead>
+                        <TableHead className="text-right">Amount</TableHead>
+                        <TableHead className="w-12" />
                       </TableRow>
-                    </tfoot>
-                  )}
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {donations.length === 0 ? (
+                        <TableRow><TableCell colSpan={6} className="text-center p-8 text-muted-foreground">No donations recorded yet.</TableCell></TableRow>
+                      ) : (
+                        donations.map(d => (
+                          <TableRow key={d.id}>
+                            <TableCell className="text-sm text-muted-foreground">{(d.date as any)?.toDate ? format((d.date as any).toDate(), "dd MMM yyyy") : "-"}</TableCell>
+                            <TableCell className="font-medium">{d.donorName || "-"}</TableCell>
+                            <TableCell className="text-sm text-muted-foreground">{(d as any).purpose || "-"}</TableCell>
+                            <TableCell className="text-sm">{d.paymentMethod}</TableCell>
+                            <TableCell className="text-right font-semibold text-rose-600 dark:text-rose-400">Rs.{d.amount.toFixed(2)}</TableCell>
+                            <TableCell>
+                              <Button variant="ghost" size="icon" onClick={() => handleDeleteDonation(d.id as string)}>
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                    {donations.length > 0 && (
+                      <tfoot>
+                        <TableRow className="bg-muted/50 border-t-2 font-semibold">
+                          <TableCell colSpan={4} className="text-sm">Total Received</TableCell>
+                          <TableCell className="text-right text-rose-600 dark:text-rose-400 font-bold">Rs.{donTotal.toFixed(2)}</TableCell>
+                          <TableCell />
+                        </TableRow>
+                      </tfoot>
+                    )}
+                  </Table>
+                </div>
               </CardContent>
             </Card>
           )}

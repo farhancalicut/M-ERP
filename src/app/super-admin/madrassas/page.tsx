@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { Plus, Search, Eye, Edit2, ShieldAlert } from "lucide-react";
+import { Plus, Search, Eye, Edit2, ShieldAlert, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DataTable } from "@/components/table/DataTable";
@@ -142,15 +142,15 @@ export default function MadrassasPage() {
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
+    <div className="space-y-6 pb-10 max-w-7xl mx-auto">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-800 dark:text-slate-100">Madrassas</h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-800 dark:text-slate-100">Madrassas</h1>
+          <p className="text-slate-500 dark:text-slate-400 text-sm mt-0.5">
             Manage onboarded institutions.
           </p>
         </div>
-        <Button className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm" asChild>
+        <Button className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm self-start sm:self-auto" asChild>
           <Link href="/super-admin/madrassas/new">
             <Plus className="w-4 h-4 mr-2" />
             Onboard New Madrassa
@@ -160,7 +160,7 @@ export default function MadrassasPage() {
 
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
         <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50/50 dark:bg-slate-900/50">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
             {(["All", "Active", "Grace", "Suspended"] as FilterStatus[]).map(f => (
               <Button
                 key={f}
@@ -184,11 +184,18 @@ export default function MadrassasPage() {
           </div>
         </div>
         <div className="p-0">
-          <DataTable
-            columns={columns}
-            data={filteredMadrassas}
-            searchKey="name"
-          />
+          {isLoading ? (
+            <div className="py-16 text-center">
+              <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-3" />
+              <p className="text-sm text-muted-foreground">Loading institutions...</p>
+            </div>
+          ) : (
+            <DataTable
+              columns={columns}
+              data={filteredMadrassas}
+              searchKey="name"
+            />
+          )}
         </div>
       </div>
     </div>

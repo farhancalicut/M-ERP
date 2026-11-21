@@ -15,6 +15,7 @@ import {
   CalendarCheck,
   Info,
   CheckCheck,
+  Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -134,7 +135,7 @@ export default function NotificationsPage() {
     : 0;
 
   return (
-    <div className="max-w-3xl mx-auto space-y-4">
+    <div className="max-w-3xl mx-auto space-y-4 pb-10">
       <div className="flex items-start justify-between gap-4">
         <PageHeader
           title="Notifications"
@@ -155,8 +156,8 @@ export default function NotificationsPage() {
 
       {loading ? (
         <div className="flex flex-col items-center gap-3 py-20 text-muted-foreground">
-          <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-          <span className="text-sm">Loading notifications…</span>
+          <Loader2 className="h-8 w-8 text-primary animate-spin" />
+          <span className="text-sm font-medium">Loading notifications…</span>
         </div>
       ) : notifications.length === 0 ? (
         <div className="flex flex-col items-center gap-4 py-24 text-center">

@@ -12,6 +12,7 @@ import { format, parseISO } from "date-fns";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Attendance } from "@/types/schema";
 import { Student } from "@/features/students/types";
+import { Loader2, CalendarDays, CheckCircle2, XCircle, CalendarOff, Clock, BarChart2 } from "lucide-react";
 
 export default function ParentAttendancePage() {
   const { userData, currentAcademicYear } = useAuthStore();
@@ -64,7 +65,12 @@ export default function ParentAttendancePage() {
     }
   }, [selectedStudentId, userData, currentAcademicYear]);
 
-  if (loading) return <div>Loading...</div>;
+  if (loading) return (
+    <div className="flex flex-col items-center justify-center min-h-[50vh] gap-3">
+      <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <p className="text-muted-foreground text-sm">Loading attendance records…</p>
+    </div>
+  );
 
   // Compute stats
   let totalDays = 0;
@@ -89,12 +95,18 @@ export default function ParentAttendancePage() {
     };
   }).filter(r => r.status !== "UNKNOWN");
 
+  const attendancePct = totalDays > 0 ? Math.round((presentDays / totalDays) * 100) : 0;
+
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Attendance</h1>
-          <p className="text-muted-foreground">View your child&apos;s daily attendance records.</p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
+            <CalendarDays className="h-6 w-6 text-primary" />
+            Attendance
+          </h1>
+          <p className="text-muted-foreground text-sm mt-1">View your child&apos;s daily attendance records.</p>
         </div>
         <ParentStudentSwitcher 
           students={students} 
@@ -103,75 +115,91 @@ export default function ParentAttendancePage() {
         />
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <Card>
-          <CardHeader className="py-4">
-            <CardTitle className="text-sm text-muted-foreground">Total Days</CardTitle>
-            <div className="text-2xl font-bold">{totalDays}</div>
-          </CardHeader>
+      {/* Stat Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+        <Card className="col-span-2 sm:col-span-1">
+          <CardContent className="pt-5 pb-4 px-4">
+            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+              <BarChart2 className="h-3.5 w-3.5" /> Overall
+            </div>
+            <div className="text-3xl font-extrabold text-primary">{attendancePct}%</div>
+            <p className="text-xs text-muted-foreground mt-1">{totalDays} school days</p>
+          </CardContent>
         </Card>
         <Card>
-          <CardHeader className="py-4">
-            <CardTitle className="text-sm text-muted-foreground">Present</CardTitle>
-            <div className="text-2xl font-bold text-green-600">{presentDays}</div>
-          </CardHeader>
+          <CardContent className="pt-5 pb-4 px-4">
+            <div className="flex items-center gap-2 text-emerald-600 text-xs mb-1">
+              <CheckCircle2 className="h-3.5 w-3.5" /> Present
+            </div>
+            <div className="text-3xl font-extrabold text-emerald-600">{presentDays}</div>
+          </CardContent>
         </Card>
         <Card>
-          <CardHeader className="py-4">
-            <CardTitle className="text-sm text-muted-foreground">Absent</CardTitle>
-            <div className="text-2xl font-bold text-red-600">{absentDays}</div>
-          </CardHeader>
+          <CardContent className="pt-5 pb-4 px-4">
+            <div className="flex items-center gap-2 text-red-600 text-xs mb-1">
+              <XCircle className="h-3.5 w-3.5" /> Absent
+            </div>
+            <div className="text-3xl font-extrabold text-red-600">{absentDays}</div>
+          </CardContent>
         </Card>
         <Card>
-          <CardHeader className="py-4">
-            <CardTitle className="text-sm text-muted-foreground">Leave</CardTitle>
-            <div className="text-2xl font-bold text-blue-600">{leaveDays}</div>
-          </CardHeader>
+          <CardContent className="pt-5 pb-4 px-4">
+            <div className="flex items-center gap-2 text-blue-600 text-xs mb-1">
+              <CalendarOff className="h-3.5 w-3.5" /> Leave
+            </div>
+            <div className="text-3xl font-extrabold text-blue-600">{leaveDays}</div>
+          </CardContent>
         </Card>
         <Card>
-          <CardHeader className="py-4">
-            <CardTitle className="text-sm text-muted-foreground">Late</CardTitle>
-            <div className="text-2xl font-bold text-yellow-600">{lateDays}</div>
-          </CardHeader>
+          <CardContent className="pt-5 pb-4 px-4">
+            <div className="flex items-center gap-2 text-amber-600 text-xs mb-1">
+              <Clock className="h-3.5 w-3.5" /> Late
+            </div>
+            <div className="text-3xl font-extrabold text-amber-600">{lateDays}</div>
+          </CardContent>
         </Card>
       </div>
 
+      {/* History Table */}
       <Card>
-        <CardHeader>
-          <CardTitle>Attendance History</CardTitle>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Attendance History</CardTitle>
         </CardHeader>
         <CardContent>
           {records.length > 0 ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Remarks</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {records.map((r, i) => (
-                  <TableRow key={i}>
-                    <TableCell>{format(parseISO(r.date), "dd MMM yyyy")}</TableCell>
-                    <TableCell>
-                      <Badge variant={
-                        (r.status === "PRESENT" ? "success" : 
-                         r.status === "ABSENT" ? "destructive" : 
-                         r.status === "LEAVE" ? "secondary" : 
-                         "outline") as any
-                      }>
-                        {r.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{r.remarks}</TableCell>
+            <div className="overflow-x-auto rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="hidden sm:table-cell">Remarks</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {records.map((r, i) => (
+                    <TableRow key={i}>
+                      <TableCell className="whitespace-nowrap">{format(parseISO(r.date), "dd MMM yyyy")}</TableCell>
+                      <TableCell>
+                        <Badge variant={
+                          (r.status === "PRESENT" ? "success" : 
+                           r.status === "ABSENT" ? "destructive" : 
+                           r.status === "LEAVE" ? "secondary" : 
+                           "outline") as any
+                        }>
+                          {r.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">{r.remarks}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           ) : (
-            <div className="text-center p-8 text-muted-foreground border rounded-lg border-dashed">
-              No attendance records found for this student in the current academic year.
+            <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground border rounded-lg border-dashed">
+              <CalendarDays className="h-10 w-10 mx-auto mb-3 opacity-30" />
+              <p className="text-sm">No attendance records found for this student in the current academic year.</p>
             </div>
           )}
         </CardContent>

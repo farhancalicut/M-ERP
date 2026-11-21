@@ -12,7 +12,7 @@ import { ColumnDef } from "@tanstack/react-table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatCurrency } from "@/utils/format";
-import { CheckCircle2, Ban, DollarSign } from "lucide-react";
+import { CheckCircle2, Ban, DollarSign, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ProcessSalaryModal } from "@/features/finance/components/ProcessSalaryModal";
@@ -112,7 +112,7 @@ export function PayrollTab() {
       header: "Status",
       cell: ({ row }) => {
         const status = row.getValue("paymentStatus") as string;
-        if (status === "PAID") return <Badge variant="outline" className="border-green-600 text-green-700 bg-green-50">PAID</Badge>;
+        if (status === "PAID") return <Badge variant="outline" className="border-green-600 text-green-700 bg-green-50 dark:bg-green-950/30 dark:text-green-400 dark:border-green-800">PAID</Badge>;
         return <Badge variant="secondary">PENDING</Badge>;
       }
     },
@@ -203,7 +203,10 @@ export function PayrollTab() {
           </CardHeader>
           <CardContent>
             {loading ? (
-              <div className="py-12 text-center text-muted-foreground animate-pulse">Loading payroll data...</div>
+              <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
+                <Loader2 className="h-8 w-8 animate-spin text-primary mb-2" />
+                <span className="text-sm font-medium">Loading payroll data...</span>
+              </div>
             ) : (
               <DataTable columns={columns} data={enrichedStaff} />
             )}

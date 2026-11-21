@@ -5,20 +5,21 @@ import { Notice } from "@/types/schema";
 import { noticeService } from "@/features/notifications/services/noticeService";
 import { NoticeTable } from "@/features/notifications/components/NoticeTable";
 import { PageHeader } from "@/components/layouts/PageHeader";
-import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
 import { NoticeFormClient } from "@/features/notifications/components/NoticeFormClient";
-import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
 
 export default function NoticesPage() {
   const { userData } = useAuth();
   const [notices, setNotices] = useState<Notice[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const refresh = () => setRefreshKey(k => k + 1);
 
   useEffect(() => {
     async function loadNotices() {
       if (!userData) return;
+      setLoading(true);
       try {
         const res = await noticeService.getNotices(userData.madrassaId, {}, 100);
         setNotices(res.notices);
@@ -29,28 +30,25 @@ export default function NoticesPage() {
       }
     }
     loadNotices();
-  }, [userData]);
+  }, [userData, refreshKey]);
 
   const handleDelete = async (id: string) => {
     if (!userData) return;
-    await noticeService.archiveNotice(id, userData.uid);
+    const userId = (userData as any).id || userData.uid || "SYSTEM";
+    await noticeService.archiveNotice(id, userId);
     setNotices(notices.map(n => n.id === id ? { ...n, status: "ARCHIVED" } : n));
   };
 
   const canCreate = userData?.role === 'SUPER_ADMIN' || userData?.role === 'MANAGEMENT' || userData?.role === 'PRINCIPAL' || userData?.role === 'TEACHER';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 pb-10 max-w-7xl mx-auto">
       <PageHeader
         title="Notice Board"
-        description="Manage announcements and notices"
+        description="Create and manage announcements for teachers, parents, and students."
         action={
           canCreate ? (
-            <NoticeFormClient onSuccess={() => {
-              // Trigger reload by a simple trick or let state update handle it
-              // Since it's a simple dashboard, maybe just reload the window for now
-              window.location.reload();
-            }} />
+            <NoticeFormClient onSuccess={refresh} />
           ) : undefined
         }
       />
@@ -59,9 +57,9 @@ export default function NoticesPage() {
         isLoading={loading}
         baseRoute="/notices"
         onDelete={handleDelete}
+        onRefresh={refresh}
       />
     </div>
   );
 }
-
 
