@@ -260,19 +260,18 @@ export function FeePaymentsTab() {
 
       <Card className="border-0 shadow-md">
         <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4">
-          <CardTitle className="text-xl">Payment History</CardTitle>
-          <div className="flex flex-col md:flex-row gap-2">
-            <Button variant="outline" size="sm" onClick={handleExport} disabled={filteredPayments.length === 0}>
-              <Download className="h-4 w-4 mr-2" /> Export CSV
-            </Button>
-            <Input 
-              placeholder="Search Receipt No..." 
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full md:w-[200px]"
-            />
+          <CardTitle className="text-xl font-bold text-[#473C33] dark:text-[#F5F3EF]">Payment History</CardTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 min-w-[200px]">
+              <Input 
+                placeholder="Search receipt or student..." 
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-3 h-10 rounded-xl border-[#E3DED4] dark:border-border/60 focus-visible:ring-[#ABC270]"
+              />
+            </div>
             <Select value={filterType} onValueChange={setFilterType}>
-              <SelectTrigger className="w-full md:w-[150px]">
+              <SelectTrigger className="w-[140px] h-10 rounded-xl border-[#E3DED4] dark:border-border/60">
                 <SelectValue placeholder="Type" />
               </SelectTrigger>
               <SelectContent>
@@ -283,7 +282,7 @@ export function FeePaymentsTab() {
               </SelectContent>
             </Select>
             <Select value={filterStatus} onValueChange={setFilterStatus}>
-              <SelectTrigger className="w-full md:w-[150px]">
+              <SelectTrigger className="w-[130px] h-10 rounded-xl border-[#E3DED4] dark:border-border/60">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -292,10 +291,112 @@ export function FeePaymentsTab() {
                 <SelectItem value="VOID">Void</SelectItem>
               </SelectContent>
             </Select>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={handleExport} 
+              disabled={filteredPayments.length === 0}
+              className="h-10 rounded-xl border-[#E3DED4] dark:border-border/60 font-medium hover:bg-[#ABC270]/10 hover:text-[#473C33] dark:hover:text-[#ABC270]"
+            >
+              <Download className="h-4 w-4 mr-2" /> Export CSV
+            </Button>
           </div>
         </CardHeader>
         <CardContent>
-          <DataTable columns={columns} data={filteredPayments} />
+          {/* Mobile Payment Cards */}
+          <div className="space-y-3 sm:hidden">
+            {filteredPayments.length === 0 ? (
+              <div className="text-center py-8 text-sm text-muted-foreground border border-dashed border-[#E3DED4] rounded-2xl p-6">
+                No payments found matching your criteria.
+              </div>
+            ) : (
+              filteredPayments.map((p) => {
+                const type = (p as any).transactionType || "FEE";
+                const isExpense = type === "EXPENSE";
+                const isDonation = type === "DONATION";
+                const feeName = (p as any).feeName;
+                const categoryName = categoriesMap[p.feeCategoryId] || "Fee";
+                const isVoided = p.status === "VOID" || p.status === "REJECTED";
+                const dateVal: any = p.paymentDate;
+
+                return (
+                  <div 
+                    key={p.id}
+                    className="p-4 rounded-2xl border border-[#E3DED4] dark:border-border/60 bg-card shadow-xs space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-sm text-[#473C33] dark:text-[#F5F3EF]">
+                            {p.paymentNo}
+                          </span>
+                          <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                            isExpense 
+                              ? "bg-[#FDA769]/20 text-[#FDA769] border border-[#FDA769]/30" 
+                              : isDonation 
+                              ? "bg-[#FEC868]/20 text-[#473C33] dark:text-[#FEC868] border border-[#FEC868]/30" 
+                              : "bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border border-[#ABC270]/30"
+                          }`}>
+                            {isExpense ? "Expense" : isDonation ? "Donation" : "Fee"}
+                          </span>
+                        </div>
+                        <div className="text-xs text-muted-foreground mt-0.5">
+                          {dateVal ? format(typeof dateVal.toDate === "function" ? dateVal.toDate() : new Date(dateVal), "dd MMM yyyy") : "-"}
+                          {p.studentId && ` • ID: ${p.studentId}`}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-base font-bold text-[#473C33] dark:text-[#ABC270]">
+                          ₹{p.amount?.toLocaleString()}
+                        </div>
+                        <span className={`text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded ${
+                          p.status === "ACTIVE" 
+                            ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400" 
+                            : "bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400"
+                        }`}>
+                          {p.status}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs pt-1 border-t border-border/40">
+                      <div className="truncate max-w-[200px] text-muted-foreground">
+                        {isExpense || isDonation 
+                          ? ((p as any).remarks || "-") 
+                          : (feeName || categoryName)}
+                        {p.paymentMethod && <span className="ml-1 opacity-75">({p.paymentMethod})</span>}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={() => setSelectedReceipt(p)}
+                          className="h-8 px-2.5 text-xs rounded-lg text-[#473C33] dark:text-[#ABC270] hover:bg-[#ABC270]/15"
+                        >
+                          <Printer className="h-3.5 w-3.5 mr-1" /> Receipt
+                        </Button>
+                        {!isExpense && !isDonation && !isVoided && p.id && (
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => handleVoidPayment(p.id!)}
+                            className="h-8 px-2 text-xs rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                          >
+                            <Ban className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Desktop Table View */}
+          <div className="hidden sm:block">
+            <DataTable columns={columns} data={filteredPayments} />
+          </div>
         </CardContent>
       </Card>
     </div>

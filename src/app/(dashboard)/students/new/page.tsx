@@ -1,22 +1,29 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { StudentAdmissionWizard } from "@/features/students/components/StudentAdmissionWizard";
 import { AdmissionSuccessModal } from "@/features/students/components/AdmissionSuccessModal";
 import { StudentAdmissionData } from "@/features/students/schemas/studentSchema";
 import { admissionService } from "@/features/students/services/admissionService";
 import { useAuthStore } from "@/stores/authStore";
 import { RoleGuard } from "@/features/auth/components/RoleGuard";
+import { getFriendlyErrorMessage } from "@/utils/errorUtils";
+
+// Lazy load the admission wizard — it's a heavy multi-step form
+const StudentAdmissionWizard = dynamic(
+  () => import("@/features/students/components/StudentAdmissionWizard").then(m => ({ default: m.StudentAdmissionWizard })),
+  { loading: () => <div className="py-16 text-center text-sm text-muted-foreground animate-pulse">Loading admission form...</div> }
+);
 
 export default function NewStudentPage() {
   const router = useRouter();
   const { userData } = useAuthStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ title: string; description: string; actionHint?: string } | string | undefined>();
   
   const [modalOpen, setModalOpen] = useState(false);
   const [admittedStudentName, setAdmittedStudentName] = useState("");
@@ -57,7 +64,7 @@ export default function NewStudentPage() {
       setModalOpen(true);
     } catch (err: unknown) {
       console.error(err);
-      setError(err instanceof Error ? err.message : "An error occurred during admission.");
+      setError(getFriendlyErrorMessage(err));
     } finally {
       setIsSubmitting(false);
     }

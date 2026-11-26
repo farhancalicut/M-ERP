@@ -19,10 +19,10 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
 const statusConfig: Record<string, { label: string; color: string; icon: React.ElementType }> = {
-  ACTIVE:    { label: "Active",      color: "bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30", icon: CheckCircle2 },
+  ACTIVE:    { label: "Active",      color: "bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border-[#ABC270]/30", icon: CheckCircle2 },
   SUSPENDED: { label: "Suspended",   color: "bg-red-100 dark:bg-red-500/20 text-red-700 dark:text-red-400 border-red-200 dark:border-red-500/30", icon: XCircle },
-  GRACE:     { label: "Grace Period",color: "bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/30", icon: Clock },
-  INACTIVE:  { label: "Inactive",    color: "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-600", icon: XCircle },
+  GRACE:     { label: "Grace Period",color: "bg-[#FEC868]/25 text-[#473C33] dark:text-[#FEC868] border-[#FEC868]/40", icon: Clock },
+  INACTIVE:  { label: "Inactive",    color: "bg-muted text-muted-foreground border-border", icon: XCircle },
 };
 
 export default function SuperAdminDashboard() {
@@ -112,66 +112,185 @@ export default function SuperAdminDashboard() {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-800 dark:text-slate-100">
-            Platform Overview
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#473C33] dark:text-[#F5F3EF]">
+            Dashboard
           </h1>
-          <p className="text-muted-foreground mt-1.5 text-slate-500 dark:text-slate-400">
-            Welcome back, <span className="font-semibold text-slate-700 dark:text-slate-300">{userData?.displayName || 'Administrator'}</span> — {format(new Date(), 'MMMM do, yyyy')}
+          <p className="text-muted-foreground mt-1 text-sm">
+            Welcome back, <span className="font-semibold text-[#473C33] dark:text-[#F5F3EF]">{userData?.displayName || 'Admin'}</span> — {format(new Date(), 'MMMM do, yyyy')}
           </p>
         </div>
-        <Button asChild variant="default" size="sm" className="gap-2 shrink-0">
+        <Button asChild className="gap-2 shrink-0 bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-semibold rounded-xl h-10 shadow-xs">
           <Link href="/super-admin/madrassas/new">
-            <Building2 className="h-4 w-4" /> Onboard Madrassa
+            <Building2 className="h-4 w-4" /> Add Madrassa
           </Link>
         </Button>
       </div>
 
-      {/* Madrassa Stat Cards */}
+      {/* Platform Key Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard title="TOTAL MADRASSAS" value={loading ? "..." : stats.totalMadrassas} icon={Building2} colorTheme="teal" trend={{ label: "Platform Total" }} />
-        <StatCard title="ACTIVE TENANTS"  value={loading ? "..." : stats.active}         icon={CreditCard}  colorTheme="tan"  trend={{ label: "Stable", isPositive: true }} />
-        <StatCard title="GRACE PERIOD"    value={loading ? "..." : stats.gracePeriod}    icon={Clock}       colorTheme="mint" trend={{ label: "Read-only" }} />
-        <StatCard title="SUSPENDED"       value={loading ? "..." : stats.suspended}      icon={ShieldAlert} colorTheme="red"  trend={stats.suspended > 0 ? { label: "Action Needed", isPositive: false } : undefined} />
+        <div className="bg-card border border-[#E3DED4] dark:border-border/60 rounded-2xl p-5 shadow-xs relative overflow-hidden">
+          <div className="flex items-center justify-between pb-2">
+            <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Total Madrassas</p>
+            <div className="p-2 rounded-xl bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270]">
+              <Building2 className="h-4 w-4" />
+            </div>
+          </div>
+          <p className="text-2xl sm:text-3xl font-extrabold text-[#473C33] dark:text-[#F5F3EF] mt-1">
+            {loading ? "..." : stats.totalMadrassas}
+          </p>
+          <p className="text-xs text-muted-foreground mt-1.5 font-medium">All registered</p>
+        </div>
+
+        <div className="bg-card border border-[#E3DED4] dark:border-border/60 rounded-2xl p-5 shadow-xs relative overflow-hidden">
+          <div className="flex items-center justify-between pb-2">
+            <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Active Madrassas</p>
+            <div className="p-2 rounded-xl bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270]">
+              <CreditCard className="h-4 w-4" />
+            </div>
+          </div>
+          <p className="text-2xl sm:text-3xl font-extrabold text-[#473C33] dark:text-[#ABC270] mt-1">
+            {loading ? "..." : stats.active}
+          </p>
+          <p className="text-xs text-emerald-600 dark:text-emerald-400 mt-1.5 font-medium">Active & working</p>
+        </div>
+
+        <div className="bg-card border border-[#E3DED4] dark:border-border/60 rounded-2xl p-5 shadow-xs relative overflow-hidden">
+          <div className="flex items-center justify-between pb-2">
+            <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Grace Period</p>
+            <div className="p-2 rounded-xl bg-[#FEC868]/25 text-[#473C33] dark:text-[#FEC868]">
+              <Clock className="h-4 w-4" />
+            </div>
+          </div>
+          <p className="text-2xl sm:text-3xl font-extrabold text-[#473C33] dark:text-[#FEC868] mt-1">
+            {loading ? "..." : stats.gracePeriod}
+          </p>
+          <p className="text-xs text-muted-foreground mt-1.5 font-medium">7-day read-only</p>
+        </div>
+
+        <div className="bg-card border border-[#E3DED4] dark:border-border/60 rounded-2xl p-5 shadow-xs relative overflow-hidden">
+          <div className="flex items-center justify-between pb-2">
+            <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Suspended</p>
+            <div className="p-2 rounded-xl bg-[#FDA769]/20 text-[#FDA769]">
+              <ShieldAlert className="h-4 w-4" />
+            </div>
+          </div>
+          <p className="text-2xl sm:text-3xl font-extrabold text-[#FDA769] mt-1">
+            {loading ? "..." : stats.suspended}
+          </p>
+          <p className="text-xs text-muted-foreground mt-1.5 font-medium">
+            {stats.suspended > 0 ? "Action required" : "Zero issues"}
+          </p>
+        </div>
       </div>
 
       {/* Platform-wide people stats */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
-          { label: "Total Students", value: totalStudents, icon: GraduationCap, color: "text-blue-600 dark:text-blue-400", bg: "bg-blue-50 dark:bg-blue-500/10" },
-          { label: "Total Staff",    value: totalStaff,    icon: UserCheck,     color: "text-violet-600 dark:text-violet-400", bg: "bg-violet-50 dark:bg-violet-500/10" },
-          { label: "Total Parents",  value: totalParents,  icon: Users,         color: "text-amber-600 dark:text-amber-400",  bg: "bg-amber-50 dark:bg-amber-500/10" },
+          { label: "Total Students", value: totalStudents, icon: GraduationCap, color: "text-[#473C33] dark:text-[#ABC270]", bg: "bg-[#ABC270]/20" },
+          { label: "Total Staff",    value: totalStaff,    icon: UserCheck,     color: "text-[#473C33] dark:text-[#FEC868]", bg: "bg-[#FEC868]/25" },
+          { label: "Total Parents",  value: totalParents,  icon: Users,         color: "text-[#473C33] dark:text-[#FDA769]", bg: "bg-[#FDA769]/20" },
         ].map(({ label, value, icon: Icon, color, bg }) => (
-          <div key={label} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex items-center gap-4 shadow-sm">
-            <div className={cn("p-3 rounded-xl shrink-0", bg)}>
+          <div key={label} className="bg-card border border-[#E3DED4] dark:border-border/60 rounded-2xl p-5 flex items-center gap-4 shadow-xs">
+            <div className={cn("p-3.5 rounded-2xl shrink-0", bg)}>
               <Icon className={cn("h-6 w-6", color)} />
             </div>
             <div>
-              <p className="text-2xl font-bold text-slate-800 dark:text-slate-100">{loading ? "..." : value.toLocaleString()}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">{label}</p>
+              <p className="text-2xl font-black text-[#473C33] dark:text-[#F5F3EF]">{loading ? "..." : value.toLocaleString()}</p>
+              <p className="text-xs text-muted-foreground font-medium mt-0.5">{label}</p>
             </div>
           </div>
         ))}
       </div>
 
       {/* Madrassa Directory Table */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
-        <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-card border border-[#E3DED4] dark:border-border/60 rounded-2xl shadow-xs overflow-hidden">
+        <div className="p-5 sm:p-6 border-b border-[#E3DED4] dark:border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Madrassa Directory</h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">All registered tenants with live usage stats</p>
+            <h2 className="text-lg font-bold text-[#473C33] dark:text-[#F5F3EF]">Madrassas List</h2>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">All registered madrassas with student and staff count</p>
           </div>
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search madrassas..."
+              placeholder="Search by name, code or city..."
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="pl-9 h-9 text-sm"
+              className="pl-9 h-10 rounded-xl border-[#E3DED4] dark:border-border/60 text-sm focus-visible:ring-[#ABC270]"
             />
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Directory Cards */}
+        <div className="p-4 space-y-3 sm:hidden">
+          {loading ? (
+            Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="h-28 bg-muted/40 rounded-xl animate-pulse" />
+            ))
+          ) : filtered.length === 0 ? (
+            <div className="text-center py-10 text-muted-foreground">
+              <Building2 className="h-10 w-10 mx-auto mb-2 opacity-40" />
+              <p className="text-sm font-medium">{search ? "No madrassas match your search." : "No madrassas added yet."}</p>
+            </div>
+          ) : (
+            filtered.map((m) => {
+              const statusKey = getMadrassaStatus(m);
+              const cfg = (statusConfig[statusKey] || statusConfig.INACTIVE)!;
+              const StatusIcon = cfg.icon;
+              const expiry = m.subscriptionExpiry?.toDate();
+
+              return (
+                <div key={m.id} className="p-4 rounded-xl border border-[#E3DED4] dark:border-border/60 bg-card space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      {m.logoUrl ? (
+                        <img src={m.logoUrl} alt={m.name} className="h-9 w-9 rounded-xl object-cover border border-border shrink-0" />
+                      ) : (
+                        <div className="h-9 w-9 rounded-xl bg-[#ABC270]/20 flex items-center justify-center shrink-0">
+                          <span className="text-[#473C33] font-bold text-sm">{m.name.charAt(0)}</span>
+                        </div>
+                      )}
+                      <div>
+                        <p className="font-bold text-sm text-[#473C33] dark:text-[#F5F3EF]">{m.name}</p>
+                        <p className="text-xs text-muted-foreground">{m.code} {m.city ? `• ${m.city}` : ""}</p>
+                      </div>
+                    </div>
+                    <span className={cn("inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border", cfg.color)}>
+                      <StatusIcon className="h-3 w-3" />
+                      {cfg.label}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 py-2 border-y border-border/40 text-center text-xs">
+                    <div>
+                      <p className="font-bold text-[#473C33] dark:text-[#F5F3EF]">{(m.studentCount ?? 0).toLocaleString()}</p>
+                      <p className="text-[10px] text-muted-foreground uppercase font-medium">Students</p>
+                    </div>
+                    <div>
+                      <p className="font-bold text-[#473C33] dark:text-[#F5F3EF]">{(m.staffCount ?? 0).toLocaleString()}</p>
+                      <p className="text-[10px] text-muted-foreground uppercase font-medium">Staff</p>
+                    </div>
+                    <div>
+                      <p className="font-bold text-[#473C33] dark:text-[#F5F3EF]">{(m.parentCount ?? 0).toLocaleString()}</p>
+                      <p className="text-[10px] text-muted-foreground uppercase font-medium">Parents</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs pt-0.5">
+                    <span className="text-muted-foreground font-medium capitalize">{m.subscriptionPlan} Plan</span>
+                    <Button variant="outline" size="sm" asChild className="h-8 rounded-lg text-xs font-semibold hover:bg-[#ABC270]/15 hover:text-[#473C33]">
+                      <Link href={`/super-admin/madrassas/${m.id}`}>
+                        Manage <ChevronRight className="h-3.5 w-3.5 ml-1" />
+                      </Link>
+                    </Button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop Table */}
+        <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-sm min-w-[750px]">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
@@ -206,7 +325,7 @@ export default function SuperAdminDashboard() {
                 <tr>
                   <td colSpan={8} className="px-6 py-16 text-center text-slate-500 dark:text-slate-400">
                     <Building2 className="h-10 w-10 mx-auto mb-3 text-slate-300 dark:text-slate-600" />
-                    <p className="font-medium">{search ? "No madrassas match your search." : "No madrassas onboarded yet."}</p>
+                    <p className="font-medium">{search ? "No madrassas match your search." : "No madrassas added yet."}</p>
                   </td>
                 </tr>
               ) : (
@@ -295,10 +414,13 @@ export default function SuperAdminDashboard() {
 
         {/* Expiring Subscriptions */}
         <div className="lg:col-span-2">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Expiring Soon</h2>
-              <Button variant="outline" size="sm" className="h-8 text-xs" asChild>
+          <div className="bg-card border border-[#E3DED4] dark:border-border/60 rounded-2xl p-5 sm:p-6 shadow-xs">
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <h2 className="text-lg font-bold text-[#473C33] dark:text-[#F5F3EF]">Expiring Soon</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">Subscriptions needing renewal within 7 days</p>
+              </div>
+              <Button variant="outline" size="sm" className="h-8 rounded-lg text-xs font-semibold hover:bg-[#ABC270]/15 hover:text-[#473C33]" asChild>
                 <Link href="/super-admin/subscriptions">View All</Link>
               </Button>
             </div>
@@ -306,28 +428,28 @@ export default function SuperAdminDashboard() {
             <div className="space-y-3 max-h-[320px] overflow-y-auto pr-1">
               {loading ? (
                 <div className="animate-pulse space-y-3">
-                  {[1, 2, 3].map(i => <div key={i} className="h-16 bg-slate-100 dark:bg-slate-800 rounded-lg" />)}
+                  {[1, 2, 3].map(i => <div key={i} className="h-16 bg-muted/40 rounded-xl" />)}
                 </div>
               ) : expiring.length === 0 ? (
                 <div className="text-center py-10">
-                  <CheckCircle2 className="h-8 w-8 text-emerald-400 mx-auto mb-3" />
-                  <p className="text-slate-500 dark:text-slate-400 font-medium">No subscriptions expiring in the next 7 days.</p>
+                  <CheckCircle2 className="h-8 w-8 text-[#ABC270] mx-auto mb-2" />
+                  <p className="text-muted-foreground font-medium text-sm">No subscriptions expiring in the next 7 days.</p>
                 </div>
               ) : (
                 expiring.map((m) => (
-                  <div key={m.id} className="flex justify-between items-center p-4 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800 hover:border-amber-200 dark:hover:border-amber-700 transition-colors">
+                  <div key={m.id} className="flex justify-between items-center p-3.5 bg-muted/30 dark:bg-muted/10 rounded-xl border border-[#E3DED4]/60 dark:border-border/40 hover:border-[#ABC270]/60 transition-colors">
                     <div className="flex items-center gap-3">
-                      <div className="bg-amber-50 dark:bg-amber-500/10 p-2.5 rounded-lg text-amber-600 dark:text-amber-400 shrink-0">
+                      <div className="bg-[#FEC868]/25 p-2 rounded-xl text-[#473C33] dark:text-[#FEC868] shrink-0">
                         <AlertTriangle className="h-4 w-4" />
                       </div>
                       <div>
-                        <p className="font-bold text-slate-800 dark:text-slate-100 text-sm">{m.name}</p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        <p className="font-bold text-[#473C33] dark:text-[#F5F3EF] text-sm">{m.name}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
                           {m.subscriptionPlan} · Expires {m.subscriptionExpiry ? format(m.subscriptionExpiry.toDate(), 'PP') : 'N/A'}
                         </p>
                       </div>
                     </div>
-                    <Button size="sm" className="h-8 text-xs shrink-0" asChild>
+                    <Button size="sm" className="h-8 text-xs shrink-0 rounded-lg bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-semibold" asChild>
                       <Link href={`/super-admin/madrassas/${m.id}`}>Renew</Link>
                     </Button>
                   </div>
@@ -339,50 +461,41 @@ export default function SuperAdminDashboard() {
 
         {/* Recent Activity */}
         <div className="lg:col-span-1">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm h-full max-h-[420px] flex flex-col">
-            <div className="flex items-center justify-between mb-6 shrink-0">
-              <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Recent Activity</h2>
+          <div className="bg-card border border-[#E3DED4] dark:border-border/60 rounded-2xl p-5 sm:p-6 shadow-xs h-full max-h-[420px] flex flex-col">
+            <div className="flex items-center justify-between mb-5 shrink-0">
+              <h2 className="text-lg font-bold text-[#473C33] dark:text-[#F5F3EF]">Recent Activity</h2>
             </div>
             
-            <div className="flex-1 space-y-5 overflow-y-auto pr-1">
+            <div className="flex-1 space-y-4 overflow-y-auto pr-1">
               {loading ? (
-                <div className="animate-pulse space-y-5">
+                <div className="animate-pulse space-y-4">
                   {[1, 2, 3, 4].map(i => (
                     <div key={i} className="flex gap-3">
-                      <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 shrink-0" />
+                      <div className="w-8 h-8 rounded-full bg-muted/40 shrink-0" />
                       <div className="flex-1 space-y-2 py-1">
-                        <div className="h-3.5 bg-slate-100 dark:bg-slate-800 rounded w-3/4" />
-                        <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded w-1/2" />
+                        <div className="h-3 bg-muted/40 rounded w-3/4" />
+                        <div className="h-2.5 bg-muted/30 rounded w-1/2" />
                       </div>
                     </div>
                   ))}
                 </div>
               ) : activities.length === 0 ? (
                 <div className="text-center py-10">
-                  <Activity className="h-8 w-8 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
-                  <p className="text-slate-500 dark:text-slate-400 font-medium text-sm">No recent activity.</p>
+                  <Activity className="h-8 w-8 text-muted-foreground/40 mx-auto mb-2" />
+                  <p className="text-muted-foreground font-medium text-xs">No recent activity.</p>
                 </div>
               ) : (
                 activities.map((log) => {
-                  const theme = getActionTheme(log.action);
-                  const Icon = getActionIcon(log.action);
-                  const themeStyles: Record<string, string> = {
-                    teal: "bg-primary/10 text-primary",
-                    tan: "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400",
-                    mint: "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-                    gray: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400",
-                    red: "bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-400",
-                  };
                   return (
-                    <div key={log.id} className="flex gap-3">
-                      <div className={cn("w-9 h-9 rounded-full flex items-center justify-center shrink-0", themeStyles[theme])}>
-                        <Icon className="w-4 h-4" />
+                    <div key={log.id} className="flex gap-3 text-xs">
+                      <div className="w-8 h-8 rounded-full bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] flex items-center justify-center shrink-0">
+                        <Activity className="w-3.5 h-3.5" />
                       </div>
-                      <div>
-                        <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                          <span className="font-semibold">{log.action}</span> by {log.userName} ({log.role})
+                      <div className="min-w-0">
+                        <p className="text-[#473C33] dark:text-[#F5F3EF] leading-snug">
+                          <span className="font-semibold">{log.action}</span> by {log.userName}
                         </p>
-                        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
                           {log.createdAt ? formatDistanceToNow(log.createdAt.toDate(), { addSuffix: true }) : ''}
                         </p>
                       </div>

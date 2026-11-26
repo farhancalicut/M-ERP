@@ -68,25 +68,25 @@ export default function StudyMaterialListPage() {
   }
 
   return (
-    <div className="space-y-6 pb-10 max-w-7xl mx-auto">
-      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
+    <div className="space-y-6 pb-12 max-w-7xl mx-auto">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
-            <Sparkles className="h-6 w-6 text-primary" />
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2 text-foreground">
+            <Sparkles className="h-6 w-6 text-[#5A7224] dark:text-[#ABC270]" />
             Study Materials
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Manage notes, resources, and study files.
+            Upload notes, learning resources, and study files for your students.
           </p>
         </div>
-        <Button asChild className="self-start sm:self-auto">
+        <Button asChild className="self-start sm:self-auto font-bold bg-[#ABC270] hover:bg-[#97ad5e] text-[#473C33] rounded-xl shadow-xs min-h-[42px] px-4">
           <Link href="/study-materials/new">
             <Plus className="mr-2 h-4 w-4" /> Upload Material
           </Link>
         </Button>
       </div>
 
-      <div className="bg-card border rounded-lg overflow-hidden">
+      <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-xs">
         <DataTable
           columns={columns}
           data={materials}

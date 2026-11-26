@@ -64,22 +64,22 @@ export default function MadrassasPage() {
       header: "Madrassa Name",
       cell: ({ row }) => (
         <div>
-          <p className="font-medium">{row.original.name}</p>
-          <p className="text-xs text-muted-foreground">{row.original.code}</p>
+          <p className="font-semibold text-[#473C33] dark:text-[#F5F3EF]">{row.original.name}</p>
+          <p className="text-xs text-muted-foreground">{row.original.code} {row.original.city ? `• ${row.original.city}` : ""}</p>
         </div>
       ),
     },
     {
       accessorKey: "subscriptionPlan",
       header: "Subscription Plan",
-      cell: ({ row }) => <span className="text-sm capitalize">{row.original.subscriptionPlan.toLowerCase()}</span>,
+      cell: ({ row }) => <span className="text-sm font-medium capitalize">{row.original.subscriptionPlan.toLowerCase()}</span>,
     },
     {
       accessorKey: "subscriptionExpiry",
       header: "Expiry Date",
       cell: ({ row }) => {
         const date = row.original.subscriptionExpiry?.toDate();
-        return date ? <span className="text-sm">{format(date, 'PP')}</span> : <span className="text-sm text-muted-foreground">N/A</span>;
+        return date ? <span className="text-sm font-medium">{format(date, 'dd MMM yyyy')}</span> : <span className="text-sm text-muted-foreground">N/A</span>;
       }
     },
     {
@@ -87,14 +87,14 @@ export default function MadrassasPage() {
       header: "Status",
       cell: ({ row }) => {
         const status = computeStatus(row.original);
-        let colorClass = "bg-gray-100 text-gray-800";
+        let colorClass = "bg-muted text-muted-foreground";
 
-        if (status === "Active") colorClass = "bg-green-100 text-green-800";
-        else if (status === "Grace") colorClass = "bg-amber-100 text-amber-800";
-        else if (status === "Suspended") colorClass = "bg-red-100 text-red-800";
+        if (status === "Active") colorClass = "bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border border-[#ABC270]/30";
+        else if (status === "Grace") colorClass = "bg-[#FEC868]/25 text-[#473C33] dark:text-[#FEC868] border border-[#FEC868]/40";
+        else if (status === "Suspended") colorClass = "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400 border border-red-200 dark:border-red-900/40";
 
         return (
-          <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${colorClass}`}>
+          <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${colorClass}`}>
             {status}
           </span>
         );
@@ -145,49 +145,120 @@ export default function MadrassasPage() {
     <div className="space-y-6 pb-10 max-w-7xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-800 dark:text-slate-100">Madrassas</h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-0.5">
-            Manage onboarded institutions.
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#473C33] dark:text-[#F5F3EF]">Madrassas</h1>
+          <p className="text-muted-foreground text-sm mt-0.5">
+            View and manage all registered madrassas.
           </p>
         </div>
-        <Button className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm self-start sm:self-auto" asChild>
+        <Button className="bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-semibold rounded-xl h-10 shadow-xs self-start sm:self-auto" asChild>
           <Link href="/super-admin/madrassas/new">
             <Plus className="w-4 h-4 mr-2" />
-            Onboard New Madrassa
+            Add New Madrassa
           </Link>
         </Button>
       </div>
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50/50 dark:bg-slate-900/50">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+      <div className="bg-card border border-[#E3DED4] dark:border-border/60 rounded-2xl shadow-xs overflow-hidden">
+        <div className="p-4 border-b border-[#E3DED4] dark:border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-muted/20">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
             {(["All", "Active", "Grace", "Suspended"] as FilterStatus[]).map(f => (
               <Button
                 key={f}
                 variant={filter === f ? "default" : "ghost"}
                 size="sm"
                 onClick={() => setFilter(f)}
-                className={`rounded-full transition-colors ${filter === f ? 'bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-700 dark:hover:bg-slate-200' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+                className={`rounded-xl text-xs font-semibold transition-all ${
+                  filter === f 
+                    ? 'bg-[#ABC270] text-[#473C33] shadow-xs hover:bg-[#ABC270]/90' 
+                    : 'text-muted-foreground hover:bg-[#ABC270]/15 hover:text-[#473C33]'
+                }`}
               >
                 {f}
               </Button>
             ))}
           </div>
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
-              placeholder="Search by name..."
+              placeholder="Search by name or code..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 focus-visible:ring-primary rounded-lg"
+              className="pl-9 h-10 rounded-xl border-[#E3DED4] dark:border-border/60 text-sm focus-visible:ring-[#ABC270]"
             />
           </div>
         </div>
-        <div className="p-0">
+
+        {/* Mobile Madrassa Cards */}
+        <div className="p-4 space-y-3 sm:hidden">
+          {isLoading ? (
+            <div className="py-12 text-center">
+              <Loader2 className="h-8 w-8 animate-spin text-[#ABC270] mx-auto mb-2" />
+              <p className="text-sm text-muted-foreground">Loading madrassas...</p>
+            </div>
+          ) : filteredMadrassas.length === 0 ? (
+            <div className="text-center py-10 text-muted-foreground text-sm">
+              No madrassas found matching your filters.
+            </div>
+          ) : (
+            filteredMadrassas.map((m) => {
+              const status = computeStatus(m);
+              const expiry = m.subscriptionExpiry?.toDate();
+
+              return (
+                <div 
+                  key={m.id}
+                  className="p-4 rounded-xl border border-[#E3DED4] dark:border-border/60 bg-card shadow-2xs space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-bold text-sm text-[#473C33] dark:text-[#F5F3EF]">{m.name}</h3>
+                      <p className="text-xs text-muted-foreground">{m.code} {m.city ? `• ${m.city}` : ""}</p>
+                    </div>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                      status === "Active" 
+                        ? "bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border border-[#ABC270]/30" 
+                        : status === "Grace" 
+                        ? "bg-[#FEC868]/25 text-[#473C33] dark:text-[#FEC868] border border-[#FEC868]/40" 
+                        : "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400 border border-red-200"
+                    }`}>
+                      {status}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs py-1 border-t border-border/40 text-muted-foreground">
+                    <span>Plan: <strong className="text-foreground capitalize">{m.subscriptionPlan}</strong></span>
+                    <span>Expires: <strong className="text-foreground">{expiry ? format(expiry, 'dd MMM yyyy') : 'N/A'}</strong></span>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1 border-t border-border/40">
+                    <Button variant="outline" size="sm" asChild className="flex-1 h-8 rounded-lg text-xs font-semibold hover:bg-[#ABC270]/15 hover:text-[#473C33]">
+                      <Link href={`/super-admin/madrassas/${m.id}`}>
+                        <Eye className="w-3.5 h-3.5 mr-1" /> View
+                      </Link>
+                    </Button>
+                    <Button variant="outline" size="sm" asChild className="flex-1 h-8 rounded-lg text-xs font-semibold hover:bg-[#ABC270]/15 hover:text-[#473C33]">
+                      <Link href={`/super-admin/subscriptions/${m.id}`}>
+                        <ShieldAlert className="w-3.5 h-3.5 mr-1" /> Plan
+                      </Link>
+                    </Button>
+                    <Button variant="ghost" size="sm" asChild className="h-8 px-2.5 rounded-lg text-xs">
+                      <Link href={`/super-admin/madrassas/${m.id}/edit`}>
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </Link>
+                    </Button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop Table View */}
+        <div className="hidden sm:block p-0">
           {isLoading ? (
             <div className="py-16 text-center">
-              <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-3" />
-              <p className="text-sm text-muted-foreground">Loading institutions...</p>
+              <Loader2 className="h-8 w-8 animate-spin text-[#ABC270] mx-auto mb-3" />
+              <p className="text-sm text-muted-foreground">Loading madrassas...</p>
             </div>
           ) : (
             <DataTable

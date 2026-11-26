@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { Inter, Roboto, Outfit } from "next/font/google";
+import { Poppins, Roboto } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -8,25 +8,20 @@ import { ThemeWrapper } from "@/components/theme/ThemeWrapper";
 import { Toaster } from "sonner";
 import NextTopLoader from 'nextjs-toploader';
 
-const inter = Inter({ 
+// Primary WhatsApp / modern app sans font: Poppins
+const poppins = Poppins({ 
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["300", "400", "500", "600", "700", "800"],
   display: 'swap',
-  variable: '--font-inter',
+  variable: '--font-poppins',
 });
 
+// Secondary clean sans font: Roboto
 const roboto = Roboto({
   subsets: ["latin"],
   weight: ["400", "500", "700"],
   display: 'swap',
   variable: '--font-roboto',
-});
-
-const outfit = Outfit({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: 'swap',
-  variable: '--font-outfit',
 });
 
 const APP_NAME = "M-ERP";
@@ -62,8 +57,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${roboto.variable} ${outfit.variable}`}>
-      <body className="font-sans">
+    <html lang="en" suppressHydrationWarning className={`${poppins.variable} ${roboto.variable}`}>
+      <body className={poppins.className}>
         <ThemeProvider
           attribute="class"
           defaultTheme="light"

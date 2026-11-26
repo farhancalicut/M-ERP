@@ -52,11 +52,11 @@ export default function ParentStudyMaterialDetailsPage({ params }: { params: { i
         <h3 className="text-lg font-semibold">Description</h3>
         <p className="whitespace-pre-wrap text-sm">{material.description}</p>
         
-        {material.files && material.files.length > 0 && (
+        {((material.attachments && material.attachments.length > 0) || (material.files && material.files.length > 0)) && (
           <div className="pt-4 border-t">
             <h4 className="text-sm font-medium mb-3">Files & Resources</h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {material.files.map((att: any, i: number) => (
+              {(material.attachments || material.files).map((att: any, i: number) => (
                 <FilePreview key={i} attachment={att} showDownload={true} />
               ))}
             </div>

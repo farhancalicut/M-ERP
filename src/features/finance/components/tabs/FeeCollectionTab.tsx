@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
 import { Loader2, Download, AlertTriangle, BookOpen } from "lucide-react";
 import { toast } from "sonner";
 
@@ -76,26 +77,26 @@ export function FeeCollectionTab() {
 
   return (
     <div className="space-y-4">
-      {/* View toggle — only management/principal see Defaulters */}
+      {/* View toggle — only management/principal see Pending Dues */}
       {isManagementOrPrincipal && (
-        <div className="flex items-center gap-1.5 p-1 bg-muted rounded-lg w-fit">
+        <div className="inline-flex items-center gap-1.5 p-1.5 bg-muted/60 rounded-2xl border border-border w-full sm:w-auto">
           {[
             { id: "COLLECT", label: "Fee Collection", icon: BookOpen },
-            { id: "DEFAULTERS", label: "Defaulters", icon: AlertTriangle },
+            { id: "DEFAULTERS", label: "Pending Dues", icon: AlertTriangle },
           ].map(tab => (
             <button
               key={tab.id}
               onClick={() => handleViewChange(tab.id as any)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all ${
+              className={`flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex-1 sm:flex-initial cursor-pointer ${
                 view === tab.id
-                  ? "bg-background shadow-sm text-foreground"
+                  ? "bg-[#ABC270] text-[#473C33] font-bold shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              <tab.icon className="h-4 w-4" />
-              {tab.label}
+              <tab.icon className="h-4 w-4 shrink-0" />
+              <span>{tab.label}</span>
               {tab.id === "DEFAULTERS" && defaulters.length > 0 && (
-                <span className="bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 text-xs px-1.5 py-0.5 rounded-full font-bold">
+                <span className="bg-[#FDA769] text-white text-[11px] px-2 py-0.5 rounded-full font-bold ml-1">
                   {defaulters.length}
                 </span>
               )}
@@ -111,54 +112,63 @@ export function FeeCollectionTab() {
         </div>
       )}
 
-      {/* Defaulters view */}
+      {/* Pending Dues view */}
       {view === "DEFAULTERS" && (
         <div className="space-y-4 animate-in fade-in duration-300">
           {defaultersLoading ? (
-            <div className="flex justify-center p-12">
-              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            <div className="flex justify-center p-16">
+              <Loader2 className="h-8 w-8 animate-spin text-[#ABC270]" />
             </div>
           ) : (
             <>
-              <div className="flex justify-between items-center flex-wrap gap-3">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                 <div>
-                  <h3 className="font-semibold text-lg flex items-center gap-2">
-                    <AlertTriangle className="h-5 w-5 text-amber-500" />
-                    Outstanding Dues — {currentAcademicYear?.name}
+                  <h3 className="font-bold text-lg text-foreground flex items-center gap-2">
+                    <AlertTriangle className="h-5 w-5 text-[#FDA769]" />
+                    Students with Pending Dues — {currentAcademicYear?.name}
                   </h3>
-                  <p className="text-sm text-muted-foreground">
-                    {filtered.length} students · Total Due:{" "}
-                    <span className="font-bold text-amber-600">
+                  <p className="text-sm text-muted-foreground mt-0.5 font-medium">
+                    {filtered.length} students with unpaid fees · Total Due:{" "}
+                    <span className="font-bold text-[#FDA769]">
                       Rs.{totalDue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                     </span>
                   </p>
                 </div>
                 <Button
-                  variant="outline" size="sm"
+                  variant="outline" 
+                  size="sm"
                   disabled={filtered.length === 0}
+                  className="rounded-xl border-border h-9 px-4 text-xs font-semibold hover:bg-muted"
                   onClick={async () => {
                     await exportUtils.exportToCSV(
                       filtered.map(d => ({
-                        "Student": d.studentName, "Class": d.className,
-                        "Total Fee": d.totalFee, "Paid": d.paidAmount, "Due": d.dueAmount,
+                        "Student": d.studentName, 
+                        "Class": d.className,
+                        "Total Fee": d.totalFee, 
+                        "Paid": d.paidAmount, 
+                        "Due": d.dueAmount,
                       })),
-                      "defaulters"
+                      "pending_fee_dues"
                     );
                     toast.success("Exported");
                   }}
                 >
-                  <Download className="h-4 w-4 mr-2" /> Export CSV
+                  <Download className="h-4 w-4 mr-1.5" /> Export CSV
                 </Button>
               </div>
 
-              <div className="flex gap-2 flex-wrap">
-                <Input placeholder="Search student..." value={search}
-                  onChange={e => setSearch(e.target.value)} className="w-[200px]" />
+              <div className="flex gap-2.5 flex-wrap items-center">
+                <Input 
+                  placeholder="Search student..." 
+                  value={search}
+                  onChange={e => setSearch(e.target.value)} 
+                  className="w-full sm:w-[220px] h-10 rounded-xl border-border bg-card text-sm" 
+                />
                 <Select value={classFilter} onValueChange={setClassFilter}>
-                  <SelectTrigger className="w-[160px]">
+                  <SelectTrigger className="w-full sm:w-[170px] h-10 rounded-xl border-border bg-card text-sm">
                     <SelectValue placeholder="All Classes" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="rounded-xl border-border bg-card">
                     <SelectItem value="ALL">All Classes</SelectItem>
                     {classes.map((c: any) => (
                       <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
@@ -167,36 +177,65 @@ export function FeeCollectionTab() {
                 </Select>
               </div>
 
-              <Card>
+              {/* Mobile View: Cards */}
+              <div className="grid grid-cols-1 gap-3 sm:hidden">
+                {filtered.length === 0 ? (
+                  <div className="p-8 text-center text-muted-foreground bg-card rounded-2xl border border-dashed border-border/80">
+                    <p className="font-bold text-base text-foreground">No pending dues!</p>
+                    <p className="text-xs text-muted-foreground mt-1">All students have cleared their fees.</p>
+                  </div>
+                ) : (
+                  filtered.map((d) => (
+                    <div key={d.studentId} className="p-4 rounded-2xl border border-border bg-card shadow-2xs space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h4 className="font-bold text-base text-foreground leading-snug">{d.studentName}</h4>
+                          <p className="text-xs text-muted-foreground font-medium mt-0.5">{d.className}</p>
+                        </div>
+                        <Badge className="bg-[#FDA769]/20 text-[#FDA769] border-0 text-xs font-bold">
+                          Due: Rs.{d.dueAmount.toLocaleString("en-IN")}
+                        </Badge>
+                      </div>
+                      <div className="flex justify-between items-center text-xs pt-2 border-t border-border/60 text-muted-foreground">
+                        <span>Paid: <strong className="text-foreground">Rs.{d.paidAmount.toLocaleString("en-IN")}</strong></span>
+                        <span>Total: <strong className="text-foreground">Rs.{d.totalFee.toLocaleString("en-IN")}</strong></span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Desktop View: Table */}
+              <Card className="rounded-2xl border-border bg-card shadow-xs overflow-hidden hidden sm:block">
                 <CardContent className="p-0">
                   <div className="overflow-x-auto">
-                    <Table className="min-w-[580px]">
+                    <Table>
                       <TableHeader>
-                        <TableRow>
-                          <TableHead>#</TableHead>
-                          <TableHead>Student</TableHead>
-                          <TableHead>Class</TableHead>
-                          <TableHead className="text-right">Paid</TableHead>
-                          <TableHead className="text-right">Due</TableHead>
+                        <TableRow className="border-b border-border/80 bg-muted/30">
+                          <TableHead className="w-12 pl-6 font-semibold text-xs uppercase tracking-wider text-muted-foreground">#</TableHead>
+                          <TableHead className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">Student</TableHead>
+                          <TableHead className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">Class</TableHead>
+                          <TableHead className="text-right font-semibold text-xs uppercase tracking-wider text-muted-foreground">Paid</TableHead>
+                          <TableHead className="text-right font-semibold text-xs uppercase tracking-wider text-muted-foreground pr-6">Due</TableHead>
                         </TableRow>
                       </TableHeader>
-                      <TableBody>
+                      <TableBody className="divide-y divide-border">
                         {filtered.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={5} className="text-center p-8 text-muted-foreground">
-                              No defaulters found. All students are up to date.
+                            <TableCell colSpan={5} className="text-center p-10 text-muted-foreground">
+                              No pending dues found. All students are up to date!
                             </TableCell>
                           </TableRow>
                         ) : (
                           filtered.map((d, i) => (
-                            <TableRow key={d.studentId}>
-                              <TableCell className="text-muted-foreground text-sm">{i + 1}</TableCell>
-                              <TableCell className="font-medium">{d.studentName}</TableCell>
-                              <TableCell className="text-sm text-muted-foreground">{d.className}</TableCell>
-                              <TableCell className="text-right text-sm text-green-600 dark:text-green-400 font-medium">
+                            <TableRow key={d.studentId} className="hover:bg-muted/20 transition-colors">
+                              <TableCell className="text-muted-foreground text-xs font-semibold pl-6">{i + 1}</TableCell>
+                              <TableCell className="font-bold text-foreground text-sm">{d.studentName}</TableCell>
+                              <TableCell className="text-sm text-muted-foreground font-medium">{d.className}</TableCell>
+                              <TableCell className="text-right text-sm text-[#473C33] dark:text-[#ABC270] font-semibold">
                                 Rs.{d.paidAmount.toLocaleString("en-IN")}
                               </TableCell>
-                              <TableCell className="text-right font-bold text-amber-600 dark:text-amber-400">
+                              <TableCell className="text-right font-bold text-[#FDA769] text-sm pr-6">
                                 Rs.{d.dueAmount.toLocaleString("en-IN")}
                               </TableCell>
                             </TableRow>
@@ -205,9 +244,9 @@ export function FeeCollectionTab() {
                       </TableBody>
                       {filtered.length > 0 && (
                         <tfoot>
-                          <TableRow className="bg-muted/50 border-t-2 font-semibold">
-                            <TableCell colSpan={4} className="text-sm">Total Outstanding</TableCell>
-                            <TableCell className="text-right font-bold text-amber-600 dark:text-amber-400">
+                          <TableRow className="bg-muted/40 border-t border-border font-semibold">
+                            <TableCell colSpan={4} className="text-sm font-bold text-foreground pl-6">Total Outstanding</TableCell>
+                            <TableCell className="text-right font-black text-[#FDA769] text-base pr-6">
                               Rs.{totalDue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                             </TableCell>
                           </TableRow>

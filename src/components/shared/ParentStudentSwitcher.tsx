@@ -14,23 +14,23 @@ export function ParentStudentSwitcher({ students, selectedStudentId, onStudentCh
   if (students.length === 0) return null;
 
   return (
-    <div className="flex items-center gap-3">
-      <div className="flex items-center text-sm font-medium text-muted-foreground whitespace-nowrap">
-        <User className="w-4 h-4 mr-2" /> Viewing for:
+    <div className="flex items-center gap-2.5">
+      <div className="flex items-center text-xs font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap">
+        <User className="w-4 h-4 mr-1.5 text-[#ABC270]" /> Student:
       </div>
       <Select 
         value={selectedStudentId || ""} 
         onValueChange={onStudentChange}
         disabled={disabled || false}
       >
-        <SelectTrigger className="w-[200px]">
+        <SelectTrigger className="w-[190px] sm:w-[220px] h-10 rounded-xl border-border bg-card font-medium text-sm focus:ring-[#ABC270]">
           <SelectValue placeholder="Select student" />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className="rounded-xl border-border bg-card">
           {students.map(s => {
             const id = s.id || s.studentId;
             return (
-              <SelectItem key={id} value={id}>
+              <SelectItem key={id} value={id} className="cursor-pointer font-medium text-sm rounded-lg py-2">
                 {s.name} ({s.className || s.classId})
               </SelectItem>
             );

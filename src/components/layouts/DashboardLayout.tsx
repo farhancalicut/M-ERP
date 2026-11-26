@@ -3,12 +3,12 @@
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
 import { differenceInDays } from "date-fns";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuthStore } from "@/stores/authStore";
 import { useUIStore } from "@/stores/uiStore";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { usePathname } from "next/navigation";
-import { ShieldAlert } from "lucide-react";
+import { ShieldAlert, AlertTriangle } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { doc, getDoc } from "firebase/firestore";
@@ -32,30 +32,36 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     isGracePeriod = daysRemaining < 0 && daysRemaining >= -7;
   }
 
-  // Check student limit
+  // Check student limit — only re-runs when the plan or student count changes,
+  // not on every route change. Result is cached in component state.
   const [studentLimitWarning, setStudentLimitWarning] = useState<string | null>(null);
+  const checkedPlanRef = useRef<string | null>(null);
 
   useEffect(() => {
+    const planId = madrassa?.subscriptionPlan;
+    const count = madrassa?.studentCount;
+    // Skip if already checked this exact plan (avoid re-fetch on every navigation)
+    if (!planId || count === undefined || checkedPlanRef.current === planId) return;
+
     async function checkPlan() {
-      if (madrassa?.subscriptionPlan && madrassa.studentCount !== undefined) {
-        try {
-          const planRef = doc(db, "subscriptionPlans", madrassa.subscriptionPlan);
-          const planSnap = await getDoc(planRef);
-          if (planSnap.exists()) {
-            const plan = planSnap.data();
-            if (plan.studentLimit !== 'Unlimited') {
-              const limit = plan.studentLimit as number;
-              const current = madrassa.studentCount;
-              if (current >= limit) {
-                setStudentLimitWarning(`Student limit reached (${current}/${limit}). No new students can be added.`);
-              } else if (current >= limit * 0.9) {
-                setStudentLimitWarning(`Approaching student limit (${current}/${limit}). Consider upgrading your plan.`);
-              }
+      try {
+        const planRef = doc(db, "subscriptionPlans", planId!);
+        const planSnap = await getDoc(planRef);
+        checkedPlanRef.current = planId!;
+        if (planSnap.exists()) {
+          const plan = planSnap.data();
+          if (plan.studentLimit !== 'Unlimited') {
+            const limit = plan.studentLimit as number;
+            const current = count!;
+            if (current >= limit) {
+              setStudentLimitWarning(`Student limit reached (${current}/${limit}). No new students can be added.`);
+            } else if (current >= limit * 0.9) {
+              setStudentLimitWarning(`Approaching student limit (${current}/${limit}). Consider upgrading your plan.`);
             }
           }
-        } catch (e) {
-          console.error("Failed to check plan limit", e);
         }
+      } catch (e) {
+        console.error("Failed to check plan limit", e);
       }
     }
     checkPlan();
@@ -67,7 +73,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   }, [pathname, setSidebarOpen]);
 
   return (
-    <div className="fixed inset-0 flex bg-slate-50 dark:bg-slate-950 overflow-hidden">
+    <div className="fixed inset-0 flex bg-background overflow-hidden">
       {/* Desktop Sidebar */}
       <div className="hidden md:block h-full">
         <Sidebar />
@@ -75,7 +81,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Sidebar */}
       <Sheet open={isSidebarOpen} onOpenChange={setSidebarOpen}>
-        <SheetContent side="left" className="p-0 w-64 border-none bg-white dark:bg-slate-900">
+        <SheetContent side="left" className="p-0 w-72 border-r border-border bg-card">
           <Sidebar />
         </SheetContent>
       </Sheet>
@@ -83,25 +89,29 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       <div className="flex-1 flex flex-col min-w-0">
         <Header />
         
-        {/* Subscription Banners */}
+        {/* Subscription & Warning Banners */}
         {!isLocked && madrassa && daysRemaining !== null && (
           <>
             {isGracePeriod && (
-              <div className="bg-orange-500 text-white px-4 py-3 text-center text-sm font-medium">
-                <ShieldAlert className="inline-block w-4 h-4 mr-2 mb-0.5" />
-                Your subscription expired {Math.abs(daysRemaining)} days ago. You are in a 7-day grace period. System is in <strong>Read-Only Mode</strong>. Please contact Super Admin to renew immediately.
+              <div className="bg-amber-500 text-white dark:bg-amber-600 px-4 py-2 text-center text-xs md:text-sm font-semibold flex items-center justify-center gap-2 shadow-xs">
+                <ShieldAlert className="w-4 h-4 shrink-0" />
+                <span>
+                  Subscription expired {Math.abs(daysRemaining)} days ago (7-day grace period). System in <strong>Read-Only Mode</strong>. Please renew.
+                </span>
               </div>
             )}
             {!isGracePeriod && daysRemaining !== null && daysRemaining >= 0 && daysRemaining <= 14 && (
-              <div className="bg-amber-500 text-white px-4 py-3 text-center text-sm font-medium">
-                <ShieldAlert className="inline-block w-4 h-4 mr-2 mb-0.5" />
-                Your subscription expires in {daysRemaining} days. Please renew soon to avoid service interruption.
+              <div className="bg-amber-500 text-white dark:bg-amber-600 px-4 py-2 text-center text-xs md:text-sm font-semibold flex items-center justify-center gap-2 shadow-xs">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>
+                  Subscription expires in {daysRemaining} days. Please renew soon to avoid service interruption.
+                </span>
               </div>
             )}
             {studentLimitWarning && !isGracePeriod && (
-              <div className="bg-yellow-500 text-white px-4 py-3 text-center text-sm font-medium">
-                <ShieldAlert className="inline-block w-4 h-4 mr-2 mb-0.5" />
-                {studentLimitWarning}
+              <div className="bg-amber-500 text-white dark:bg-amber-600 px-4 py-2 text-center text-xs md:text-sm font-semibold flex items-center justify-center gap-2 shadow-xs">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{studentLimitWarning}</span>
               </div>
             )}
           </>
@@ -109,24 +119,26 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
         <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
           {isLocked && !isAllowedWhenLocked ? (
-            <div className="flex flex-col items-center justify-center h-full max-w-md mx-auto text-center space-y-4">
-              <ShieldAlert className="w-16 h-16 text-red-500" />
-              <h2 className="text-2xl font-bold text-red-600">System Access Locked</h2>
-              <p className="text-muted-foreground">
-                Your institution's subscription is currently locked. You can only access your profile and subscription settings.
+            <div className="flex flex-col items-center justify-center h-full max-w-md mx-auto text-center space-y-4 p-6 bg-card border border-border rounded-2xl shadow-sm">
+              <div className="w-16 h-16 rounded-full bg-red-100 dark:bg-red-950/40 flex items-center justify-center text-red-600">
+                <ShieldAlert className="w-8 h-8" />
+              </div>
+              <h2 className="text-xl font-bold text-red-600">System Access Locked</h2>
+              <p className="text-sm text-muted-foreground">
+                Your institution&apos;s subscription is currently locked. You can only access your profile and subscription settings.
               </p>
-              <div className="flex space-x-4 pt-4">
+              <div className="flex flex-wrap justify-center gap-3 pt-2">
                 {userData?.role === "PRINCIPAL" ? (
-                  <Button asChild variant="outline">
+                  <Button asChild variant="outline" className="rounded-xl">
                     <Link href="/principal/profile">My Profile</Link>
                   </Button>
                 ) : (
-                  <Button variant="outline" onClick={() => setIsProfileModalOpen(true)}>
+                  <Button variant="outline" onClick={() => setIsProfileModalOpen(true)} className="rounded-xl">
                     My Profile
                   </Button>
                 )}
                 {['MANAGEMENT', 'SUPER_ADMIN'].includes(userData?.role || "") && (
-                  <Button asChild>
+                  <Button asChild className="bg-[#ABC270] hover:bg-[#97ad5e] text-[#473C33] font-bold rounded-xl">
                     <Link href="/settings/subscription">Manage Subscription</Link>
                   </Button>
                 )}

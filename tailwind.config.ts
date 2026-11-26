@@ -19,7 +19,7 @@ const config = {
     },
     extend: {
       fontFamily: {
-        sans: ["var(--font-sans)", "sans-serif"],
+        sans: ["Poppins", "var(--font-poppins)", "Roboto", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Helvetica", "Arial", "sans-serif"],
       },
       spacing: {
         '1': '4px',
@@ -85,6 +85,12 @@ const config = {
         card: {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
+        },
+        brand: {
+          green: "#ABC270",
+          yellow: "#FEC868",
+          orange: "#FDA769",
+          brown: "#473C33",
         },
       },
       keyframes: {

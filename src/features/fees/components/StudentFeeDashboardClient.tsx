@@ -188,7 +188,11 @@ export function StudentFeeDashboardClient({ student, feeSummary, payments, class
       )}
 
       {/* Receipt Modal */}
-      <ReceiptModal payment={receiptPayment} onClose={() => setReceiptPayment(null)} />
+      <ReceiptModal
+        payment={receiptPayment}
+        studentName={student?.name}
+        onClose={() => setReceiptPayment(null)}
+      />
     </div>
   );
 }

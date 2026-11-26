@@ -1,10 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RoleGuard } from "@/features/auth/components/RoleGuard";
-import { StatCard } from "@/components/dashboard/StatCard";
-import { teacherAssignmentService } from "@/features/academic/services/teacherAssignmentService";
 import { classService } from "@/features/academic/services/classService";
 import { attendanceService } from "@/features/attendance/services/attendanceService";
 import { useAuthStore } from "@/stores/authStore";
@@ -12,17 +9,19 @@ import {
   Users, 
   BookOpen, 
   CheckSquare, 
-  GraduationCap,
   BellRing,
   RefreshCw,
-  ClipboardList,
   Sparkles,
   ShieldCheck,
-  CalendarCheck
+  CalendarCheck,
+  CreditCard,
+  FileText,
+  Clock,
+  ArrowRight,
+  CheckCircle2
 } from "lucide-react";
 import { format } from "date-fns";
 import { NoticeBoardWidget } from "@/features/notifications/components/NoticeBoardWidget";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -31,7 +30,6 @@ import { Class } from "@/types/schema";
 
 export default function TeacherDashboard() {
   const { userData, currentAcademicYear } = useAuthStore();
-  const router = useRouter();
 
   const { data, isLoading: loading, refetch: loadData } = useQuery({
     queryKey: ['teacherDashboard', userData?.madrassaId, userData?.id, currentAcademicYear?.id],
@@ -88,7 +86,7 @@ export default function TeacherDashboard() {
       return { classes: activeClasses, classMetrics: metrics };
     },
     enabled: !!userData?.madrassaId && !!userData?.id && !!currentAcademicYear?.id,
-    staleTime: 5 * 60 * 1000, // cache for 5 minutes
+    staleTime: 5 * 60 * 1000,
   });
 
   const classes = data?.classes || [];
@@ -100,96 +98,139 @@ export default function TeacherDashboard() {
 
   return (
     <RoleGuard allowedRoles={["TEACHER", "SUPER_ADMIN", "MANAGEMENT"]}>
-      <div className="space-y-8 pb-10">
-        {/* Header Banner */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-600 via-emerald-700 to-green-800 p-6 sm:p-8 text-white shadow-lg">
-          <div className="absolute right-0 top-0 -mr-12 -mt-12 h-64 w-64 rounded-full bg-white/10 blur-2xl pointer-events-none" />
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 relative z-10">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <Badge className="bg-white/20 hover:bg-white/30 text-white border-0 backdrop-blur-md px-3 py-1 text-xs">
-                  <ShieldCheck className="w-3.5 h-3.5 mr-1" />
-                  Teacher Workspace
-                </Badge>
-                <span className="text-xs text-emerald-100/90 font-medium">
-                  {format(new Date(), "EEEE, MMMM d, yyyy")}
-                </span>
+      <div className="space-y-6 pb-12 max-w-7xl mx-auto">
+        {/* Welcome Header: Clean, modern, high contrast */}
+        <div className="bg-card rounded-2xl p-5 sm:p-7 border border-border shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Badge className="bg-[#ABC270]/20 text-[#5A7224] dark:bg-[#ABC270]/25 dark:text-[#ABC270] font-bold border-0 text-xs px-2.5 py-0.5">
+                <ShieldCheck className="w-3.5 h-3.5 mr-1" />
+                Teacher Panel
+              </Badge>
+              <span className="text-xs text-muted-foreground font-medium">
+                {format(new Date(), "EEEE, MMMM d, yyyy")}
+              </span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+              Welcome, {userData?.displayName || "Teacher"}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Manage attendance, collect class fees, and review student progress.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => loadData()}
+            disabled={loading}
+            className="rounded-xl font-medium min-h-[42px] px-4 self-stretch sm:self-auto justify-center"
+          >
+            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
+            <span>Refresh</span>
+          </Button>
+        </div>
+
+        {/* 4 Clean Metric Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          {/* My Classes */}
+          <div className="bg-card p-4 sm:p-5 rounded-2xl border border-border shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">My Classes</span>
+              <div className="w-8 h-8 rounded-lg bg-[#ABC270]/20 text-[#5A7224] dark:text-[#ABC270] flex items-center justify-center">
+                <BookOpen className="w-4 h-4" />
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-                Welcome back, {userData?.displayName || "Teacher"}
-              </h1>
-              <p className="text-emerald-100 text-sm max-w-xl">
-                Manage your assigned classes, take attendance, and interact with your students efficiently.
+            </div>
+            <div>
+              <p className="text-2xl sm:text-3xl font-extrabold text-foreground">{loading ? "..." : totalClasses}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Assigned to you</p>
+            </div>
+          </div>
+
+          {/* My Students */}
+          <div className="bg-card p-4 sm:p-5 rounded-2xl border border-border shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">My Students</span>
+              <div className="w-8 h-8 rounded-lg bg-[#FEC868]/30 text-[#855B00] dark:text-[#FEC868] flex items-center justify-center">
+                <Users className="w-4 h-4" />
+              </div>
+            </div>
+            <div>
+              <p className="text-2xl sm:text-3xl font-extrabold text-foreground">{loading ? "..." : totalStudents}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Total enrolled</p>
+            </div>
+          </div>
+
+          {/* Attendance Status */}
+          <div className="bg-card p-4 sm:p-5 rounded-2xl border border-border shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Attendance</span>
+              <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                pendingAttendance > 0 
+                  ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400' 
+                  : 'bg-[#ABC270]/20 text-[#5A7224] dark:text-[#ABC270]'
+              }`}>
+                <CheckSquare className="w-4 h-4" />
+              </div>
+            </div>
+            <div>
+              <p className="text-2xl sm:text-3xl font-extrabold text-foreground">
+                {loading ? "..." : (pendingAttendance === 0 ? "Completed" : `${pendingAttendance} Due`)}
+              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {pendingAttendance === 0 ? "All marked today" : "Classes pending"}
               </p>
             </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => loadData()}
-              disabled={loading}
-              className="bg-white/10 hover:bg-white/20 text-white border-white/20 backdrop-blur-md transition-all gap-2 self-stretch sm:self-auto justify-center"
-            >
-              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-              <span>Refresh</span>
-            </Button>
+          </div>
+
+          {/* Academic Year */}
+          <div className="bg-card p-4 sm:p-5 rounded-2xl border border-border shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Academic Year</span>
+              <div className="w-8 h-8 rounded-lg bg-muted text-muted-foreground flex items-center justify-center">
+                <CalendarCheck className="w-4 h-4" />
+              </div>
+            </div>
+            <div>
+              <p className="text-xl sm:text-2xl font-extrabold text-foreground truncate">{currentAcademicYear?.name || "Active Year"}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Current session</p>
+            </div>
           </div>
         </div>
 
-        {/* Top Stat Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-          <StatCard
-            title="MY CLASSES"
-            value={loading ? "..." : totalClasses}
-            icon={BookOpen}
-            colorTheme="teal"
-            trend={{ label: "Assigned active classes" }}
-          />
-          <StatCard
-            title="MY STUDENTS"
-            value={loading ? "..." : totalStudents}
-            icon={Users}
-            colorTheme="mint"
-            trend={{ label: "Total active students" }}
-          />
-          <StatCard
-            title="ATTENDANCE PENDING"
-            value={loading ? "..." : pendingAttendance}
-            icon={CheckSquare}
-            colorTheme={pendingAttendance > 0 ? "red" : "teal"}
-            trend={{ label: pendingAttendance === 0 ? "All submitted today!" : "Classes need attendance" }}
-          />
-          <StatCard
-            title="ACADEMIC YEAR"
-            value={currentAcademicYear?.name || "..."}
-            icon={CalendarCheck}
-            colorTheme="gray"
-            trend={{ label: "Currently active" }}
-          />
-        </div>
-
-        {/* Main Content Split Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-start">
+        {/* Main Content Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           
-          {/* Left Column (Wider for Classes) */}
-          <div className="lg:col-span-2 space-y-4 sm:space-y-6">
-            <Card className="shadow-sm border-slate-200 dark:border-slate-800">
-              <CardHeader className="bg-slate-50/50 dark:bg-slate-900/50 border-b pb-4">
-                <CardTitle className="text-lg font-semibold flex items-center gap-2">
-                  <BookOpen className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-                  My Assigned Classes
-                </CardTitle>
-                <CardDescription className="text-sm">
-                  View and manage attendance for classes assigned to you.
-                </CardDescription>
+          {/* Left Column: Assigned Classes */}
+          <div className="lg:col-span-2 space-y-6">
+            <Card className="rounded-2xl border border-border shadow-xs overflow-hidden">
+              <CardHeader className="bg-muted/20 border-b border-border/70 p-4 sm:p-5">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <CardTitle className="text-lg font-bold text-foreground flex items-center gap-2">
+                      <BookOpen className="w-5 h-5 text-[#5A7224] dark:text-[#ABC270]" />
+                      My Assigned Classes
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Daily student registers and attendance
+                    </CardDescription>
+                  </div>
+                  <Button variant="ghost" size="sm" asChild className="text-xs font-semibold rounded-xl text-primary hover:bg-muted">
+                    <Link href="/attendance">
+                      All Attendance <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                    </Link>
+                  </Button>
+                </div>
               </CardHeader>
-              <CardContent className="pt-6">
+              <CardContent className="p-4 sm:p-6">
                 {loading ? (
                   <div className="py-12 text-center text-sm text-muted-foreground animate-pulse">
                     Loading your assigned classes...
                   </div>
                 ) : classes.length === 0 ? (
-                  <div className="py-12 text-center text-sm text-muted-foreground border border-dashed rounded-lg bg-slate-50 dark:bg-slate-900/20">
-                    No active classes assigned to you yet.
+                  <div className="py-12 text-center text-sm text-muted-foreground border-2 border-dashed border-border rounded-xl bg-muted/20 p-6">
+                    <BookOpen className="w-10 h-10 mx-auto text-muted-foreground mb-2 opacity-40" />
+                    <p className="font-semibold text-foreground">No Classes Assigned</p>
+                    <p className="text-xs text-muted-foreground mt-1">Please contact your Principal or Management to assign your classes.</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -203,45 +244,56 @@ export default function TeacherDashboard() {
                       return (
                         <div
                           key={cls.id}
-                          className="flex flex-col p-4 rounded-xl border bg-card hover:shadow-md transition-all group"
+                          className="flex flex-col justify-between p-4 sm:p-5 rounded-xl border border-border bg-card hover:border-primary/40 transition-all"
                         >
-                          <div className="flex justify-between items-start mb-3">
-                            <div>
-                              <h3 className="font-bold text-base text-slate-900 dark:text-slate-100 mb-1">{cls.name}</h3>
-                              <p className="text-xs text-muted-foreground flex items-center gap-1">
-                                <Users className="w-3 h-3" /> {metrics.totalStudents} Students
-                              </p>
+                          <div>
+                            <div className="flex justify-between items-start mb-2">
+                              <div>
+                                <h3 className="font-bold text-base text-foreground mb-0.5">{cls.name}</h3>
+                                <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                                  <Users className="w-3.5 h-3.5" /> {metrics.totalStudents} enrolled students
+                                </p>
+                              </div>
+                              {metrics.attendanceSubmitted ? (
+                                <Badge className="bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-bold text-xs px-2.5 py-0.5 rounded-full">
+                                  <CheckCircle2 className="w-3 h-3 mr-1" /> Marked
+                                </Badge>
+                              ) : (
+                                <Badge className="bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-bold text-xs px-2.5 py-0.5 rounded-full">
+                                  Pending
+                                </Badge>
+                              )}
                             </div>
+
+                            {/* Attendance Status Row */}
                             {metrics.attendanceSubmitted ? (
-                              <Badge className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800">
-                                Submitted
-                              </Badge>
+                              <div className="my-3 bg-muted/30 p-2.5 rounded-xl border border-border/60">
+                                <div className="flex justify-between items-center text-xs font-semibold mb-1">
+                                  <span className="text-muted-foreground">Present today:</span>
+                                  <span className="text-foreground">{metrics.presentCount} / {metrics.totalStudents} ({attPercent}%)</span>
+                                </div>
+                                <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
+                                  <div className="bg-[#ABC270] h-1.5 rounded-full" style={{ width: `${attPercent}%` }} />
+                                </div>
+                              </div>
                             ) : (
-                              <Badge variant="outline" className="text-amber-600 border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800">
-                                Pending
-                              </Badge>
+                              <div className="my-3 bg-amber-50/60 dark:bg-amber-950/20 p-2.5 rounded-xl border border-amber-200/60 dark:border-amber-900/40 text-xs text-amber-800 dark:text-amber-300">
+                                <Clock className="w-3.5 h-3.5 inline mr-1" />
+                                Attendance has not been marked today yet.
+                              </div>
                             )}
                           </div>
 
-                          {/* Attendance Metric */}
-                          {metrics.attendanceSubmitted && (
-                            <div className="mb-4 bg-slate-50 dark:bg-slate-900/50 p-2 rounded-lg border border-slate-100 dark:border-slate-800">
-                              <div className="flex justify-between items-center text-xs font-medium mb-1.5">
-                                <span className="text-slate-600 dark:text-slate-400">Attendance Rate</span>
-                                <span className="text-emerald-600 font-semibold">{attPercent}%</span>
-                              </div>
-                              <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-1.5 overflow-hidden">
-                                <div className="bg-emerald-500 h-1.5 rounded-full" style={{ width: `${attPercent}%` }} />
-                              </div>
-                            </div>
-                          )}
-
-                          <div className="mt-auto pt-4 border-t border-slate-100 dark:border-slate-800">
+                          <div className="pt-3 border-t border-border/60">
                             <Button 
                               variant={metrics.attendanceSubmitted ? "outline" : "default"} 
                               size="sm" 
                               asChild 
-                              className={`w-full ${!metrics.attendanceSubmitted ? 'bg-indigo-600 hover:bg-indigo-700 text-white' : ''}`}
+                              className={`w-full min-h-[42px] font-bold rounded-xl ${
+                                !metrics.attendanceSubmitted 
+                                  ? 'bg-[#5B7527] hover:bg-[#4d6320] text-white dark:bg-[#ABC270] dark:text-[#201A15]' 
+                                  : 'border-border text-foreground hover:bg-muted'
+                              }`}
                             >
                               <Link href={`/attendance/${cls.id}?date=${format(new Date(), "yyyy-MM-dd")}`}>
                                 <CheckSquare className="w-4 h-4 mr-2" />
@@ -258,72 +310,72 @@ export default function TeacherDashboard() {
             </Card>
           </div>
 
-          {/* Right Column (Sidebar) */}
-          <div className="space-y-4 sm:space-y-6">
+          {/* Right Column: Quick Action Hub & Notice Board */}
+          <div className="space-y-6">
             
-            {/* Teacher Academic Hub */}
-            <Card className="shadow-sm">
-              <CardHeader className="pb-4">
-                <CardTitle className="text-lg font-semibold flex items-center gap-2">
-                  <ClipboardList className="w-5 h-5 text-indigo-500" />
-                  Academic Tools
+            {/* Quick Actions Hub for Teachers */}
+            <Card className="rounded-2xl border border-border shadow-xs">
+              <CardHeader className="p-4 sm:p-5 border-b border-border/60">
+                <CardTitle className="text-base font-bold flex items-center gap-2 text-foreground">
+                  <Sparkles className="w-4 h-4 text-primary" />
+                  Quick Tools
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Manage homework, materials, and exams
+                  Direct shortcuts to common tasks
                 </CardDescription>
               </CardHeader>
-              <CardContent className="grid grid-cols-2 gap-3">
+              <CardContent className="p-4 grid grid-cols-2 gap-3">
+                <Link
+                  href="/attendance"
+                  className="flex flex-col items-center text-center gap-2 p-3.5 border border-border rounded-xl hover:border-primary/50 hover:bg-muted/40 transition-all min-h-[90px] justify-center"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                    <CheckSquare className="w-5 h-5" />
+                  </div>
+                  <span className="text-xs font-bold text-foreground">Attendance</span>
+                </Link>
+
+                <Link
+                  href="/finance"
+                  className="flex flex-col items-center text-center gap-2 p-3.5 border border-border rounded-xl hover:border-primary/50 hover:bg-muted/40 transition-all min-h-[90px] justify-center"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-[#FEC868]/30 text-[#855B00] dark:text-[#FEC868] flex items-center justify-center">
+                    <CreditCard className="w-5 h-5" />
+                  </div>
+                  <span className="text-xs font-bold text-foreground">Collect Fees</span>
+                </Link>
+
                 <Link
                   href="/homework"
-                  className="flex flex-col items-center text-center gap-2 p-3 border rounded-xl hover:border-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-all group"
+                  className="flex flex-col items-center text-center gap-2 p-3.5 border border-border rounded-xl hover:border-primary/50 hover:bg-muted/40 transition-all min-h-[90px] justify-center"
                 >
-                  <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center group-hover:scale-110 transition-transform">
-                    <BookOpen className="w-5 h-5" />
+                  <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                    <FileText className="w-5 h-5" />
                   </div>
-                  <p className="text-xs font-semibold group-hover:text-indigo-600 dark:group-hover:text-indigo-400">Homework</p>
+                  <span className="text-xs font-bold text-foreground">Homework</span>
                 </Link>
 
                 <Link
                   href="/study-materials"
-                  className="flex flex-col items-center text-center gap-2 p-3 border rounded-xl hover:border-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-all group"
+                  className="flex flex-col items-center text-center gap-2 p-3.5 border border-border rounded-xl hover:border-primary/50 hover:bg-muted/40 transition-all min-h-[90px] justify-center"
                 >
-                  <div className="w-10 h-10 rounded-full bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-400 flex items-center justify-center group-hover:scale-110 transition-transform">
-                    <Sparkles className="w-5 h-5" />
+                  <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                    <BookOpen className="w-5 h-5" />
                   </div>
-                  <p className="text-xs font-semibold group-hover:text-indigo-600 dark:group-hover:text-indigo-400">Materials</p>
-                </Link>
-
-                <Link
-                  href="/exams"
-                  className="flex flex-col items-center text-center gap-2 p-3 border rounded-xl hover:border-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-all group"
-                >
-                  <div className="w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center group-hover:scale-110 transition-transform">
-                    <GraduationCap className="w-5 h-5" />
-                  </div>
-                  <p className="text-xs font-semibold group-hover:text-indigo-600 dark:group-hover:text-indigo-400">Exams</p>
-                </Link>
-
-                <Link
-                  href="/leave"
-                  className="flex flex-col items-center text-center gap-2 p-3 border rounded-xl hover:border-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-all group"
-                >
-                  <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center group-hover:scale-110 transition-transform">
-                    <CalendarCheck className="w-5 h-5" />
-                  </div>
-                  <p className="text-xs font-semibold group-hover:text-indigo-600 dark:group-hover:text-indigo-400">My Leaves</p>
+                  <span className="text-xs font-bold text-foreground">Materials</span>
                 </Link>
               </CardContent>
             </Card>
 
             {/* Notice Board Widget */}
-            <Card className="shadow-sm">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-lg font-semibold flex items-center gap-2">
-                  <BellRing className="w-5 h-5 text-amber-500" />
+            <Card className="rounded-2xl border border-border shadow-xs">
+              <CardHeader className="p-4 sm:p-5 border-b border-border/60">
+                <CardTitle className="text-base font-bold flex items-center gap-2 text-foreground">
+                  <BellRing className="w-4 h-4 text-primary" />
                   Notice Board
                 </CardTitle>
               </CardHeader>
-              <CardContent className="max-h-[350px] overflow-y-auto pr-2">
+              <CardContent className="p-4 max-h-[350px] overflow-y-auto">
                 {userData?.madrassaId && (
                   <NoticeBoardWidget madrassaId={userData.madrassaId} role="TEACHER" />
                 )}

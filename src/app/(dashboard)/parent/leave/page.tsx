@@ -27,9 +27,9 @@ const LEAVE_TYPES: { value: LeaveType; label: string }[] = [
 ];
 
 function StatusBadge({ status }: { status: string }) {
-  if (status === "APPROVED") return <Badge className="bg-green-100 text-green-800 hover:bg-green-100"><CheckCircle2 className="h-3 w-3 mr-1" />Approved</Badge>;
-  if (status === "REJECTED") return <Badge className="bg-red-100 text-red-800 hover:bg-red-100"><XCircle className="h-3 w-3 mr-1" />Rejected</Badge>;
-  return <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100"><Clock className="h-3 w-3 mr-1" />Pending</Badge>;
+  if (status === "APPROVED") return <Badge className="bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border-0 font-semibold"><CheckCircle2 className="h-3 w-3 mr-1 text-[#ABC270]" />Approved</Badge>;
+  if (status === "REJECTED") return <Badge className="bg-[#FDA769]/20 text-[#FDA769] border-0 font-semibold"><XCircle className="h-3 w-3 mr-1 text-[#FDA769]" />Rejected</Badge>;
+  return <Badge className="bg-[#FEC868]/30 text-[#473C33] dark:text-[#FEC868] border-0 font-semibold"><Clock className="h-3 w-3 mr-1 text-[#FEC868]" />Pending</Badge>;
 }
 
 function formatDateRange(from: any, to: any) {
@@ -119,56 +119,56 @@ export default function ParentLeavePage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
-            <CalendarOff className="h-6 w-6 text-primary" />
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
+            <CalendarOff className="h-6 w-6 text-[#ABC270]" />
             Leave Requests
           </h1>
-          <p className="text-muted-foreground text-sm mt-1">Request and track leave for your child.</p>
+          <p className="text-muted-foreground text-sm mt-1 font-medium">Request and track leave for your child.</p>
         </div>
-        <Button onClick={() => setDialogOpen(true)} className="gap-2 w-full sm:w-auto">
+        <Button onClick={() => setDialogOpen(true)} className="gap-2 w-full sm:w-auto bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-bold rounded-xl shadow-xs h-10 px-5">
           <PlusCircle className="h-4 w-4" />
           Request Leave
         </Button>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Leave History</CardTitle>
-          <CardDescription>All submitted leave requests and their current status.</CardDescription>
+      <Card className="rounded-2xl border-border bg-card shadow-xs overflow-hidden">
+        <CardHeader className="border-b border-border/60">
+          <CardTitle className="text-base font-bold text-foreground">Leave History</CardTitle>
+          <CardDescription className="text-xs text-muted-foreground font-medium">All submitted leave requests and their current status.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           {loading ? (
             <div className="py-12 flex flex-col items-center gap-2 text-muted-foreground">
-              <Loader2 className="h-7 w-7 animate-spin text-primary" />
-              <p className="text-sm">Loading leave requests...</p>
+              <Loader2 className="h-7 w-7 animate-spin text-[#ABC270]" />
+              <p className="text-sm font-medium">Loading leave requests...</p>
             </div>
           ) : requests.length === 0 ? (
             <div className="py-12 text-center text-muted-foreground">
               <CalendarOff className="h-10 w-10 mx-auto mb-3 opacity-30" />
-              <p>No leave requests yet.</p>
+              <p className="font-medium text-sm">No leave requests submitted yet.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-md border">
+            <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>Student</TableHead>
-                    <TableHead>Dates</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead className="hidden md:table-cell">Reason</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="hidden sm:table-cell">Note</TableHead>
+                  <TableRow className="border-b border-border/80 bg-muted/30">
+                    <TableHead className="font-semibold text-xs uppercase tracking-wider text-muted-foreground pl-6">Student</TableHead>
+                    <TableHead className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">Dates</TableHead>
+                    <TableHead className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">Type</TableHead>
+                    <TableHead className="hidden md:table-cell font-semibold text-xs uppercase tracking-wider text-muted-foreground">Reason</TableHead>
+                    <TableHead className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">Status</TableHead>
+                    <TableHead className="hidden sm:table-cell font-semibold text-xs uppercase tracking-wider text-muted-foreground pr-6">Note</TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody>
+                <TableBody className="divide-y divide-border">
                   {requests.map(r => (
-                    <TableRow key={r.id}>
-                      <TableCell className="font-medium">{r.requesterName}</TableCell>
-                      <TableCell className="text-sm whitespace-nowrap">{formatDateRange(r.fromDate, r.toDate)}</TableCell>
-                      <TableCell><Badge variant="outline">{r.leaveType}</Badge></TableCell>
-                      <TableCell className="text-sm max-w-[200px] truncate hidden md:table-cell">{r.reason}</TableCell>
+                    <TableRow key={r.id} className="hover:bg-muted/20 transition-colors">
+                      <TableCell className="font-bold text-foreground text-sm pl-6">{r.requesterName}</TableCell>
+                      <TableCell className="text-sm font-medium whitespace-nowrap text-foreground">{formatDateRange(r.fromDate, r.toDate)}</TableCell>
+                      <TableCell><Badge variant="outline" className="border-border text-xs font-semibold">{r.leaveType}</Badge></TableCell>
+                      <TableCell className="text-sm max-w-[200px] truncate hidden md:table-cell text-muted-foreground">{r.reason}</TableCell>
                       <TableCell><StatusBadge status={r.status} /></TableCell>
-                      <TableCell className="text-sm text-muted-foreground hidden sm:table-cell">{r.reviewerNote || "—"}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground hidden sm:table-cell pr-6">{r.reviewerNote || "—"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

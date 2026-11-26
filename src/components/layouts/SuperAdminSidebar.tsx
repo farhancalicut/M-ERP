@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores/authStore";
+import { useUIStore } from "@/stores/uiStore";
 import { cn } from "@/lib/utils";
-import { Home, Building2, FileText, Settings, BookOpen, ChevronUp, LogOut } from "lucide-react";
+import { Home, Building2, FileText, Settings, ChevronUp, LogOut } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,27 +23,47 @@ export function SuperAdminSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { userData, isInitialized } = useAuthStore();
+  const { setSidebarOpen } = useUIStore();
 
   if (!isInitialized || !userData) {
     return (
-      <aside className="w-64 border-r border-border h-full bg-white dark:bg-slate-900 flex flex-col">
+      <aside className="w-64 md:w-72 border-r border-border h-full bg-card flex flex-col shrink-0">
         <div className="p-6">
-          <div className="animate-pulse bg-muted h-8 w-32 rounded"></div>
+          <div className="animate-pulse bg-muted h-9 w-36 rounded-xl"></div>
         </div>
       </aside>
     );
   }
 
+  const handleLinkClick = () => {
+    // Automatically close mobile drawer when an item is selected
+    setSidebarOpen(false);
+  };
+
   return (
-    <aside className="w-64 border-r border-border h-full bg-white dark:bg-slate-900 flex flex-col shrink-0">
-      <Link href="/super-admin" className="flex items-center gap-3 px-6 py-8">
-        <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center shadow-sm">
-          <BookOpen className="w-6 h-6 text-primary-foreground" />
+    <aside className="w-64 md:w-72 border-r border-border h-full bg-card flex flex-col shrink-0 select-none transition-colors">
+      {/* Brand Header */}
+      <Link 
+        href="/super-admin" 
+        onClick={handleLinkClick}
+        className="flex items-center gap-3 px-6 py-6 border-b border-border/60 hover:bg-muted/40 transition-colors"
+      >
+        <div className="w-10 h-10 bg-[#ABC270] rounded-xl flex items-center justify-center shadow-xs text-[#473C33]">
+          <span className="text-xl font-extrabold tracking-tight">M</span>
         </div>
-        <span className="font-bold text-2xl tracking-tight text-slate-800 dark:text-slate-100">M-ERP</span>
+        <div className="flex flex-col">
+          <span className="font-extrabold text-xl tracking-tight text-[#473C33] dark:text-foreground">
+            M-ERP
+          </span>
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#ABC270] inline-block"></span>
+            Super Admin Portal
+          </span>
+        </div>
       </Link>
       
-      <nav className="flex-1 px-4 py-2 space-y-1 overflow-y-auto">
+      {/* Navigation Section */}
+      <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
         {navItems.map((item) => {
           const isActive = pathname === item.href || (pathname.startsWith(`${item.href}/`) && item.href !== '/super-admin');
           const Icon = item.icon;
@@ -51,47 +72,65 @@ export function SuperAdminSidebar() {
             <Link
               key={item.href}
               href={item.href}
+              onClick={handleLinkClick}
               className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200",
+                "flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-semibold transition-all duration-150 min-h-[44px]",
                 {
-                  "bg-primary text-primary-foreground shadow-sm": isActive,
-                  "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-800 hover:text-slate-900": !isActive,
+                  "bg-[#ABC270] text-[#473C33] shadow-xs font-bold dark:bg-[#ABC270] dark:text-[#271F18]": isActive,
+                  "text-[#5C5047] dark:text-foreground/80 hover:bg-muted hover:text-foreground": !isActive,
                 }
               )}
             >
-              <Icon className={cn("h-4 w-4", isActive ? "text-primary-foreground" : "text-slate-500 dark:text-slate-400")} />
-              {item.title}
+              <div className={cn(
+                "w-8 h-8 rounded-lg flex items-center justify-center transition-colors shrink-0",
+                isActive ? "bg-white/40 text-[#473C33]" : "text-muted-foreground group-hover:text-foreground"
+              )}>
+                <Icon className="h-4 w-4" />
+              </div>
+              <span className="truncate">{item.title}</span>
             </Link>
           );
         })}
       </nav>
       
-      <div className="px-4 py-4 mb-2 mt-auto">
+      {/* Bottom Settings & User Card */}
+      <div className="p-3 border-t border-border/80 bg-muted/20 space-y-2">
         <Link
           href="/super-admin/settings"
+          onClick={handleLinkClick}
           className={cn(
-            "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 mb-4",
+            "flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 min-h-[44px]",
             pathname.startsWith("/super-admin/settings")
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-800 hover:text-slate-900"
+              ? "bg-[#ABC270] text-[#473C33] shadow-xs font-bold dark:bg-[#ABC270] dark:text-[#271F18]"
+              : "text-[#5C5047] dark:text-foreground/80 hover:bg-muted hover:text-foreground"
           )}
         >
-          <Settings className={cn("h-4 w-4", pathname.startsWith("/super-admin/settings") ? "text-primary-foreground" : "text-slate-500 dark:text-slate-400")} />
-          Settings
+          <div className={cn(
+            "w-8 h-8 rounded-lg flex items-center justify-center transition-colors shrink-0",
+            pathname.startsWith("/super-admin/settings") ? "bg-white/40 text-[#473C33]" : "text-muted-foreground"
+          )}>
+            <Settings className="h-4 w-4" />
+          </div>
+          <span className="truncate">Settings</span>
         </Link>
-        <div className="border-t border-slate-100 dark:border-slate-800/50 my-2 pt-2"></div>
+
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-left outline-none">
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-800 dark:text-slate-300 truncate">
-                  {userData.displayName || "Super Admin"}
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                  {userData.email}
-                </p>
+            <button className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-muted transition-colors text-left outline-none min-h-[48px] border border-border/50 bg-card">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-[#FEC868]/40 border border-[#FEC868] flex items-center justify-center text-xs font-bold text-[#473C33] shrink-0">
+                  {userData.displayName ? userData.displayName.charAt(0).toUpperCase() : "S"}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-foreground truncate">
+                    {userData.displayName || "Super Admin"}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground truncate">
+                    {userData.email}
+                  </p>
+                </div>
               </div>
-              <ChevronUp className="h-4 w-4 text-slate-400 shrink-0" />
+              <ChevronUp className="h-4 w-4 text-muted-foreground shrink-0 ml-1" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-56 mb-2" align="start" side="top">

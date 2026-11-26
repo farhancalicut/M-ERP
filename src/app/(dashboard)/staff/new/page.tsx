@@ -54,7 +54,7 @@ export default function NewStaffPage() {
       
       setCredentials(result);
     } catch (err: unknown) {
-      setError((err instanceof Error ? err.message : "") || "Failed to onboard staff");
+      setError((err instanceof Error ? err.message : "") || "Failed to add staff member");
     } finally {
       setIsSubmitting(false);
     }
@@ -76,8 +76,8 @@ export default function NewStaffPage() {
           <ArrowLeft className="h-4 w-4 mr-2" />
           Back to Staff
         </Button>
-        <h1 className="text-3xl font-bold tracking-tight">Onboard Staff</h1>
-        <p className="text-muted-foreground mt-1">Add a new staff member to the institution.</p>
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#473C33] dark:text-[#F5F3EF]">Add Staff Member</h1>
+        <p className="text-muted-foreground mt-0.5 text-sm">Add a teacher or staff member to your madrassa.</p>
       </div>
 
       <div className="bg-card rounded-lg border shadow-sm p-6">
@@ -170,7 +170,7 @@ export default function NewStaffPage() {
             <Button type="button" variant="outline" onClick={() => router.push("/staff")}>Cancel</Button>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isSubmitting ? "Onboarding..." : "Onboard Staff"}
+              {isSubmitting ? "Saving..." : "Save Staff Member"}
             </Button>
           </div>
         </form>

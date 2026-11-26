@@ -6,10 +6,7 @@ import { Attendance, DailyAttendanceRecord } from "@/types/schema";
 import { Student } from "@/features/students/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Label } from "@/components/ui/label";
-import { CheckIcon, XIcon, UserMinusIcon, SaveIcon, SendIcon, Loader2 } from "lucide-react";
+import { CheckIcon, XIcon, UserMinusIcon, SaveIcon, SendIcon, Loader2, Sparkles, UserCheck } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import { serverTimestamp, Timestamp } from "firebase/firestore";
 
@@ -44,9 +41,11 @@ export function AttendanceForm({ attendance, students, onSaveDraft, onSubmit, is
     };
   });
 
-  const { control, setValue, getValues } = useForm<FormValues>({
+  const { control, setValue, getValues, watch } = useForm<FormValues>({
     defaultValues,
   });
+
+  const watchedRecords = watch("records");
 
   const handleAction = async (action: 'DRAFT' | 'SUBMIT') => {
     try {
@@ -90,146 +89,323 @@ export function AttendanceForm({ attendance, students, onSaveDraft, onSubmit, is
     });
   };
 
-  // Sort students by name alphabetically
+  // Sort students alphabetically
   const sortedStudents = [...students].sort((a, b) => a.name.localeCompare(b.name));
+
+  // Current tallies
+  const presentCount = sortedStudents.filter(s => (watchedRecords[s.studentId]?.status || "PRESENT") === "PRESENT").length;
+  const absentCount = sortedStudents.filter(s => watchedRecords[s.studentId]?.status === "ABSENT").length;
+  const leaveCount = sortedStudents.filter(s => watchedRecords[s.studentId]?.status === "LEAVE").length;
 
   return (
     <div className="space-y-6">
+      {/* Live Counter & Quick Actions Banner */}
       {!disabled && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-muted/40 p-3 rounded-xl border">
-          <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Quick Actions</div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => markAll("PRESENT")} className="rounded-lg h-8 text-xs">
-              <CheckIcon className="w-3.5 h-3.5 mr-1.5 text-emerald-600" /> Mark All Present
+        <div className="bg-card p-4 sm:p-5 rounded-2xl border border-border shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#FDA769]" />
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Attendance Actions
+              </span>
+            </div>
+            
+            {/* Live Count Pills */}
+            <div className="flex items-center gap-2 text-xs font-bold">
+              <span className="px-2.5 py-1 rounded-full bg-[#ABC270]/25 text-[#473C33] dark:text-[#ABC270]">
+                {presentCount} Present
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400">
+                {absentCount} Absent
+              </span>
+              {leaveCount > 0 && (
+                <span className="px-2.5 py-1 rounded-full bg-[#FEC868]/40 text-[#473C33]">
+                  {leaveCount} Leave
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2 pt-1 border-t border-border/60">
+            <Button 
+              type="button" 
+              variant="outline" 
+              size="sm" 
+              onClick={() => markAll("PRESENT")} 
+              className="rounded-xl h-10 px-3.5 text-xs font-bold hover:bg-[#ABC270]/20 hover:text-[#473C33] border-border"
+            >
+              <CheckIcon className="w-4 h-4 mr-1.5 text-[#5A7224] dark:text-[#ABC270]" /> Mark All Present
             </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => markAll("ABSENT")} className="rounded-lg h-8 text-xs">
-              <XIcon className="w-3.5 h-3.5 mr-1.5 text-rose-600" /> Mark All Absent
+            <Button 
+              type="button" 
+              variant="outline" 
+              size="sm" 
+              onClick={() => markAll("ABSENT")} 
+              className="rounded-xl h-10 px-3.5 text-xs font-bold hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 border-border"
+            >
+              <XIcon className="w-4 h-4 mr-1.5 text-red-500" /> Mark All Absent
             </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => markAll("LEAVE")} className="rounded-lg h-8 text-xs">
-              <UserMinusIcon className="w-3.5 h-3.5 mr-1.5 text-amber-600" /> Mark All Leave
+            <Button 
+              type="button" 
+              variant="outline" 
+              size="sm" 
+              onClick={() => markAll("LEAVE")} 
+              className="rounded-xl h-10 px-3.5 text-xs font-bold hover:bg-[#FEC868]/20 border-border"
+            >
+              <UserMinusIcon className="w-4 h-4 mr-1.5 text-[#FEC868]" /> Mark All Leave
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={resetAll} className="rounded-lg h-8 text-xs">
+            <Button 
+              type="button" 
+              variant="ghost" 
+              size="sm" 
+              onClick={resetAll} 
+              className="rounded-xl h-10 px-3 text-xs text-muted-foreground hover:text-foreground ml-auto"
+            >
               Reset
             </Button>
           </div>
         </div>
       )}
 
-      <div className="rounded-xl border bg-card overflow-x-auto shadow-xs">
-        <Table className="min-w-[580px]">
-          <TableHeader>
-            <TableRow className="bg-muted/50">
-              <TableHead className="w-[50px]">#</TableHead>
-              <TableHead>Student</TableHead>
-              <TableHead className="w-[300px]">Status</TableHead>
-              <TableHead>Remarks</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {sortedStudents.map((student, index) => (
-              <TableRow key={student.studentId}>
-                <TableCell className="font-medium text-muted-foreground">{index + 1}</TableCell>
-                <TableCell>
-                  <div className="font-medium text-foreground">{student.name}</div>
-                  <div className="text-xs text-muted-foreground">{student.studentId}</div>
-                </TableCell>
-                <TableCell>
-                  <Controller
-                    control={control}
-                    name={`records.${student.studentId}.status`}
-                    render={({ field }) => (
-                      <RadioGroup
-                        onValueChange={field.onChange}
-                        value={field.value}
+      {/* Student List: Adaptive Mobile Cards & Desktop Table */}
+      <div className="space-y-3">
+        {/* Mobile View: Large touch-friendly individual student cards */}
+        <div className="block md:hidden space-y-3">
+          {sortedStudents.map((student, index) => (
+            <Controller
+              key={student.studentId}
+              control={control}
+              name={`records.${student.studentId}.status`}
+              render={({ field }) => {
+                const currentStatus = field.value || "PRESENT";
+                return (
+                  <div className="bg-card p-4 rounded-2xl border border-border shadow-xs space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <span className="w-6 h-6 rounded-full bg-muted flex items-center justify-center text-xs font-bold text-muted-foreground">
+                          {index + 1}
+                        </span>
+                        <div>
+                          <p className="font-bold text-base text-foreground">{student.name}</p>
+                          <p className="text-xs text-muted-foreground font-mono">{student.studentId}</p>
+                        </div>
+                      </div>
+                      
+                      {/* Active Status Badge */}
+                      <span className={`text-[11px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${
+                        currentStatus === "PRESENT" 
+                          ? "bg-[#ABC270]/25 text-[#473C33] dark:text-[#ABC270]" 
+                          : currentStatus === "ABSENT" 
+                          ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400" 
+                          : "bg-[#FEC868]/30 text-[#8A5A00]"
+                      }`}>
+                        {currentStatus}
+                      </span>
+                    </div>
+
+                    {/* Big Touch-Target Status Selector Buttons (min 44px) */}
+                    <div className="grid grid-cols-3 gap-2">
+                      <button
+                        type="button"
                         disabled={disabled || isSubmitting}
-                        className="flex gap-4"
+                        onClick={() => field.onChange("PRESENT")}
+                        className={`min-h-[44px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                          currentStatus === "PRESENT"
+                            ? "bg-[#ABC270] text-[#473C33] shadow-xs"
+                            : "bg-muted/50 text-muted-foreground border border-border hover:bg-muted"
+                        }`}
                       >
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="PRESENT" id={`p-${student.studentId}`} className="text-emerald-600" />
-                          <Label htmlFor={`p-${student.studentId}`} className="cursor-pointer text-sm font-normal">Present</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="ABSENT" id={`a-${student.studentId}`} className="text-rose-600" />
-                          <Label htmlFor={`a-${student.studentId}`} className="cursor-pointer text-sm font-normal">Absent</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="LEAVE" id={`l-${student.studentId}`} className="text-amber-600" />
-                          <Label htmlFor={`l-${student.studentId}`} className="cursor-pointer text-sm font-normal">Leave</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="NONE" id={`n-${student.studentId}`} className="text-muted-foreground" />
-                          <Label htmlFor={`n-${student.studentId}`} className="cursor-pointer text-sm font-normal text-muted-foreground">Unmarked</Label>
-                        </div>
-                      </RadioGroup>
-                    )}
-                  />
-                </TableCell>
-                <TableCell>
-                  <Controller
-                    control={control}
-                    name={`records.${student.studentId}.remarks`}
-                    render={({ field }) => (
-                      <Input
-                        {...field}
-                        placeholder="Optional remarks..."
+                        <CheckIcon className="w-4 h-4" /> Present
+                      </button>
+                      <button
+                        type="button"
                         disabled={disabled || isSubmitting}
-                        className="h-8 text-sm rounded-lg"
+                        onClick={() => field.onChange("ABSENT")}
+                        className={`min-h-[44px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                          currentStatus === "ABSENT"
+                            ? "bg-red-600 text-white shadow-xs"
+                            : "bg-muted/50 text-muted-foreground border border-border hover:bg-muted"
+                        }`}
+                      >
+                        <XIcon className="w-4 h-4" /> Absent
+                      </button>
+                      <button
+                        type="button"
+                        disabled={disabled || isSubmitting}
+                        onClick={() => field.onChange("LEAVE")}
+                        className={`min-h-[44px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                          currentStatus === "LEAVE"
+                            ? "bg-[#FEC868] text-[#473C33] shadow-xs"
+                            : "bg-muted/50 text-muted-foreground border border-border hover:bg-muted"
+                        }`}
+                      >
+                        <UserMinusIcon className="w-4 h-4" /> Leave
+                      </button>
+                    </div>
+
+                    {/* Remarks Input */}
+                    <Controller
+                      control={control}
+                      name={`records.${student.studentId}.remarks`}
+                      render={({ field: remarkField }) => (
+                        <Input
+                          {...remarkField}
+                          placeholder="Optional notes / reason..."
+                          disabled={disabled || isSubmitting}
+                          className="h-10 text-xs rounded-xl bg-muted/30"
+                        />
+                      )}
+                    />
+                  </div>
+                );
+              }}
+            />
+          ))}
+        </div>
+
+        {/* Desktop View: Clean Structured Table */}
+        <div className="hidden md:block rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-muted/40 border-b border-border/80 text-muted-foreground font-bold text-xs uppercase tracking-wider">
+                <tr>
+                  <th className="py-3.5 px-4 w-[60px]">#</th>
+                  <th className="py-3.5 px-4">Student</th>
+                  <th className="py-3.5 px-4 w-[340px]">Mark Status</th>
+                  <th className="py-3.5 px-4">Notes / Remarks</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {sortedStudents.map((student, index) => (
+                  <tr key={student.studentId} className="hover:bg-muted/20 transition-colors">
+                    <td className="py-3 px-4 text-xs font-bold text-muted-foreground">{index + 1}</td>
+                    <td className="py-3 px-4">
+                      <p className="font-bold text-foreground text-sm">{student.name}</p>
+                      <p className="text-xs text-muted-foreground font-mono">{student.studentId}</p>
+                    </td>
+                    <td className="py-3 px-4">
+                      <Controller
+                        control={control}
+                        name={`records.${student.studentId}.status`}
+                        render={({ field }) => {
+                          const currentStatus = field.value || "PRESENT";
+                          return (
+                            <div className="inline-flex gap-1.5 p-1 bg-muted/40 rounded-xl border border-border/70">
+                              <button
+                                type="button"
+                                disabled={disabled || isSubmitting}
+                                onClick={() => field.onChange("PRESENT")}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-all ${
+                                  currentStatus === "PRESENT"
+                                    ? "bg-[#ABC270] text-[#473C33] shadow-2xs"
+                                    : "text-muted-foreground hover:text-foreground"
+                                }`}
+                              >
+                                <CheckIcon className="w-3.5 h-3.5" /> Present
+                              </button>
+                              <button
+                                type="button"
+                                disabled={disabled || isSubmitting}
+                                onClick={() => field.onChange("ABSENT")}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-all ${
+                                  currentStatus === "ABSENT"
+                                    ? "bg-red-600 text-white shadow-2xs"
+                                    : "text-muted-foreground hover:text-foreground"
+                                }`}
+                              >
+                                <XIcon className="w-3.5 h-3.5" /> Absent
+                              </button>
+                              <button
+                                type="button"
+                                disabled={disabled || isSubmitting}
+                                onClick={() => field.onChange("LEAVE")}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-all ${
+                                  currentStatus === "LEAVE"
+                                    ? "bg-[#FEC868] text-[#473C33] shadow-2xs"
+                                    : "text-muted-foreground hover:text-foreground"
+                                }`}
+                              >
+                                <UserMinusIcon className="w-3.5 h-3.5" /> Leave
+                              </button>
+                            </div>
+                          );
+                        }}
                       />
-                    )}
-                  />
-                </TableCell>
-              </TableRow>
-            ))}
-            {sortedStudents.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
-                  No students found in this class.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+                    </td>
+                    <td className="py-3 px-4">
+                      <Controller
+                        control={control}
+                        name={`records.${student.studentId}.remarks`}
+                        render={({ field }) => (
+                          <Input
+                            {...field}
+                            placeholder="Optional remark..."
+                            disabled={disabled || isSubmitting}
+                            className="h-9 text-xs rounded-xl"
+                          />
+                        )}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {sortedStudents.length === 0 && (
+          <div className="py-12 text-center text-sm text-muted-foreground border-2 border-dashed border-border rounded-2xl bg-card p-6">
+            <UserCheck className="w-10 h-10 mx-auto text-muted-foreground mb-2 opacity-50" />
+            <p className="font-semibold text-foreground">No students in this class</p>
+          </div>
+        )}
       </div>
 
+      {/* Sticky Bottom Actions Bar */}
       {!disabled && (
-        <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-4 border-t">
-          <Button 
-            type="button" 
-            variant="outline" 
-            onClick={() => handleAction('DRAFT')}
-            disabled={isSubmitting}
-            className="w-full sm:w-auto rounded-xl"
-          >
-            {isSubmitting && activeAction === 'DRAFT' ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Saving Draft...
-              </>
-            ) : (
-              <>
-                <SaveIcon className="w-4 h-4 mr-2" />
-                Save Draft
-              </>
-            )}
-          </Button>
-          <Button 
-            type="button" 
-            onClick={() => handleAction('SUBMIT')}
-            disabled={isSubmitting}
-            className="w-full sm:w-auto rounded-xl"
-          >
-            {isSubmitting && activeAction === 'SUBMIT' ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Submitting...
-              </>
-            ) : (
-              <>
-                <SendIcon className="w-4 h-4 mr-2" />
-                Submit Attendance
-              </>
-            )}
-          </Button>
+        <div className="sticky bottom-4 z-20 bg-card/95 backdrop-blur-md p-4 rounded-2xl border border-border shadow-lg flex flex-col-reverse sm:flex-row justify-between items-center gap-3">
+          <p className="text-xs text-muted-foreground font-medium hidden sm:block">
+            Make sure all students are checked before submitting.
+          </p>
+          <div className="flex items-center gap-3 w-full sm:w-auto">
+            <Button 
+              type="button" 
+              variant="outline" 
+              onClick={() => handleAction('DRAFT')}
+              disabled={isSubmitting}
+              className="flex-1 sm:flex-initial rounded-xl min-h-[44px] font-semibold border-border hover:bg-muted"
+            >
+              {isSubmitting && activeAction === 'DRAFT' ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <SaveIcon className="w-4 h-4 mr-2" />
+                  Save Draft
+                </>
+              )}
+            </Button>
+            <Button 
+              type="button" 
+              onClick={() => handleAction('SUBMIT')}
+              disabled={isSubmitting}
+              className="flex-1 sm:flex-initial rounded-xl min-h-[44px] font-bold bg-[#ABC270] hover:bg-[#97ad5e] text-[#473C33] shadow-xs"
+            >
+              {isSubmitting && activeAction === 'SUBMIT' ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Submitting...
+                </>
+              ) : (
+                <>
+                  <SendIcon className="w-4 h-4 mr-2" />
+                  Submit Attendance
+                </>
+              )}
+            </Button>
+          </div>
         </div>
       )}
     </div>

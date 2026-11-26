@@ -65,13 +65,13 @@ export default function StudentsPage() {
       <div className="space-y-5 pb-10 max-w-7xl mx-auto">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Students</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">Manage and search enrolled students.</p>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Students</h1>
+            <p className="text-sm text-muted-foreground mt-0.5 font-medium">Manage, search, and view student profiles.</p>
           </div>
           {(userData?.role === 'MANAGEMENT' || userData?.role === 'PRINCIPAL') && (
-            <Button asChild className="self-start sm:self-auto rounded-xl">
+            <Button asChild className="self-start sm:self-auto rounded-xl bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-bold shadow-xs h-10 px-5">
               <Link href="/students/new">
-                <Plus className="mr-2 h-4 w-4" />
+                <Plus className="mr-2 h-4 w-4 stroke-[2.5]" />
                 New Admission
               </Link>
             </Button>

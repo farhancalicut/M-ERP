@@ -76,7 +76,25 @@ export function StudentEditForm({ initialData, classes, onSubmit, isSubmitting, 
         </FormField>
         
         <FormField label="Blood Group" error={errors.bloodGroup?.message}>
-          <Input {...register("bloodGroup")} />
+          <Select 
+            value={watch("bloodGroup") || ""} 
+            onValueChange={(val) => setValue("bloodGroup", val === "none" ? "" : val, { shouldValidate: true })}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select blood group" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Not Specified</SelectItem>
+              <SelectItem value="A+">A+</SelectItem>
+              <SelectItem value="A-">A-</SelectItem>
+              <SelectItem value="B+">B+</SelectItem>
+              <SelectItem value="B-">B-</SelectItem>
+              <SelectItem value="AB+">AB+</SelectItem>
+              <SelectItem value="AB-">AB-</SelectItem>
+              <SelectItem value="O+">O+</SelectItem>
+              <SelectItem value="O-">O-</SelectItem>
+            </SelectContent>
+          </Select>
         </FormField>
 
         <FormField label="Identity Mark" error={errors.identityMark?.message}>

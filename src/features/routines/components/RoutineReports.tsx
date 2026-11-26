@@ -484,17 +484,17 @@ export function RoutineReports() {
             return (
               <div className="space-y-4 pt-2">
                 {/* Score Summary Banner */}
-                <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border">
+                <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[#ABC270]/10 border border-[#ABC270]/30">
                   <div>
-                    <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
-                      Compliance Score
+                    <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
+                      Completion Score
                     </div>
-                    <div className="text-2xl font-bold mt-0.5 text-foreground">{percent}%</div>
+                    <div className="text-2xl font-black mt-0.5 text-foreground">{percent}%</div>
                   </div>
-                  <div className="flex flex-col items-end text-xs gap-0.5">
-                    <span className="text-emerald-600 font-medium">✓ {doneCount} Completed</span>
-                    {partialCount > 0 && <span className="text-amber-600 font-medium">⚠ {partialCount} Partial</span>}
-                    {missedCount > 0 && <span className="text-rose-600 font-medium">✕ {missedCount} Missed</span>}
+                  <div className="flex flex-col items-end text-xs gap-1">
+                    <span className="text-[#473C33] dark:text-[#ABC270] font-bold">✓ {doneCount} Completed</span>
+                    {partialCount > 0 && <span className="text-[#FEC868] font-bold">⚠ {partialCount} Partial</span>}
+                    {missedCount > 0 && <span className="text-[#FDA769] font-bold">✕ {missedCount} Missed</span>}
                   </div>
                 </div>
 

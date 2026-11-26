@@ -19,8 +19,8 @@ export default function RoutinesDashboardPage() {
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Daily Routines</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             {isTeacher 
-              ? "Monitor and review student daily routine compliance." 
-              : "Manage routine templates and monitor class compliance."}
+              ? "Track and review daily prayers and routine activities for your students." 
+              : "Manage routine templates and view class completion progress."}
           </p>
         </div>
 
@@ -28,9 +28,19 @@ export default function RoutinesDashboardPage() {
           <RoutineReports />
         ) : (
           <Tabs defaultValue="templates" className="w-full space-y-5">
-            <TabsList className="grid w-full max-w-xs grid-cols-2">
-              <TabsTrigger value="templates">Templates</TabsTrigger>
-              <TabsTrigger value="reports">Compliance</TabsTrigger>
+            <TabsList className="inline-flex w-full sm:w-auto p-1 gap-1.5 bg-muted/60 rounded-2xl border border-border">
+              <TabsTrigger 
+                value="templates"
+                className="rounded-xl px-5 py-2 text-xs sm:text-sm font-semibold data-[state=active]:bg-[#ABC270] data-[state=active]:text-[#473C33] data-[state=active]:font-bold data-[state=active]:shadow-xs transition-all"
+              >
+                Routine Templates
+              </TabsTrigger>
+              <TabsTrigger 
+                value="reports"
+                className="rounded-xl px-5 py-2 text-xs sm:text-sm font-semibold data-[state=active]:bg-[#ABC270] data-[state=active]:text-[#473C33] data-[state=active]:font-bold data-[state=active]:shadow-xs transition-all"
+              >
+                Class Progress
+              </TabsTrigger>
             </TabsList>
             
             <TabsContent value="templates" className="mt-4 focus-visible:outline-none">

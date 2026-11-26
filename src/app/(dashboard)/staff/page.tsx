@@ -163,13 +163,13 @@ export default function StaffPage() {
     <div className="space-y-6 pb-10 max-w-7xl mx-auto">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Staff Management</h1>
-          <p className="text-muted-foreground mt-1">Manage your institution's staff members and role assignments.</p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#473C33] dark:text-[#F5F3EF]">Staff</h1>
+          <p className="text-muted-foreground text-sm mt-0.5">View and manage teachers and school staff.</p>
         </div>
         <Link href="/staff/new">
-          <Button className="font-semibold shadow-xs">
+          <Button className="font-semibold bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] rounded-xl h-10 shadow-xs">
             <Plus className="mr-2 h-4 w-4" />
-            Onboard Staff
+            Add Staff Member
           </Button>
         </Link>
       </div>

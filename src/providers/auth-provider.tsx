@@ -34,8 +34,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               let currentYearSettings = null;
               let madrassa = null;
               if (fetchedUser.role !== 'SUPER_ADMIN') {
-                currentYearSettings = await academicYearService.getCurrentAcademicYearSettings(fetchedUser.madrassaId);
-                madrassa = await madrassaService.getMadrassaById(fetchedUser.madrassaId);
+                // Fetch academic year settings and madrassa data IN PARALLEL
+                // Previously these were sequential (2× round-trips), now 1× wait time.
+                [currentYearSettings, madrassa] = await Promise.all([
+                  academicYearService.getCurrentAcademicYearSettings(fetchedUser.madrassaId),
+                  madrassaService.getMadrassaById(fetchedUser.madrassaId),
+                ]);
 
                 // Layer 3 Security: Block suspended tenants at login
                 if (madrassa?.status === 'SUSPENDED' || fetchedUser.subscriptionStatus === 'LOCKED') {
@@ -45,7 +49,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   return;
                 }
               }
-              setUser(firebaseUser, fetchedUser, currentYearSettings ? { id: currentYearSettings.id, name: currentYearSettings.name } : null, madrassa);
+              setUser(firebaseUser, fetchedUser, currentYearSettings ? { id: (currentYearSettings as any).id, name: (currentYearSettings as any).name } : null, madrassa);
             }
           } else {
             clearUser();

@@ -114,25 +114,25 @@ export default function HomeworkListPage() {
   }
 
   return (
-    <div className="space-y-5 pb-10 max-w-7xl mx-auto">
-      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
+    <div className="space-y-6 pb-12 max-w-7xl mx-auto">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
-            <BookOpen className="h-6 w-6 text-primary" />
-            Homework
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2 text-foreground">
+            <BookOpen className="h-6 w-6 text-[#5A7224] dark:text-[#ABC270]" />
+            Homework Assignments
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Manage and review homework assignments.
+            Create, manage, and review class homework and student submissions.
           </p>
         </div>
-        <Button asChild className="self-start sm:self-auto font-semibold shadow-xs">
+        <Button asChild className="self-start sm:self-auto font-bold bg-[#ABC270] hover:bg-[#97ad5e] text-[#473C33] rounded-xl shadow-xs min-h-[42px] px-4">
           <Link href="/homework/new">
             <Plus className="mr-2 h-4 w-4" /> Create Homework
           </Link>
         </Button>
       </div>
 
-      <div className="bg-card border rounded-xl overflow-hidden shadow-sm">
+      <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-xs">
         <DataTable
           columns={columns}
           data={homeworks}

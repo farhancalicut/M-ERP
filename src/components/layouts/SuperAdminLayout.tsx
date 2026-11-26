@@ -19,7 +19,7 @@ export function SuperAdminLayout({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Sidebar */}
       <Sheet open={isSidebarOpen} onOpenChange={setSidebarOpen}>
-        <SheetContent side="left" className="p-0 w-64 border-none bg-white dark:bg-slate-900">
+        <SheetContent side="left" className="p-0 w-72 max-w-[85vw] border-none bg-card">
           <SuperAdminSidebar />
         </SheetContent>
       </Sheet>

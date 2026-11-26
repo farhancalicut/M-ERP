@@ -1,136 +1,136 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=Roboto:wght@400;500;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
  
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
+    --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
+    /* Light Mode: Soft, warm neutral background (#F5F3EF) so white cards stand out beautifully with clear depth */
+    --background: 40 20% 95.5%;       /* Soft warm grey-cream #F5F3EF */
+    --foreground: 27 16% 20%;         /* Deep readable charcoal #332B25 */
+
+    /* Cards: Crisp pure white with clean contrast against the soft background */
     --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
+    --card-foreground: 27 16% 20%;
  
     --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
+    --popover-foreground: 27 16% 20%;
  
-    --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 40% 98%;
- 
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
- 
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
- 
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 240 5.9% 10%;
- 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    /* Primary Action: Accessible Forest Green (#5B7527) - High contrast & readable */
+    --primary: 80 50% 31%;
+    --primary-foreground: 0 0% 100%;
 
-    --success: 142.1 76.2% 36.3%;
-    --success-foreground: 355.7 100% 97.3%;
+    /* Brand Palette Reference */
+    --brand-green: 77 40% 60%;      /* #ABC270 */
+    --brand-yellow: 38 98% 70%;     /* #FEC868 */
+    --brand-orange: 25 97% 70%;     /* #FDA769 */
+    --brand-brown: 27 16% 20%;      /* #332B25 */
+ 
+    --secondary: 40 18% 92%;
+    --secondary-foreground: 27 16% 20%;
+ 
+    --muted: 40 16% 92%;
+    --muted-foreground: 27 10% 45%;
+ 
+    --accent: 40 22% 90%;
+    --accent-foreground: 27 16% 20%;
+ 
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    --success: 142 72% 35%;
+    --success-foreground: 0 0% 100%;
 
     --warning: 38 92% 50%;
-    --warning-foreground: 48 96% 89%;
+    --warning-foreground: 27 16% 20%;
 
-    --info: 199 89% 48%;
-    --info-foreground: 210 40% 98%;
+    --info: 202 85% 42%;
+    --info-foreground: 0 0% 100%;
  
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 221.2 83.2% 53.3%;
+    /* Borders: Crisp, clearly visible warm border (#E3DED4) */
+    --border: 40 16% 85%;
+    --input: 40 16% 85%;
+    --ring: 80 50% 31%;
  
-    --radius: 0.5rem;
+    --radius: 0.875rem;
   }
- 
-  /* Light Mode Themes */
-  :root[data-theme="teal"] {
-    --primary: 173 80% 32%; /* teal-700 */
-    --primary-foreground: 0 0% 100%;
-    --ring: 173 80% 32%;
-  }
-  :root[data-theme="blue"] {
-    --primary: 221.2 83.2% 53.3%; /* blue-600 */
-    --primary-foreground: 0 0% 100%;
-    --ring: 221.2 83.2% 53.3%;
-  }
-  :root[data-theme="rose"] {
-    --primary: 346 87% 55%; /* rose-600 */
-    --primary-foreground: 0 0% 100%;
-    --ring: 346 87% 55%;
-  }
-
  
   .dark {
-    --background: 240 10% 3.9%;
+    /* Dark Mode: Charcoal background (#14191F) with elevated card (#1D242C) and clear borders */
+    --background: 215 22% 10%;
     --foreground: 0 0% 98%;
  
-    --card: 240 10% 3.9%;
+    --card: 215 18% 15%;
     --card-foreground: 0 0% 98%;
  
-    --popover: 240 10% 3.9%;
+    --popover: 215 18% 15%;
     --popover-foreground: 0 0% 98%;
  
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 222.2 47.4% 11.2%;
+    --primary: 77 48% 62%;
+    --primary-foreground: 220 20% 10%;
  
-    --secondary: 240 3.7% 15.9%;
+    --secondary: 215 15% 20%;
     --secondary-foreground: 0 0% 98%;
  
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
+    --muted: 215 15% 20%;
+    --muted-foreground: 215 10% 70%;
  
-    --accent: 240 3.7% 15.9%;
+    --accent: 215 15% 22%;
     --accent-foreground: 0 0% 98%;
  
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
+    --destructive: 0 65% 55%;
+    --destructive-foreground: 0 0% 100%;
 
-    --success: 149 65% 20%;
-    --success-foreground: 149 65% 90%;
+    --success: 142 60% 50%;
+    --success-foreground: 0 0% 100%;
 
-    --warning: 48 96% 25%;
-    --warning-foreground: 48 96% 90%;
+    --warning: 38 98% 60%;
+    --warning-foreground: 220 20% 10%;
 
-    --info: 199 89% 20%;
-    --info-foreground: 199 89% 90%;
+    --info: 202 85% 60%;
+    --info-foreground: 0 0% 100%;
  
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 217.2 91.2% 59.8%;
-  }
-  
-  /* Dark Mode Themes */
-  .dark[data-theme="teal"], :root[data-theme="teal"].dark {
-    --primary: 173 80% 40%; 
-    --primary-foreground: 0 0% 100%;
-  }
-  .dark[data-theme="blue"], :root[data-theme="blue"].dark {
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 0 0% 100%;
-  }
-  .dark[data-theme="rose"], :root[data-theme="rose"].dark {
-    --primary: 346 87% 65%;
-    --primary-foreground: 0 0% 100%;
+    --border: 215 14% 24%;
+    --input: 215 14% 24%;
+    --ring: 77 48% 62%;
   }
 }
  
 @layer base {
-  :root[data-font="inter"] {
-    --font-sans: var(--font-inter);
+  :root[data-font="poppins"], :root {
+    --font-sans: 'Poppins', var(--font-poppins), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
   :root[data-font="roboto"] {
-    --font-sans: var(--font-roboto);
+    --font-sans: 'Roboto', var(--font-roboto), -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  :root[data-font="inter"] {
+    --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
   :root[data-font="outfit"] {
-    --font-sans: var(--font-outfit);
+    --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
 
   * {
     @apply border-border;
   }
-  body {
-    @apply bg-background text-foreground;
+  
+  html, body {
+    font-family: 'Poppins', var(--font-poppins), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
+    @apply bg-background text-foreground antialiased;
+  }
+  
+  h1, h2, h3, h4, h5, h6, p, span, button, input, select, textarea, table {
+    font-family: inherit;
+  }
+
+  /* Card elevation utility: subtle natural lift for cards on light background */
+  .bg-card {
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 1px 2px -1px rgba(0, 0, 0, 0.04);
+  }
+  .dark .bg-card {
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.25);
   }
 }

@@ -10,7 +10,7 @@ import { format } from "date-fns";
 import Link from "next/link";
 import {
   CheckCircle2, XCircle, AlertCircle, Clock, CreditCard, BookOpen,
-  CalendarDays, ChevronRight, ChevronDown, Loader2, Bell, ListTodo, Trophy, User, GraduationCap, Home
+  CalendarDays, ChevronRight, ChevronDown, Loader2, Bell, ListTodo, Trophy, User, GraduationCap, Home, Sparkles
 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { attendanceReportService } from "@/features/reports/services/attendanceReportService";
@@ -20,10 +20,9 @@ import { resultService } from "@/features/exams/services/resultService";
 import { examService } from "@/features/exams/services/examService";
 import { classService } from "@/features/academic/services/classService";
 import { noticeService } from "@/features/notifications/services/noticeService";
-import { routineService } from "@/features/routines/services/routineService";
 import { Result, Exam, Notice, Homework } from "@/types/schema";
-
-// ─── Types ────────────────────────────────────────────────────────────────────
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 type AttendanceStatus = "PRESENT" | "ABSENT" | "LEAVE" | "LATE" | "NOT_RECORDED";
 
@@ -38,8 +37,6 @@ interface DashboardData {
   todayRoutineSubmitted: boolean;
 }
 
-// ─── Utility ──────────────────────────────────────────────────────────────────
-
 function getTodayStr() {
   const d = new Date();
   const y = d.getFullYear();
@@ -51,41 +48,51 @@ function getTodayStr() {
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
 function AttendanceHeroCard({ status, summary }: { status: AttendanceStatus; summary: DashboardData["attendanceSummary"] }) {
-  const configs: Record<AttendanceStatus, { bg: string; border: string; icon: React.ReactNode; label: string; sub: string }> = {
+  const configs: Record<AttendanceStatus, { bg: string; border: string; badgeBg: string; text: string; icon: React.ReactNode; label: string; sub: string }> = {
     PRESENT: {
-      bg: "from-emerald-500 to-green-600",
-      border: "border-emerald-400",
-      icon: <CheckCircle2 className="h-10 w-10 text-white drop-shadow" />,
-      label: "Present Today ✓",
-      sub: "Your child is attending class today.",
+      bg: "bg-[#ABC270]/15 dark:bg-[#ABC270]/10",
+      border: "border-[#ABC270]/40",
+      badgeBg: "bg-[#ABC270] text-[#332B25]",
+      text: "text-[#5A7224] dark:text-[#ABC270]",
+      icon: <CheckCircle2 className="h-10 w-10 text-[#5A7224] dark:text-[#ABC270]" />,
+      label: "Present in Class Today",
+      sub: "Your child is attending school today.",
     },
     ABSENT: {
-      bg: "from-red-500 to-rose-600",
-      border: "border-red-400",
-      icon: <XCircle className="h-10 w-10 text-white drop-shadow" />,
+      bg: "bg-red-50 dark:bg-red-950/20",
+      border: "border-red-200 dark:border-red-900/40",
+      badgeBg: "bg-red-600 text-white",
+      text: "text-red-700 dark:text-red-400",
+      icon: <XCircle className="h-10 w-10 text-red-500" />,
       label: "Absent Today",
-      sub: "Your child was marked absent. Please contact the madrassa if needed.",
+      sub: "Your child was marked absent. Please notify the teacher if needed.",
     },
     LATE: {
-      bg: "from-amber-500 to-orange-500",
-      border: "border-amber-400",
-      icon: <Clock className="h-10 w-10 text-white drop-shadow" />,
+      bg: "bg-[#FEC868]/20 dark:bg-[#FEC868]/10",
+      border: "border-[#FEC868]/50",
+      badgeBg: "bg-[#FEC868] text-[#332B25]",
+      text: "text-[#855B00] dark:text-[#FEC868]",
+      icon: <Clock className="h-10 w-10 text-[#FEC868]" />,
       label: "Late Arrival",
-      sub: "Your child arrived late today.",
+      sub: "Your child arrived after morning attendance.",
     },
     LEAVE: {
-      bg: "from-sky-500 to-blue-600",
-      border: "border-sky-400",
-      icon: <CalendarDays className="h-10 w-10 text-white drop-shadow" />,
-      label: "On Leave Today",
+      bg: "bg-sky-50 dark:bg-sky-950/20",
+      border: "border-sky-200 dark:border-sky-900/40",
+      badgeBg: "bg-sky-600 text-white",
+      text: "text-sky-700 dark:text-sky-400",
+      icon: <CalendarDays className="h-10 w-10 text-sky-500" />,
+      label: "On Approved Leave",
       sub: "Your child's leave has been recorded.",
     },
     NOT_RECORDED: {
-      bg: "from-slate-500 to-slate-600",
-      border: "border-slate-400",
-      icon: <AlertCircle className="h-10 w-10 text-white drop-shadow" />,
-      label: "Not Recorded Yet",
-      sub: "Today's attendance has not been marked yet.",
+      bg: "bg-muted/40",
+      border: "border-border",
+      badgeBg: "bg-muted text-muted-foreground",
+      text: "text-muted-foreground",
+      icon: <AlertCircle className="h-10 w-10 text-muted-foreground" />,
+      label: "Attendance Not Yet Taken",
+      sub: "Today's register has not been submitted yet.",
     },
   };
 
@@ -93,70 +100,66 @@ function AttendanceHeroCard({ status, summary }: { status: AttendanceStatus; sum
   const pct = summary.total > 0 ? Math.round((summary.present / summary.total) * 100) : null;
 
   return (
-    <div className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${cfg.bg} p-6 shadow-lg border ${cfg.border}/40 text-white`}>
-      {/* Background decoration */}
-      <div className="absolute -right-8 -top-8 h-40 w-40 rounded-full bg-white/10" />
-      <div className="absolute -right-2 bottom-0 h-24 w-24 rounded-full bg-white/10" />
-
-      <div className="relative flex items-start justify-between gap-4">
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-white/80 uppercase tracking-widest">Today's Attendance</p>
-          <h2 className="mt-1 text-2xl font-bold tracking-tight">{cfg.label}</h2>
-          <p className="mt-1 text-sm text-white/75 max-w-xs">{cfg.sub}</p>
+    <div className={`rounded-2xl ${cfg.bg} border ${cfg.border} p-5 sm:p-6 shadow-xs`}>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-4">
+          <div className="shrink-0 mt-0.5">{cfg.icon}</div>
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <span className={`text-[11px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${cfg.badgeBg}`}>
+                Today
+              </span>
+              <span className="text-xs text-muted-foreground font-medium">Daily Attendance</span>
+            </div>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">{cfg.label}</h2>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 max-w-md">{cfg.sub}</p>
+          </div>
         </div>
-        <div className="shrink-0 mt-1">{cfg.icon}</div>
-      </div>
 
-      {/* Stats strip */}
-      {summary.total > 0 && (
-        <div className="relative mt-5 flex items-center gap-6 border-t border-white/20 pt-4">
-          <div className="text-center">
-            <div className="text-2xl font-bold">{pct}%</div>
-            <div className="text-xs text-white/70">This Year</div>
-          </div>
-          <div className="h-10 w-px bg-white/20" />
-          <div className="text-center">
-            <div className="text-2xl font-bold">{summary.present}</div>
-            <div className="text-xs text-white/70">Present</div>
-          </div>
-          <div className="h-10 w-px bg-white/20" />
-          <div className="text-center">
-            <div className="text-2xl font-bold">{summary.absent}</div>
-            <div className="text-xs text-white/70">Absent</div>
-          </div>
-          <div className="h-10 w-px bg-white/20" />
-          <div className="text-center">
-            <div className="text-2xl font-bold">{summary.leave}</div>
-            <div className="text-xs text-white/70">Leave</div>
-          </div>
-          <div className="ml-auto">
+        {summary.total > 0 && (
+          <div className="flex items-center justify-between sm:justify-end gap-5 border-t sm:border-t-0 pt-3 sm:pt-0 border-border/60">
+            <div className="text-center">
+              <div className="text-2xl font-extrabold text-foreground">{pct}%</div>
+              <div className="text-[11px] text-muted-foreground font-medium">This Year</div>
+            </div>
+            <div className="h-8 w-px bg-border/80" />
+            <div className="text-center">
+              <div className="text-2xl font-extrabold text-[#5A7224] dark:text-[#ABC270]">{summary.present}</div>
+              <div className="text-[11px] text-muted-foreground font-medium">Present</div>
+            </div>
+            <div className="h-8 w-px bg-border/80" />
+            <div className="text-center">
+              <div className="text-2xl font-extrabold text-red-600 dark:text-red-400">{summary.absent}</div>
+              <div className="text-[11px] text-muted-foreground font-medium">Absent</div>
+            </div>
             <Link
               href="/parent/attendance"
-              className="flex items-center gap-1 text-xs font-semibold text-white/80 hover:text-white transition-colors"
+              className="ml-2 p-2 rounded-xl bg-card border border-border hover:bg-muted text-foreground transition-all flex items-center justify-center shrink-0"
+              title="Full Attendance History"
             >
-              Full Report <ChevronRight className="h-3.5 w-3.5" />
+              <ChevronRight className="h-4 w-4" />
             </Link>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
 
 function SectionCard({ title, icon, href, children }: { title: string; icon: React.ReactNode; href?: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border bg-card shadow-sm overflow-hidden">
-      <div className="flex items-center justify-between px-5 py-3.5 border-b bg-muted/30">
-        <div className="flex items-center gap-2 font-semibold text-sm">
-          {icon} {title}
+    <div className="rounded-2xl border border-border bg-card shadow-xs overflow-hidden">
+      <div className="flex items-center justify-between px-5 py-4 border-b border-border/70 bg-muted/20">
+        <div className="flex items-center gap-2.5 font-bold text-sm text-foreground">
+          {icon} <span>{title}</span>
         </div>
         {href && (
-          <Link href={href} className="text-xs text-primary flex items-center gap-0.5 hover:underline">
-            See all <ChevronRight className="h-3.5 w-3.5" />
+          <Link href={href} className="text-xs font-semibold text-primary flex items-center gap-1 hover:underline">
+            View All <ChevronRight className="h-3.5 w-3.5" />
           </Link>
         )}
       </div>
-      <div className="p-4">{children}</div>
+      <div className="p-4 sm:p-5">{children}</div>
     </div>
   );
 }
@@ -172,7 +175,7 @@ export default function ParentDashboard() {
   const [loadingData, setLoadingData] = useState(false);
   const [data, setData] = useState<DashboardData | null>(null);
 
-  // ── 1. Load children list ──
+  // 1. Load children list
   useEffect(() => {
     async function fetchChildren() {
       if (!userData?.madrassaId || !userData?.id) return;
@@ -217,7 +220,6 @@ export default function ParentDashboard() {
         if (res.years.length > 0 && res.years[0]) {
           academicYearId = res.years[0].id as string;
         } else {
-          // No active academic year found
           setLoadingData(false);
           return;
         }
@@ -234,26 +236,18 @@ export default function ParentDashboard() {
         classDoc,
         todayRoutineLog,
       ] = await Promise.all([
-        // All attendance this year for stats
         attendanceReportService.generateStudentAttendanceReport(madrassaId, studentId, academicYearId),
-        // Today's attendance document
         getDocs(query(
           collection(db, "attendance"),
           where("madrassaId", "==", madrassaId),
           where("classId", "==", student.classId),
           where("date", "==", today)
         )),
-        // Fee summary
         studentFeeService.getStudentFees(studentId, academicYearId),
-        // Homework for class
         homeworkService.getHomeworks(madrassaId, academicYearId, { classId: student.classId, status: "PUBLISHED" }),
-        // Published results
         resultService.getStudentPublishedResults(madrassaId, academicYearId, [studentId]),
-        // Notices for PARENT
         noticeService.getNotices(madrassaId, { status: "PUBLISHED", targetRoles: ["PARENT"] }, 3),
-        // Class name
         classService.getClass(student.classId),
-        // Today's routine log (checks if ANY routine log was submitted for today)
         getDocs(query(
           collection(db, "dailyRoutineLogs"),
           where("madrassaId", "==", madrassaId),
@@ -287,7 +281,7 @@ export default function ParentDashboard() {
         }
       }
 
-      // Pending homework (due >= today)
+      // Pending homework
       const todayMs = new Date(today).getTime();
       const pendingHomeworks = (homeworkRes.homeworks as unknown as Homework[]).filter(h => {
         if (!h.dueDate) return false;
@@ -298,7 +292,6 @@ export default function ParentDashboard() {
       // Latest result
       let latestResult: DashboardData["latestResult"] = null;
       if (resultsArr.length > 0) {
-        // Sort by generatedAt desc to get latest
         const sorted = [...resultsArr].sort((a, b) => {
           const aT = (a as any).generatedAt?.toMillis?.() || 0;
           const bT = (b as any).generatedAt?.toMillis?.() || 0;
@@ -334,8 +327,6 @@ export default function ParentDashboard() {
     if (selectedChild) loadDashboardData(selectedChild);
   }, [selectedChild, loadDashboardData]);
 
-  // ─── Render ───────────────────────────────────────────────────────────────
-
   const greeting = (() => {
     const h = new Date().getHours();
     if (h < 12) return "Good morning";
@@ -347,207 +338,225 @@ export default function ParentDashboard() {
 
   if (loadingChildren) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <Loader2 className="h-10 w-10 animate-spin text-primary" />
-        <p className="text-muted-foreground text-sm">Loading your dashboard…</p>
+      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="text-muted-foreground text-sm font-medium">Loading parent portal…</p>
       </div>
     );
   }
 
   if (children.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 p-8 text-center">
-        <GraduationCap className="h-16 w-16 text-slate-300" />
-        <h2 className="text-xl font-semibold">No Students Found</h2>
-        <p className="text-muted-foreground max-w-md">
-          We couldn't find any student records linked to your account. Please contact the madrassa administration.
+      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 p-8 text-center bg-card rounded-2xl border border-border max-w-md mx-auto my-12 shadow-xs">
+        <GraduationCap className="h-14 w-14 text-muted-foreground opacity-40" />
+        <h2 className="text-xl font-bold text-foreground">No Students Linked</h2>
+        <p className="text-muted-foreground text-sm leading-relaxed">
+          We couldn&apos;t find any student records linked to your mobile or email. Please contact the madrassa administration to link your student profile.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="py-6 space-y-6 max-w-5xl mx-auto px-4 sm:px-6">
+    <div className="space-y-6 pb-12 max-w-5xl mx-auto">
 
-      {/* ── Simple & Elegant Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-2">
-        {/* Parent Intro */}
+      {/* ── Parent Header & Student Switcher ── */}
+      <div className="bg-card p-5 sm:p-6 rounded-2xl border border-border shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-muted-foreground mb-1">
-            {greeting},
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            {greeting}
           </p>
-          <h1 className="text-3xl font-bold tracking-tight capitalize text-foreground">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground capitalize mt-0.5">
             {parentName}
           </h1>
-          <p className="text-sm text-muted-foreground mt-1.5 flex items-center gap-1.5">
-            <CalendarDays className="h-4 w-4 text-muted-foreground/70" /> 
+          <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1.5 font-medium">
+            <CalendarDays className="h-3.5 w-3.5" /> 
             {format(new Date(), "EEEE, MMMM d, yyyy")}
           </p>
         </div>
 
-        {/* Child Selector & Info */}
+        {/* Selected Child Pill / Dropdown */}
         {selectedChild && (
-          <div className="flex flex-row items-center justify-between sm:justify-end gap-3 w-full sm:w-auto mt-2 sm:mt-0 p-3 sm:p-0 rounded-xl sm:rounded-none bg-muted/40 sm:bg-transparent border sm:border-none">
-            <div className="text-left sm:text-right flex-1 sm:flex-none">
-              <p className="text-sm font-semibold text-foreground capitalize">
-                {selectedChild.name.toLowerCase()}
+          <div className="flex items-center gap-3 p-2.5 sm:p-2 bg-muted/30 rounded-2xl border border-border/80">
+            <div className="w-10 h-10 rounded-xl bg-[#ABC270]/25 text-[#5A7224] dark:text-[#ABC270] flex items-center justify-center font-bold text-sm shrink-0">
+              {selectedChild.name.charAt(0).toUpperCase()}
+            </div>
+            <div className="min-w-0 pr-2">
+              <p className="text-sm font-bold text-foreground truncate capitalize">
+                {selectedChild.name}
               </p>
-              <p className="text-xs text-muted-foreground font-medium mt-0.5">
+              <p className="text-xs text-muted-foreground font-medium">
                 {data?.className ? `Class ${data.className} • ` : ""}
-                Adm: {selectedChild.admissionNo}
+                Adm: {selectedChild.admissionNo || "—"}
               </p>
             </div>
-            
-            <div className="flex items-center gap-2 shrink-0">
-              {children.length > 1 && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button className="h-9 px-2.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary transition-colors flex items-center gap-1.5" title="Switch Child">
-                      <User className="h-4 w-4" />
-                      <ChevronDown className="h-3 w-3 opacity-70" />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-48">
-                    {children.map(child => (
-                      <DropdownMenuItem 
-                        key={child.studentId} 
-                        onClick={() => setSelectedChild(child)} 
-                        className={`flex items-center gap-2 cursor-pointer ${selectedChild.studentId === child.studentId ? 'bg-primary/5 font-medium text-primary' : ''}`}
-                      >
-                        <User className="h-4 w-4 opacity-70" />
-                        <span className="capitalize">{child.name.split(" ")[0]}</span>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
 
-              <Link
-                href={`/parent/student/${selectedChild.studentId}`}
-                className="h-9 w-9 rounded-lg bg-background flex items-center justify-center hover:bg-primary hover:text-white transition-colors text-muted-foreground border shadow-sm"
-                title="View Profile"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Link>
-            </div>
+            {children.length > 1 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button className="h-9 px-3 rounded-xl bg-card hover:bg-muted text-foreground border border-border transition-colors flex items-center gap-1.5 text-xs font-bold" title="Switch Student">
+                    <span>Switch</span>
+                    <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52 p-1.5 rounded-xl">
+                  {children.map(child => (
+                    <DropdownMenuItem 
+                      key={child.studentId} 
+                      onClick={() => setSelectedChild(child)} 
+                      className={`flex items-center gap-2.5 p-2 rounded-lg cursor-pointer ${
+                        selectedChild.studentId === child.studentId ? 'bg-primary/10 font-bold text-primary' : ''
+                      }`}
+                    >
+                      <User className="h-4 w-4 opacity-70" />
+                      <span className="capitalize text-xs font-medium">{child.name}</span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+
+            <Link
+              href={`/parent/student/${selectedChild.studentId}`}
+              className="h-9 w-9 rounded-xl bg-card flex items-center justify-center hover:bg-muted text-foreground transition-colors border border-border"
+              title="Full Student Details"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Link>
           </div>
         )}
       </div>
 
-      {/* ── Data Loading State ── */}
       {loadingData ? (
         <div className="flex flex-col items-center justify-center py-20 gap-3">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-sm text-muted-foreground">Loading student data…</p>
+          <p className="text-sm text-muted-foreground font-medium">Loading child information…</p>
         </div>
       ) : data ? (
         <div className="space-y-6">
 
-          {/* ── Today's Attendance Hero ── */}
+          {/* ── 1. Today's Attendance Hero ── */}
           <AttendanceHeroCard status={data.todayStatus} summary={data.attendanceSummary} />
 
-          {/* ── Highlighted Action Cards ── */}
+          {/* ── 2. Two Key Action Cards: Fees & Routine ── */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 
-            {/* Fees — highlighted when dues exist */}
-            <Link href="/parent/fees">
-              <div className={`group relative overflow-hidden rounded-2xl p-5 shadow-md border transition-all cursor-pointer hover:shadow-lg ${
-                data.feeDueAmount > 0
-                  ? "bg-gradient-to-br from-rose-500 to-red-600 text-white border-rose-400/40"
-                  : "bg-gradient-to-br from-emerald-500 to-green-600 text-white border-emerald-400/40"
-              }`}>
-                <div className="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-white/10" />
-                <div className="relative flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-widest text-white/75">Fee Status</p>
-                    <p className="mt-1 text-3xl font-bold">
-                      {data.feeDueAmount > 0 ? `₹${data.feeDueAmount.toLocaleString()}` : "All Clear"}
-                    </p>
-                    <p className="mt-1 text-sm text-white/80">
-                      {data.feeDueAmount > 0 ? "Outstanding payment due" : "No pending dues"}
-                    </p>
-                  </div>
-                  <div className="shrink-0 h-12 w-12 rounded-xl bg-white/20 flex items-center justify-center">
-                    <CreditCard className="h-6 w-6 text-white" />
-                  </div>
+            {/* Fees Card: High contrast & clean button */}
+            <div className="bg-card p-5 rounded-2xl border border-border shadow-xs flex flex-col justify-between">
+              <div className="flex items-start justify-between gap-3 mb-4">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Fees & Dues</span>
+                  <p className="mt-1.5 text-3xl font-extrabold text-foreground">
+                    {data.feeDueAmount > 0 ? `₹${data.feeDueAmount.toLocaleString("en-IN")}` : "All Clear ✓"}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground font-medium">
+                    {data.feeDueAmount > 0 ? "Pending outstanding balance" : "All school fees are paid up to date"}
+                  </p>
                 </div>
-                <div className="relative mt-4 flex items-center justify-between">
-                  <span className={`text-xs font-semibold px-3 py-1 rounded-full ${
-                    data.feeDueAmount > 0 ? "bg-white/20 text-white" : "bg-white/20 text-white"
-                  }`}>
-                    {data.feeDueAmount > 0 ? "Tap to pay / view details" : "Fees up to date ✓"}
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-white/70 group-hover:text-white transition-colors" />
+                <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
+                  data.feeDueAmount > 0 
+                    ? 'bg-[#FDA769]/25 text-[#B84E00] dark:text-[#FDA769]' 
+                    : 'bg-[#ABC270]/25 text-[#5A7224] dark:text-[#ABC270]'
+                }`}>
+                  <CreditCard className="h-5 w-5" />
                 </div>
               </div>
-            </Link>
 
-            {/* Daily Routine — dynamic highlight based on submitted status */}
-            <Link href="/parent/routines">
-              <div className={`group relative overflow-hidden rounded-2xl p-5 shadow-md border transition-all cursor-pointer hover:shadow-lg ${
-                data.todayRoutineSubmitted
-                  ? "bg-gradient-to-br from-emerald-500 to-green-600 text-white border-emerald-400/40"
-                  : "bg-gradient-to-br from-violet-500 to-purple-600 text-white border-violet-400/40"
-              }`}>
-                <div className="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-white/10" />
-                <div className="relative flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-widest text-white/75">Daily Routine</p>
-                    <p className="mt-1 text-3xl font-bold">Today</p>
-                    <p className="mt-1 text-sm text-white/80">
-                      {data.todayRoutineSubmitted ? "Thank you for updating the log" : "Submit your child's routine log"}
-                    </p>
-                  </div>
-                  <div className="shrink-0 h-12 w-12 rounded-xl bg-white/20 flex items-center justify-center">
-                    {data.todayRoutineSubmitted ? (
-                      <CheckCircle2 className="h-6 w-6 text-white" />
-                    ) : (
-                      <ListTodo className="h-6 w-6 text-white" />
-                    )}
-                  </div>
+              <div className="pt-3 border-t border-border/60">
+                <Button 
+                  asChild 
+                  className={`w-full min-h-[42px] font-bold rounded-xl ${
+                    data.feeDueAmount > 0 
+                      ? 'bg-[#5B7527] hover:bg-[#4d6320] text-white dark:bg-[#ABC270] dark:text-[#201A15]' 
+                      : 'border-border text-foreground hover:bg-muted'
+                  }`}
+                  variant={data.feeDueAmount > 0 ? "default" : "outline"}
+                >
+                  <Link href="/parent/fees">
+                    {data.feeDueAmount > 0 ? "Pay Now & View Receipt" : "View Fee History"}
+                    <ChevronRight className="h-4 w-4 ml-1" />
+                  </Link>
+                </Button>
+              </div>
+            </div>
+
+            {/* Daily Routine Card */}
+            <div className="bg-card p-5 rounded-2xl border border-border shadow-xs flex flex-col justify-between">
+              <div className="flex items-start justify-between gap-3 mb-4">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Daily Routine Log</span>
+                  <p className="mt-1.5 text-3xl font-extrabold text-foreground">
+                    {data.todayRoutineSubmitted ? "Completed ✓" : "Pending"}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground font-medium">
+                    {data.todayRoutineSubmitted ? "Today's home prayers & routine logged" : "Submit today's prayers and study log"}
+                  </p>
                 </div>
-                <div className="relative mt-4 flex items-center justify-between">
-                  <span className="text-xs font-semibold px-3 py-1 rounded-full bg-white/20 text-white">
-                    {data.todayRoutineSubmitted ? "Submitted ✓" : "Pending - Tap to submit"}
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-white/70 group-hover:text-white transition-colors" />
+                <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
+                  data.todayRoutineSubmitted 
+                    ? 'bg-[#ABC270]/25 text-[#5A7224] dark:text-[#ABC270]' 
+                    : 'bg-[#FEC868]/30 text-[#855B00] dark:text-[#FEC868]'
+                }`}>
+                  {data.todayRoutineSubmitted ? <CheckCircle2 className="h-5 w-5" /> : <ListTodo className="h-5 w-5" />}
                 </div>
               </div>
-            </Link>
+
+              <div className="pt-3 border-t border-border/60">
+                <Button 
+                  asChild 
+                  className={`w-full min-h-[42px] font-bold rounded-xl ${
+                    !data.todayRoutineSubmitted 
+                      ? 'bg-[#FEC868] hover:bg-[#f0bb5b] text-[#332B25]' 
+                      : 'border-border text-foreground hover:bg-muted'
+                  }`}
+                  variant={!data.todayRoutineSubmitted ? "default" : "outline"}
+                >
+                  <Link href="/parent/routines">
+                    {data.todayRoutineSubmitted ? "View Today's Routine" : "Submit Routine Log"}
+                    <ChevronRight className="h-4 w-4 ml-1" />
+                  </Link>
+                </Button>
+              </div>
+            </div>
 
           </div>
 
-          {/* ── Bottom Grid ── */}
+          {/* ── 3. Bottom Grid: Homework, Results, Notices, Quick Access ── */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
 
             {/* Pending Homework */}
             <SectionCard
-              title="Pending Homework"
-              icon={<BookOpen className="h-4 w-4 text-amber-500" />}
+              title="Assigned Homework"
+              icon={<BookOpen className="h-4 w-4 text-[#5A7224] dark:text-[#ABC270]" />}
               href="/parent/homework"
             >
               {data.pendingHomeworks.length === 0 ? (
-                <div className="text-center py-6">
-                  <CheckCircle2 className="h-8 w-8 text-emerald-400 mx-auto mb-2" />
-                  <p className="text-sm text-muted-foreground">No pending homework. Great job!</p>
+                <div className="text-center py-8">
+                  <CheckCircle2 className="h-8 w-8 text-[#5A7224] dark:text-[#ABC270] mx-auto mb-2 opacity-80" />
+                  <p className="text-sm font-bold text-foreground">No Pending Homework</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">All homework assignments are completed.</p>
                 </div>
               ) : (
-                <div className="divide-y">
+                <div className="divide-y divide-border/60">
                   {data.pendingHomeworks.map((hw: any) => {
                     const dueMs = hw.dueDate?.toMillis ? hw.dueDate.toMillis() : new Date(hw.dueDate).getTime();
                     const daysLeft = Math.ceil((dueMs - Date.now()) / 86400000);
                     return (
-                      <Link key={hw.id} href={`/parent/homework/${hw.id}`} className="flex items-start justify-between gap-3 py-3 hover:bg-muted/40 px-1 rounded transition-colors group">
+                      <Link 
+                        key={hw.id} 
+                        href={`/parent/homework/${hw.id}`} 
+                        className="flex items-start justify-between gap-3 py-3 hover:bg-muted/30 px-2 rounded-xl transition-colors group"
+                      >
                         <div className="min-w-0">
-                          <p className="text-sm font-medium truncate group-hover:text-primary">{hw.title}</p>
-                          <p className="text-xs text-muted-foreground">{hw.subject || ""}</p>
+                          <p className="text-sm font-bold text-foreground truncate group-hover:text-primary">{hw.title}</p>
+                          <p className="text-xs text-muted-foreground font-medium">{hw.subject || "General"}</p>
                         </div>
-                        <span className={`text-xs font-medium whitespace-nowrap px-2 py-0.5 rounded-full ${
-                          daysLeft <= 1 ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
-                          : daysLeft <= 3 ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+                        <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0 ${
+                          daysLeft <= 1 ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400"
+                          : daysLeft <= 3 ? "bg-[#FEC868]/30 text-[#855B00] dark:text-[#FEC868]"
                           : "bg-muted text-muted-foreground"
                         }`}>
-                          {daysLeft === 0 ? "Today" : daysLeft === 1 ? "Tomorrow" : `${daysLeft}d left`}
+                          {daysLeft === 0 ? "Due Today" : daysLeft === 1 ? "Due Tomorrow" : `${daysLeft}d left`}
                         </span>
                       </Link>
                     );
@@ -556,50 +565,53 @@ export default function ParentDashboard() {
               )}
             </SectionCard>
 
-            {/* Latest Result */}
+            {/* Latest Exam Result */}
             <SectionCard
-              title="Latest Exam Result"
-              icon={<Trophy className="h-4 w-4 text-violet-500" />}
+              title="Exam Results"
+              icon={<Trophy className="h-4 w-4 text-[#FDA769]" />}
               href="/parent/results"
             >
               {!data.latestResult ? (
-                <div className="text-center py-6">
-                  <Trophy className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-                  <p className="text-sm text-muted-foreground">No published results yet.</p>
+                <div className="text-center py-8">
+                  <Trophy className="h-8 w-8 text-muted-foreground/40 mx-auto mb-2" />
+                  <p className="text-sm font-bold text-foreground">No Exam Results Yet</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Published exam marks will appear here.</p>
                 </div>
               ) : (() => {
                 const studentId = selectedChild?.studentId || "";
                 const sResult = data.latestResult.result.students[studentId];
                 const isPassed = sResult?.resultStatus === "PASS";
                 return (
-                  <div className={`rounded-lg border-l-4 p-4 ${isPassed ? "border-l-emerald-500 bg-emerald-50 dark:bg-emerald-900/10" : "border-l-red-500 bg-red-50 dark:bg-red-900/10"}`}>
+                  <div className="p-4 rounded-xl border border-border bg-muted/20 space-y-3">
                     <div className="flex justify-between items-start gap-2">
                       <div>
-                        <p className="font-semibold text-sm">{data.latestResult.exam.name}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">
+                        <p className="font-bold text-sm text-foreground">{data.latestResult.exam.name}</p>
+                        <p className="text-xs text-muted-foreground font-medium mt-0.5">
                           {data.latestResult.exam.examType} · {format(data.latestResult.exam.startDate.toDate(), "MMM yyyy")}
                         </p>
                       </div>
-                      <span className={`text-xs font-bold px-3 py-1 rounded-full ${isPassed ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300" : "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300"}`}>
-                        {isPassed ? "PASS" : "FAIL"}
-                      </span>
+                      <Badge className={`border-0 text-xs font-bold px-2.5 py-0.5 rounded-full ${
+                        isPassed 
+                          ? "bg-[#ABC270]/25 text-[#473C33] dark:text-[#ABC270]" 
+                          : "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400"
+                      }`}>
+                        {isPassed ? "PASSED" : "FAILED"}
+                      </Badge>
                     </div>
                     {sResult && (
-                      <div className="mt-3 flex gap-4 text-sm">
-                        <div>
-                          <p className="text-muted-foreground text-xs">Marks</p>
-                          <p className="font-bold">{sResult.obtainedMarks}/{sResult.totalMarks}</p>
+                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border/60 text-center">
+                        <div className="bg-card p-2 rounded-lg border border-border/50">
+                          <p className="text-muted-foreground text-[10px] font-bold uppercase">Marks</p>
+                          <p className="font-extrabold text-sm text-foreground mt-0.5">{sResult.obtainedMarks}/{sResult.totalMarks}</p>
                         </div>
-                        <div>
-                          <p className="text-muted-foreground text-xs">Percentage</p>
-                          <p className="font-bold">{sResult.percentage?.toFixed(1)}%</p>
+                        <div className="bg-card p-2 rounded-lg border border-border/50">
+                          <p className="text-muted-foreground text-[10px] font-bold uppercase">Percentage</p>
+                          <p className="font-extrabold text-sm text-foreground mt-0.5">{sResult.percentage?.toFixed(1)}%</p>
                         </div>
-                        {sResult.grade && (
-                          <div>
-                            <p className="text-muted-foreground text-xs">Grade</p>
-                            <p className="font-bold">{sResult.grade}</p>
-                          </div>
-                        )}
+                        <div className="bg-card p-2 rounded-lg border border-border/50">
+                          <p className="text-muted-foreground text-[10px] font-bold uppercase">Grade</p>
+                          <p className="font-extrabold text-sm text-foreground mt-0.5">{sResult.grade || "—"}</p>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -607,55 +619,53 @@ export default function ParentDashboard() {
               })()}
             </SectionCard>
 
-            {/* Notices - Highlighted lightly */}
-            <div className="rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50/50 dark:bg-sky-900/10 shadow-sm overflow-hidden">
-              <div className="flex items-center justify-between px-5 py-3.5 border-b border-sky-200/60 dark:border-sky-800/60 bg-sky-100 dark:bg-sky-900/40">
-                <div className="flex items-center gap-2 font-bold text-[15px] text-sky-900 dark:text-sky-100">
-                  <Bell className="h-4 w-4 text-sky-600 dark:text-sky-400" /> Notices & Announcements
+            {/* Notices */}
+            <SectionCard
+              title="Notices & Announcements"
+              icon={<Bell className="h-4 w-4 text-[#FDA769]" />}
+            >
+              {data.recentNotices.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground text-sm font-medium">
+                  No new announcements at this time.
                 </div>
-              </div>
-              <div className="p-4">
-                {data.recentNotices.length === 0 ? (
-                  <p className="text-sm text-sky-600/70 dark:text-sky-400/70 text-center py-6">No new notices.</p>
-                ) : (
-                  <div className="divide-y divide-sky-100 dark:divide-sky-800/40">
-                    {data.recentNotices.map(notice => (
-                      <div key={notice.id} className="py-4 px-1 first:pt-1 last:pb-1">
-                        <p className="text-base font-bold text-sky-950 dark:text-sky-50 leading-tight">{notice.title}</p>
-                        <p className="text-sm text-sky-800 dark:text-sky-200/90 mt-1.5 leading-relaxed line-clamp-3">{notice.description}</p>
-                        {notice.publishedAt && (
-                          <p className="text-xs font-semibold text-sky-600/80 dark:text-sky-400/80 mt-2.5 flex items-center gap-1.5">
-                            <Clock className="h-3.5 w-3.5" />
-                            {format((notice.publishedAt as any).toDate?.() || new Date(notice.publishedAt as any), "MMM d, yyyy")}
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
+              ) : (
+                <div className="divide-y divide-border/60">
+                  {data.recentNotices.map(notice => (
+                    <div key={notice.id} className="py-3 px-1 first:pt-0 last:pb-0">
+                      <p className="text-sm font-bold text-foreground leading-snug">{notice.title}</p>
+                      <p className="text-xs text-muted-foreground mt-1 line-clamp-2 leading-relaxed">{notice.description}</p>
+                      {notice.publishedAt && (
+                        <p className="text-[11px] font-semibold text-muted-foreground/80 mt-2 flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {format((notice.publishedAt as any).toDate?.() || new Date(notice.publishedAt as any), "MMM d, yyyy")}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </SectionCard>
 
-            {/* Quick Links */}
-            <SectionCard title="Quick Access" icon={<Home className="h-4 w-4 text-slate-500" />}>
-              <div className="grid grid-cols-2 gap-2">
+            {/* Quick Links Menu */}
+            <SectionCard title="Quick Access" icon={<Home className="h-4 w-4 text-muted-foreground" />}>
+              <div className="grid grid-cols-2 gap-2.5">
                 {[
-                  { label: "Attendance", href: "/parent/attendance", icon: <CalendarDays className="h-4 w-4" />, color: "text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20" },
-                  { label: "Fees", href: "/parent/fees", icon: <CreditCard className="h-4 w-4" />, color: "text-rose-600 bg-rose-50 dark:bg-rose-900/20" },
-                  { label: "Homework", href: "/parent/homework", icon: <BookOpen className="h-4 w-4" />, color: "text-amber-600 bg-amber-50 dark:bg-amber-900/20" },
-                  { label: "Results", href: "/parent/results", icon: <Trophy className="h-4 w-4" />, color: "text-violet-600 bg-violet-50 dark:bg-violet-900/20" },
-                  { label: "Routine", href: "/parent/routines", icon: <ListTodo className="h-4 w-4" />, color: "text-sky-600 bg-sky-50 dark:bg-sky-900/20" },
-                  { label: "Leave", href: "/parent/leave", icon: <CalendarDays className="h-4 w-4" />, color: "text-slate-600 bg-slate-100 dark:bg-slate-800" },
+                  { label: "Attendance", href: "/parent/attendance", icon: <CalendarDays className="h-4 w-4" />, color: "text-[#5A7224] dark:text-[#ABC270] bg-[#ABC270]/20" },
+                  { label: "Pay Fees", href: "/parent/fees", icon: <CreditCard className="h-4 w-4" />, color: "text-[#B84E00] dark:text-[#FDA769] bg-[#FDA769]/20" },
+                  { label: "Homework", href: "/parent/homework", icon: <BookOpen className="h-4 w-4" />, color: "text-[#855B00] dark:text-[#FEC868] bg-[#FEC868]/25" },
+                  { label: "Exam Results", href: "/parent/results", icon: <Trophy className="h-4 w-4" />, color: "text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/30" },
+                  { label: "Daily Routine", href: "/parent/routines", icon: <ListTodo className="h-4 w-4" />, color: "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/30" },
+                  { label: "Apply Leave", href: "/parent/leave", icon: <CalendarDays className="h-4 w-4" />, color: "text-slate-600 dark:text-slate-400 bg-muted" },
                 ].map(item => (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted/60 transition-colors group border"
+                    className="flex items-center gap-3 p-3 rounded-xl hover:bg-muted/50 transition-colors border border-border group min-h-[48px]"
                   >
                     <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${item.color}`}>
                       {item.icon}
                     </div>
-                    <span className="text-sm font-medium group-hover:text-primary">{item.label}</span>
+                    <span className="text-xs font-bold text-foreground group-hover:text-primary truncate">{item.label}</span>
                   </Link>
                 ))}
               </div>

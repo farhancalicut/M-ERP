@@ -98,15 +98,15 @@ export default function ParentAttendancePage() {
   const attendancePct = totalDays > 0 ? Math.round((presentDays / totalDays) * 100) : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-5xl mx-auto">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
-            <CalendarDays className="h-6 w-6 text-primary" />
-            Attendance
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
+            <CalendarDays className="h-6 w-6 text-[#ABC270]" />
+            Attendance Register
           </h1>
-          <p className="text-muted-foreground text-sm mt-1">View your child&apos;s daily attendance records.</p>
+          <p className="text-muted-foreground text-sm mt-1 font-medium">View your child&apos;s daily attendance and attendance history.</p>
         </div>
         <ParentStudentSwitcher 
           students={students} 
@@ -117,89 +117,93 @@ export default function ParentAttendancePage() {
 
       {/* Stat Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-        <Card className="col-span-2 sm:col-span-1">
+        <Card className="col-span-2 sm:col-span-1 rounded-2xl border-border bg-card shadow-xs">
           <CardContent className="pt-5 pb-4 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <BarChart2 className="h-3.5 w-3.5" /> Overall
+            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              <BarChart2 className="h-3.5 w-3.5 text-[#ABC270]" /> Overall
             </div>
-            <div className="text-3xl font-extrabold text-primary">{attendancePct}%</div>
-            <p className="text-xs text-muted-foreground mt-1">{totalDays} school days</p>
+            <div className="text-3xl font-extrabold text-[#473C33] dark:text-[#ABC270] tracking-tight">{attendancePct}%</div>
+            <p className="text-xs text-muted-foreground mt-1 font-medium">{totalDays} recorded days</p>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="rounded-2xl border-border bg-card shadow-xs">
           <CardContent className="pt-5 pb-4 px-4">
-            <div className="flex items-center gap-2 text-emerald-600 text-xs mb-1">
-              <CheckCircle2 className="h-3.5 w-3.5" /> Present
+            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#473C33] dark:text-[#ABC270] mb-1">
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#ABC270]" /> Present
             </div>
-            <div className="text-3xl font-extrabold text-emerald-600">{presentDays}</div>
+            <div className="text-3xl font-extrabold text-[#473C33] dark:text-[#ABC270] tracking-tight">{presentDays}</div>
+            <p className="text-xs text-muted-foreground mt-1 font-medium">Days present</p>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="rounded-2xl border-border bg-card shadow-xs">
           <CardContent className="pt-5 pb-4 px-4">
-            <div className="flex items-center gap-2 text-red-600 text-xs mb-1">
-              <XCircle className="h-3.5 w-3.5" /> Absent
+            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#FDA769] mb-1">
+              <XCircle className="h-3.5 w-3.5 text-[#FDA769]" /> Absent
             </div>
-            <div className="text-3xl font-extrabold text-red-600">{absentDays}</div>
+            <div className="text-3xl font-extrabold text-[#FDA769] tracking-tight">{absentDays}</div>
+            <p className="text-xs text-muted-foreground mt-1 font-medium">Days absent</p>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="rounded-2xl border-border bg-card shadow-xs">
           <CardContent className="pt-5 pb-4 px-4">
-            <div className="flex items-center gap-2 text-blue-600 text-xs mb-1">
-              <CalendarOff className="h-3.5 w-3.5" /> Leave
+            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              <CalendarOff className="h-3.5 w-3.5 text-[#FEC868]" /> Leave
             </div>
-            <div className="text-3xl font-extrabold text-blue-600">{leaveDays}</div>
+            <div className="text-3xl font-extrabold text-foreground tracking-tight">{leaveDays}</div>
+            <p className="text-xs text-muted-foreground mt-1 font-medium">Excused leave</p>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="rounded-2xl border-border bg-card shadow-xs">
           <CardContent className="pt-5 pb-4 px-4">
-            <div className="flex items-center gap-2 text-amber-600 text-xs mb-1">
-              <Clock className="h-3.5 w-3.5" /> Late
+            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              <Clock className="h-3.5 w-3.5 text-[#FEC868]" /> Late
             </div>
-            <div className="text-3xl font-extrabold text-amber-600">{lateDays}</div>
+            <div className="text-3xl font-extrabold text-foreground tracking-tight">{lateDays}</div>
+            <p className="text-xs text-muted-foreground mt-1 font-medium">Late entries</p>
           </CardContent>
         </Card>
       </div>
 
       {/* History Table */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Attendance History</CardTitle>
+      <Card className="rounded-2xl border-border bg-card shadow-xs overflow-hidden">
+        <CardHeader className="pb-3 border-b border-border/60">
+          <CardTitle className="text-base font-bold text-foreground">Attendance Records</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           {records.length > 0 ? (
-            <div className="overflow-x-auto rounded-md border">
+            <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="hidden sm:table-cell">Remarks</TableHead>
+                  <TableRow className="border-b border-border/80 bg-muted/30">
+                    <TableHead className="font-semibold text-xs uppercase tracking-wider text-muted-foreground pl-6">Date</TableHead>
+                    <TableHead className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">Status</TableHead>
+                    <TableHead className="hidden sm:table-cell font-semibold text-xs uppercase tracking-wider text-muted-foreground pr-6">Remarks</TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody>
+                <TableBody className="divide-y divide-border">
                   {records.map((r, i) => (
-                    <TableRow key={i}>
-                      <TableCell className="whitespace-nowrap">{format(parseISO(r.date), "dd MMM yyyy")}</TableCell>
+                    <TableRow key={i} className="hover:bg-muted/20 transition-colors">
+                      <TableCell className="whitespace-nowrap font-medium text-foreground text-sm pl-6">{format(parseISO(r.date), "dd MMM yyyy")}</TableCell>
                       <TableCell>
-                        <Badge variant={
-                          (r.status === "PRESENT" ? "success" : 
-                           r.status === "ABSENT" ? "destructive" : 
-                           r.status === "LEAVE" ? "secondary" : 
-                           "outline") as any
-                        }>
+                        <Badge className={`text-[11px] font-semibold border-0 ${
+                          r.status === "PRESENT" ? "bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270]" : 
+                          r.status === "ABSENT" ? "bg-[#FDA769]/20 text-[#FDA769]" : 
+                          r.status === "LEAVE" ? "bg-[#FEC868]/30 text-[#473C33] dark:text-[#FEC868]" : 
+                          "bg-muted text-muted-foreground"
+                        }`}>
                           {r.status}
                         </Badge>
                       </TableCell>
-                      <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">{r.remarks}</TableCell>
+                      <TableCell className="hidden sm:table-cell text-sm text-muted-foreground pr-6">{r.remarks}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground border rounded-lg border-dashed">
+            <div className="flex flex-col items-center justify-center py-12 px-4 text-center text-muted-foreground">
               <CalendarDays className="h-10 w-10 mx-auto mb-3 opacity-30" />
-              <p className="text-sm">No attendance records found for this student in the current academic year.</p>
+              <p className="text-sm font-medium">No attendance records found for this student in the current academic year.</p>
             </div>
           )}
         </CardContent>

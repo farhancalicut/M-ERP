@@ -12,8 +12,8 @@ export default function ReportsDashboardPage() {
     <RoleGuard allowedRoles={["MANAGEMENT", "PRINCIPAL"]}>
       <div className="space-y-6 pb-10 max-w-7xl mx-auto">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Reports Hub</h1>
-          <p className="text-muted-foreground">Generate comprehensive analytics and customized reports.</p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#473C33] dark:text-[#F5F3EF]">Reports</h1>
+          <p className="text-muted-foreground text-sm mt-0.5">Download attendance and fee reports for your madrassa.</p>
         </div>
 
         <Tabs defaultValue="attendance" className="w-full">

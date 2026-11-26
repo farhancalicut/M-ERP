@@ -68,16 +68,16 @@ export default function ParentsPage() {
   return (
     <RoleGuard allowedRoles={["MANAGEMENT", "PRINCIPAL"]}>
       <div className="space-y-6 pb-10 max-w-7xl mx-auto">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Parents</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">Manage parent and guardian profiles.</p>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Parents & Guardians</h1>
+            <p className="text-sm text-muted-foreground mt-0.5 font-medium">Manage parent profiles and linked students.</p>
           </div>
           <div className="relative w-full sm:w-72">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search by name or mobile..."
-              className="pl-9"
+              className="pl-10 h-10 rounded-xl border-border bg-card text-sm"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />

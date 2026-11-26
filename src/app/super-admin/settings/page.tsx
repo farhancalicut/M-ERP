@@ -189,72 +189,72 @@ export default function SettingsPage() {
       </div>
 
       <Tabs defaultValue="general" className="w-full">
-        <TabsList className="mb-4">
-          <TabsTrigger value="general" className="flex items-center gap-2">
-            <Settings className="w-4 h-4" /> General
+        <TabsList className="mb-4 bg-muted/40 p-1 rounded-2xl h-11 border border-[#E3DED4] dark:border-border/60">
+          <TabsTrigger value="general" className="flex items-center gap-2 rounded-xl text-xs font-semibold data-[state=active]:bg-[#ABC270] data-[state=active]:text-[#473C33] data-[state=active]:shadow-xs">
+            <Settings className="w-3.5 h-3.5" /> General
           </TabsTrigger>
-          <TabsTrigger value="subscriptions" className="flex items-center gap-2">
-            <CreditCard className="w-4 h-4" /> Subscriptions
+          <TabsTrigger value="subscriptions" className="flex items-center gap-2 rounded-xl text-xs font-semibold data-[state=active]:bg-[#ABC270] data-[state=active]:text-[#473C33] data-[state=active]:shadow-xs">
+            <CreditCard className="w-3.5 h-3.5" /> Subscriptions
           </TabsTrigger>
-          <TabsTrigger value="boards" className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4" /> Boards
+          <TabsTrigger value="boards" className="flex items-center gap-2 rounded-xl text-xs font-semibold data-[state=active]:bg-[#ABC270] data-[state=active]:text-[#473C33] data-[state=active]:shadow-xs">
+            <BookOpen className="w-3.5 h-3.5" /> Boards
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="general" className="space-y-6">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
-            <div className="p-6 border-b border-slate-100 dark:border-slate-800/50 bg-slate-50/50 dark:bg-slate-900/50 flex justify-between items-center">
+          <div className="bg-card border border-[#E3DED4] dark:border-border/60 rounded-2xl shadow-xs overflow-hidden">
+            <div className="p-5 sm:p-6 border-b border-[#E3DED4] dark:border-border/60 bg-muted/20 flex flex-col sm:flex-row justify-between sm:items-center gap-3">
               <div>
-                <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">General Platform Settings</h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Manage global platform identity and defaults for all Madrassas.</p>
+                <h2 className="text-lg font-bold text-[#473C33] dark:text-[#F5F3EF]">System Settings</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">Platform name, support email, and login settings.</p>
               </div>
-              <Button onClick={handleSaveGeneral} disabled={isSavingGeneral} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+              <Button onClick={handleSaveGeneral} disabled={isSavingGeneral} className="bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-semibold rounded-xl h-10 shadow-xs">
                 {isSavingGeneral ? "Saving..." : "Save Settings"}
               </Button>
             </div>
 
-            <div className="p-6 space-y-8">
+            <div className="p-5 sm:p-6 space-y-6">
               {/* Platform Identity */}
               <div className="space-y-4">
-                <h3 className="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Platform Identity</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">App Details</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="platformName" className="text-slate-700 dark:text-slate-300">Platform Name</Label>
-                    <Input id="platformName" value={platformName} onChange={(e) => setPlatformName(e.target.value)} className="bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800" />
-                    <p className="text-xs text-slate-500 dark:text-slate-400">The global name displayed to all users.</p>
+                    <Label htmlFor="platformName" className="text-xs font-semibold text-[#473C33] dark:text-[#F5F3EF]">App Name</Label>
+                    <Input id="platformName" value={platformName} onChange={(e) => setPlatformName(e.target.value)} className="h-10 rounded-xl border-[#E3DED4] dark:border-border/60 focus-visible:ring-[#ABC270]" />
+                    <p className="text-[11px] text-muted-foreground">The name shown on the header for all users.</p>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="supportEmail" className="text-slate-700 dark:text-slate-300">Support Email</Label>
-                    <Input id="supportEmail" type="email" value={supportEmail} onChange={(e) => setSupportEmail(e.target.value)} className="bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800" />
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Contact email shown to Madrassa admins.</p>
+                    <Label htmlFor="supportEmail" className="text-xs font-semibold text-[#473C33] dark:text-[#F5F3EF]">Support Email</Label>
+                    <Input id="supportEmail" type="email" value={supportEmail} onChange={(e) => setSupportEmail(e.target.value)} className="h-10 rounded-xl border-[#E3DED4] dark:border-border/60 focus-visible:ring-[#ABC270]" />
+                    <p className="text-[11px] text-muted-foreground">Help email shown to madrassa admins.</p>
                   </div>
                 </div>
               </div>
 
-              <div className="h-px bg-slate-100 dark:bg-slate-800 w-full"></div>
+              <div className="h-px bg-border/40 w-full"></div>
 
               {/* Onboarding Defaults */}
               <div className="space-y-4">
-                <h3 className="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Onboarding Defaults</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Expiry Rules</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="gracePeriod" className="text-slate-700 dark:text-slate-300">Subscription Grace Period (Days)</Label>
-                    <Input id="gracePeriod" type="number" value={gracePeriod} onChange={(e) => setGracePeriod(e.target.value)} className="bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800" />
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Days allowed to login after subscription expiry.</p>
+                    <Label htmlFor="gracePeriod" className="text-xs font-semibold text-[#473C33] dark:text-[#F5F3EF]">Grace Period (Days)</Label>
+                    <Input id="gracePeriod" type="number" value={gracePeriod} onChange={(e) => setGracePeriod(e.target.value)} className="h-10 rounded-xl border-[#E3DED4] dark:border-border/60 focus-visible:ring-[#ABC270]" />
+                    <p className="text-[11px] text-muted-foreground">Extra days a madrassa can view data after subscription ends.</p>
                   </div>
                 </div>
               </div>
 
-              <div className="h-px bg-slate-100 dark:bg-slate-800 w-full"></div>
+              <div className="h-px bg-border/40 w-full"></div>
 
               {/* System Maintenance */}
               <div className="space-y-4">
-                <h3 className="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">System Maintenance</h3>
+                <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">System Maintenance</h3>
 
-                <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
+                <div className="flex items-center justify-between p-4 bg-muted/20 rounded-2xl border border-[#E3DED4] dark:border-border/60">
                   <div className="space-y-0.5">
-                    <Label className="text-slate-800 dark:text-slate-100 font-semibold text-base">Maintenance Mode</Label>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">
+                    <Label className="text-sm font-bold text-[#473C33] dark:text-[#F5F3EF]">Maintenance Mode</Label>
+                    <p className="text-xs text-muted-foreground">
                       Prevent all non-Super Admin users from logging in.
                     </p>
                   </div>
@@ -262,15 +262,15 @@ export default function SettingsPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="broadcastMsg" className="text-slate-700 dark:text-slate-300">Global Broadcast Message</Label>
+                  <Label htmlFor="broadcastMsg" className="text-xs font-semibold text-[#473C33] dark:text-[#F5F3EF]">Global Broadcast Message</Label>
                   <Textarea
                     id="broadcastMsg"
                     placeholder="E.g., System maintenance scheduled for Friday at midnight..."
                     value={broadcastMsg}
                     onChange={(e) => setBroadcastMsg(e.target.value)}
-                    className="bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 resize-none h-24"
+                    className="rounded-xl border-[#E3DED4] dark:border-border/60 resize-none h-24 focus-visible:ring-[#ABC270]"
                   />
-                  <p className="text-xs text-slate-500 dark:text-slate-400">This message will be displayed as an alert banner across all Madrassa dashboards.</p>
+                  <p className="text-[11px] text-muted-foreground">This message will be displayed as an alert banner across all Madrassa dashboards.</p>
                 </div>
               </div>
 
@@ -279,60 +279,55 @@ export default function SettingsPage() {
         </TabsContent>
 
         <TabsContent value="subscriptions" className="space-y-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
-            <div className="p-6 border-b border-slate-100 dark:border-slate-800/50 flex justify-between items-center bg-slate-50/50 dark:bg-slate-900/50">
+          <div className="bg-card border border-[#E3DED4] dark:border-border/60 rounded-2xl shadow-xs overflow-hidden">
+            <div className="p-5 sm:p-6 border-b border-[#E3DED4] dark:border-border/60 flex flex-col sm:flex-row justify-between sm:items-center gap-3 bg-muted/20">
               <div>
-                <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">Subscription Plans</h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Manage the plans available for Madrassas to subscribe to.</p>
+                <h2 className="text-lg font-bold text-[#473C33] dark:text-[#F5F3EF]">Subscription Plans</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">Manage the plans available for Madrassas to subscribe to.</p>
               </div>
-              <Button onClick={() => handleOpenPlanDialog()} className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm">
+              <Button onClick={() => handleOpenPlanDialog()} className="bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-semibold rounded-xl h-10 shadow-xs self-start sm:self-auto">
                 <Plus className="w-4 h-4 mr-2" />
                 Add New Plan
               </Button>
             </div>
 
-            <div className="p-6">
+            <div className="p-5 sm:p-6">
               {isLoadingPlans ? (
                 <div className="flex justify-center py-8">
-                  <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
+                  <div className="w-6 h-6 border-2 border-[#ABC270] border-t-transparent rounded-full animate-spin"></div>
                 </div>
               ) : plans.length === 0 ? (
-                <div className="text-center py-12 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-lg">
-                  <CreditCard className="w-12 h-12 text-slate-300 mx-auto mb-4 opacity-50" />
-                  <h3 className="text-lg font-medium text-slate-700 dark:text-slate-200">No plans found</h3>
-                  <p className="text-slate-500 dark:text-slate-400 mb-4 mt-1">Get started by creating your first subscription plan.</p>
-                  <Button onClick={() => handleOpenPlanDialog()} variant="outline">Create Plan</Button>
+                <div className="text-center py-12 border-2 border-dashed border-[#E3DED4] dark:border-border/60 rounded-2xl p-6">
+                  <CreditCard className="w-10 h-10 text-muted-foreground/40 mx-auto mb-3" />
+                  <h3 className="text-base font-bold text-[#473C33] dark:text-[#F5F3EF]">No plans found</h3>
+                  <p className="text-xs text-muted-foreground mb-4 mt-1">Get started by creating your first subscription plan.</p>
+                  <Button onClick={() => handleOpenPlanDialog()} variant="outline" className="rounded-xl border-[#E3DED4] font-semibold text-xs">
+                    Create Plan
+                  </Button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {plans.map(plan => (
-                    <div key={plan.id} className="border border-slate-200 dark:border-slate-800 rounded-xl p-6 relative flex flex-col hover:shadow-md transition-shadow hover:border-slate-300 bg-white dark:bg-slate-900">
+                    <div key={plan.id} className="border border-[#E3DED4] dark:border-border/60 rounded-2xl p-5 relative flex flex-col hover:shadow-xs transition-shadow bg-card">
                       <div className="absolute top-4 right-4">
-                        <Button variant="ghost" size="icon" onClick={() => handleOpenPlanDialog(plan)} className="text-slate-400 hover:text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-800">
-                          <Edit2 className="w-4 h-4" />
+                        <Button variant="ghost" size="icon" onClick={() => handleOpenPlanDialog(plan)} className="h-8 w-8 text-muted-foreground hover:bg-[#ABC270]/15 hover:text-[#473C33]">
+                          <Edit2 className="w-3.5 h-3.5" />
                         </Button>
                       </div>
                       <div className="mb-4">
-                        <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                        <h3 className="text-base font-bold text-[#473C33] dark:text-[#F5F3EF] flex items-center gap-2">
                           {plan.name}
-                          {plan.isTrial && <span className="bg-primary/10 text-primary text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wider font-bold border border-primary/20">Trial</span>}
+                          {plan.isTrial && <span className="bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wider font-bold border border-[#ABC270]/30">Trial</span>}
                         </h3>
-                        <div className="text-4xl font-extrabold text-slate-800 dark:text-slate-100 mt-3">
-                          ₹{plan.amount} <span className="text-sm font-semibold text-slate-400 tracking-normal">/ year</span>
+                        <div className="text-3xl font-black text-[#473C33] dark:text-[#F5F3EF] mt-2">
+                          ₹{plan.amount.toLocaleString()}
+                          <span className="text-xs font-normal text-muted-foreground"> / year</span>
                         </div>
                       </div>
 
-                      <div className="space-y-3 mt-6 text-sm flex-1">
-                        <div className="flex justify-between border-b border-slate-100 dark:border-slate-800/50 pb-3">
-                          <span className="text-slate-500 dark:text-slate-400">Student Limit</span>
-                          <span className="font-bold text-slate-700 dark:text-slate-200">{plan.studentLimit}</span>
-                        </div>
-                        {plan.isTrial && (
-                          <div className="flex justify-between border-b border-slate-100 dark:border-slate-800/50 pb-3">
-                            <span className="text-slate-500 dark:text-slate-400">Trial Duration</span>
-                            <span className="font-bold text-slate-700 dark:text-slate-200">{plan.trialDays} days</span>
-                          </div>
-                        )}
+                      <div className="space-y-2 py-3 border-y border-border/40 text-xs text-muted-foreground">
+                        <p>Student limit: <strong className="text-foreground">{plan.studentLimit}</strong></p>
+                        {plan.isTrial && <p>Trial period: <strong className="text-foreground">{plan.trialDays} days</strong></p>}
                       </div>
                     </div>
                   ))}
@@ -343,40 +338,42 @@ export default function SettingsPage() {
         </TabsContent>
 
         <TabsContent value="boards" className="space-y-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
-            <div className="p-6 border-b border-slate-100 dark:border-slate-800/50 flex justify-between items-center bg-slate-50/50 dark:bg-slate-900/50">
+          <div className="bg-card border border-[#E3DED4] dark:border-border/60 rounded-2xl shadow-xs overflow-hidden">
+            <div className="p-5 sm:p-6 border-b border-[#E3DED4] dark:border-border/60 flex flex-col sm:flex-row justify-between sm:items-center gap-3 bg-muted/20">
               <div>
-                <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">Academic Boards</h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Manage the list of recognized educational boards.</p>
+                <h2 className="text-lg font-bold text-[#473C33] dark:text-[#F5F3EF]">Educational Boards</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">Define Islamic education boards (e.g. Samastha, Kanthapuram, SSF) for exams and syllabus.</p>
               </div>
-              <Button onClick={() => handleOpenBoardDialog()} className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm">
+              <Button onClick={() => handleOpenBoardDialog()} className="bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-semibold rounded-xl h-10 shadow-xs self-start sm:self-auto">
                 <Plus className="w-4 h-4 mr-2" />
-                Add New Board
+                Add Board
               </Button>
             </div>
 
-            <div className="p-6">
+            <div className="p-5 sm:p-6">
               {isLoadingBoards ? (
                 <div className="flex justify-center py-8">
-                  <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
+                  <div className="w-6 h-6 border-2 border-[#ABC270] border-t-transparent rounded-full animate-spin"></div>
                 </div>
               ) : boards.length === 0 ? (
-                <div className="text-center py-12 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-lg">
-                  <BookOpen className="w-12 h-12 text-slate-300 mx-auto mb-4 opacity-50" />
-                  <h3 className="text-lg font-medium text-slate-700 dark:text-slate-200">No boards configured</h3>
-                  <p className="text-slate-500 dark:text-slate-400 mb-4 mt-1">Start by adding a board (e.g., AP Samastha).</p>
-                  <Button onClick={() => handleOpenBoardDialog()} variant="outline">Add Board</Button>
+                <div className="text-center py-12 border-2 border-dashed border-[#E3DED4] dark:border-border/60 rounded-2xl p-6">
+                  <BookOpen className="w-10 h-10 text-muted-foreground/40 mx-auto mb-3" />
+                  <h3 className="text-base font-bold text-[#473C33] dark:text-[#F5F3EF]">No educational boards found</h3>
+                  <p className="text-xs text-muted-foreground mb-4 mt-1">Add your first board to classify question papers and madrasa syllabi.</p>
+                  <Button onClick={() => handleOpenBoardDialog()} variant="outline" className="rounded-xl border-[#E3DED4] font-semibold text-xs">
+                    Add Board
+                  </Button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {boards.map(board => (
-                    <div key={board.id} className="border border-slate-200 dark:border-slate-800 rounded-xl p-5 relative flex items-center justify-between hover:border-slate-300 hover:shadow-sm transition-all bg-white dark:bg-slate-900">
+                    <div key={board.id} className="border border-[#E3DED4] dark:border-border/60 rounded-2xl p-4 flex items-center justify-between hover:shadow-xs transition-shadow bg-card">
                       <div>
-                        <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">{board.name}</h3>
-                        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Code: <span className="font-mono text-xs bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-slate-600 dark:text-slate-300">{board.code}</span></p>
+                        <h4 className="font-bold text-sm text-[#473C33] dark:text-[#F5F3EF]">{board.name}</h4>
+                        <p className="text-xs text-muted-foreground mt-0.5">Code: <span className="font-mono">{board.code}</span></p>
                       </div>
-                      <Button variant="ghost" size="icon" onClick={() => handleOpenBoardDialog(board)} className="text-slate-400 hover:text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-800">
-                        <Edit2 className="w-4 h-4" />
+                      <Button variant="ghost" size="icon" onClick={() => handleOpenBoardDialog(board)} className="h-8 w-8 text-muted-foreground hover:bg-[#ABC270]/15 hover:text-[#473C33]">
+                        <Edit2 className="w-3.5 h-3.5" />
                       </Button>
                     </div>
                   ))}

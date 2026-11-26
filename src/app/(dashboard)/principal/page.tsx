@@ -73,15 +73,18 @@ export default function PrincipalDashboard() {
           let routines = 0;
           
           try {
-            const att = await attendanceService.getAttendance(madrassaId, cls.id, todayDate);
+            // Fetch attendance AND routines for each class in parallel (was sequential)
+            const [att, routinesLogs] = await Promise.all([
+              attendanceService.getAttendance(madrassaId, cls.id, todayDate),
+              routineService.getClassRoutineLogs(madrassaId, cls.id, todayDate),
+            ]);
+
             if (att && (att.status === "SUBMITTED" || att.status === "LOCKED")) {
               attSubmitted = true;
               present = att.presentCount;
               absent = att.absentCount;
               total = att.totalStudents || total;
             }
-            
-            const routinesLogs = await routineService.getClassRoutineLogs(madrassaId, cls.id, todayDate);
             routines = routinesLogs.length;
           } catch (err) {
             console.error(`Error loading metrics for class ${cls.id}`, err);
@@ -113,32 +116,32 @@ export default function PrincipalDashboard() {
     <RoleGuard allowedRoles={["SUPER_ADMIN", "MANAGEMENT", "PRINCIPAL"]}>
       <div className="space-y-8 pb-10">
         {/* Header Banner */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-teal-600 via-teal-700 to-emerald-800 p-6 sm:p-8 text-white shadow-lg">
-          <div className="absolute right-0 top-0 -mr-12 -mt-12 h-64 w-64 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+        <div className="relative overflow-hidden rounded-2xl bg-[#473C33] p-6 sm:p-8 text-white shadow-xs border border-[#ABC270]/20">
+          <div className="absolute right-0 top-0 -mr-12 -mt-12 h-64 w-64 rounded-full bg-[#ABC270]/10 blur-2xl pointer-events-none" />
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 relative z-10">
             <div className="space-y-2">
               <div className="flex items-center gap-2">
-                <Badge className="bg-white/20 hover:bg-white/30 text-white border-0 backdrop-blur-md px-3 py-1 text-xs">
-                  <ShieldCheck className="w-3.5 h-3.5 mr-1" />
+                <Badge className="bg-[#ABC270]/20 text-[#FEC868] border-0 px-3 py-1 text-xs font-semibold">
+                  <ShieldCheck className="w-3.5 h-3.5 mr-1 text-[#ABC270]" />
                   Principal Workspace
                 </Badge>
-                <span className="text-xs text-teal-100/80 font-medium">
+                <span className="text-xs text-[#F5F3EF]/70 font-medium">
                   {format(new Date(), "EEEE, MMMM d, yyyy")}
                 </span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
                 Welcome back, {userData?.displayName || "Principal"}
               </h1>
-              <p className="text-teal-100 text-sm max-w-xl">
+              <p className="text-[#F5F3EF]/80 text-sm max-w-xl font-medium">
                 Monitor school operations, approve staff leaves, review class attendance, and manage daily routines efficiently.
               </p>
             </div>
             <Button
-              variant="secondary"
+              variant="outline"
               size="sm"
               onClick={() => loadData(true)}
               disabled={loading}
-              className="bg-white/10 hover:bg-white/20 text-white border-white/20 backdrop-blur-md transition-all gap-2 self-stretch sm:self-auto justify-center"
+              className="bg-white/10 hover:bg-white/20 text-white border-white/20 transition-all gap-2 self-stretch sm:self-auto justify-center rounded-xl h-10 px-4 font-semibold"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
               <span>Refresh Stats</span>
@@ -194,88 +197,101 @@ export default function PrincipalDashboard() {
           <div className="space-y-4 sm:space-y-6">
 
             {/* Academic Hub Card */}
-            <Card className="shadow-sm">
-              <CardHeader>
-                <CardTitle className="text-lg font-semibold flex items-center gap-2">
-                  <ClipboardList className="w-5 h-5 text-blue-500" />
+            <Card className="rounded-2xl border-border bg-card shadow-xs overflow-hidden">
+              <CardHeader className="p-5 pb-3 border-b border-border/60">
+                <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
+                  <ClipboardList className="w-5 h-5 text-[#ABC270]" />
                   Academic Management Hub
                 </CardTitle>
-                <CardDescription className="text-xs">
+                <CardDescription className="text-xs text-muted-foreground font-medium">
                   Manage curriculum, homework, study materials, and exams
                 </CardDescription>
               </CardHeader>
-              <CardContent className="grid grid-cols-2 gap-2 sm:gap-3">
+              <CardContent className="p-5 grid grid-cols-2 gap-3">
                 <Link
                   href="/homework"
-                  className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-2 sm:gap-3 p-2 sm:p-3 border rounded-lg hover:border-primary hover:bg-primary/5 transition-all group"
+                  className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-3 p-3.5 border border-border rounded-xl hover:border-[#ABC270]/60 hover:bg-[#ABC270]/10 transition-all group bg-card"
                 >
-                  <div className="w-10 h-10 shrink-0 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-                    <BookOpen className="w-5 h-5" />
+                  <div className="w-10 h-10 shrink-0 rounded-xl bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] flex items-center justify-center group-hover:scale-105 transition-transform">
+                    <BookOpen className="w-5 h-5 text-[#ABC270]" />
                   </div>
                   <div>
-                    <p className="text-[11px] sm:text-sm font-semibold group-hover:text-primary leading-tight">Homework</p>
-                    <p className="hidden sm:block text-xs text-muted-foreground mt-0.5">Review assignments</p>
+                    <p className="text-xs sm:text-sm font-bold text-foreground group-hover:text-[#473C33] dark:group-hover:text-[#ABC270] leading-tight">Homework</p>
+                    <p className="hidden sm:block text-[11px] text-muted-foreground mt-0.5">Review assignments</p>
                   </div>
                 </Link>
 
                 <Link
                   href="/study-materials"
-                  className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-2 sm:gap-3 p-2 sm:p-3 border rounded-lg hover:border-primary hover:bg-primary/5 transition-all group"
+                  className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-3 p-3.5 border border-border rounded-xl hover:border-[#ABC270]/60 hover:bg-[#ABC270]/10 transition-all group bg-card"
                 >
-                  <div className="w-10 h-10 shrink-0 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-                    <Sparkles className="w-5 h-5" />
+                  <div className="w-10 h-10 shrink-0 rounded-xl bg-[#FEC868]/25 text-[#473C33] dark:text-[#FEC868] flex items-center justify-center group-hover:scale-105 transition-transform">
+                    <Sparkles className="w-5 h-5 text-[#FEC868]" />
                   </div>
                   <div>
-                    <p className="text-[11px] sm:text-sm font-semibold group-hover:text-primary leading-tight">Materials</p>
-                    <p className="hidden sm:block text-xs text-muted-foreground mt-0.5">Syllabus resources</p>
+                    <p className="text-xs sm:text-sm font-bold text-foreground group-hover:text-[#473C33] dark:group-hover:text-[#ABC270] leading-tight">Materials</p>
+                    <p className="hidden sm:block text-[11px] text-muted-foreground mt-0.5">Syllabus resources</p>
                   </div>
                 </Link>
 
                 <Link
                   href="/exams"
-                  className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-2 sm:gap-3 p-2 sm:p-3 border rounded-lg hover:border-primary hover:bg-primary/5 transition-all group"
+                  className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-3 p-3.5 border border-border rounded-xl hover:border-[#ABC270]/60 hover:bg-[#ABC270]/10 transition-all group bg-card"
                 >
-                  <div className="w-10 h-10 shrink-0 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-                    <GraduationCap className="w-5 h-5" />
+                  <div className="w-10 h-10 shrink-0 rounded-xl bg-[#FDA769]/20 text-[#FDA769] flex items-center justify-center group-hover:scale-105 transition-transform">
+                    <GraduationCap className="w-5 h-5 text-[#FDA769]" />
                   </div>
                   <div>
-                    <p className="text-[11px] sm:text-sm font-semibold group-hover:text-primary leading-tight">Exams</p>
-                    <p className="hidden sm:block text-xs text-muted-foreground mt-0.5">Schedules & grades</p>
+                    <p className="text-xs sm:text-sm font-bold text-foreground group-hover:text-[#473C33] dark:group-hover:text-[#ABC270] leading-tight">Examinations</p>
+                    <p className="hidden sm:block text-[11px] text-muted-foreground mt-0.5">Schedules & marks</p>
+                  </div>
+                </Link>
+
+                <Link
+                  href="/attendance"
+                  className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-3 p-3.5 border border-border rounded-xl hover:border-[#ABC270]/60 hover:bg-[#ABC270]/10 transition-all group bg-card"
+                >
+                  <div className="w-10 h-10 shrink-0 rounded-xl bg-[#ABC270]/20 text-[#ABC270] flex items-center justify-center group-hover:scale-105 transition-transform">
+                    <CalendarCheck className="w-5 h-5 text-[#ABC270]" />
+                  </div>
+                  <div>
+                    <p className="text-xs sm:text-sm font-bold text-foreground group-hover:text-[#473C33] dark:group-hover:text-[#ABC270] leading-tight">Attendance</p>
+                    <p className="hidden sm:block text-[11px] text-muted-foreground mt-0.5">Daily institution logs</p>
                   </div>
                 </Link>
 
                 <Link
                   href="/promotion"
-                  className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-2 sm:gap-3 p-2 sm:p-3 border rounded-lg hover:border-primary hover:bg-primary/5 transition-all group"
+                  className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-3 p-3.5 border border-border rounded-xl hover:border-[#ABC270]/60 hover:bg-[#ABC270]/10 transition-all group bg-card"
                 >
-                  <div className="w-10 h-10 shrink-0 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-                    <UserPlus className="w-5 h-5" />
+                  <div className="w-10 h-10 shrink-0 rounded-xl bg-[#FEC868]/25 text-[#473C33] dark:text-[#FEC868] flex items-center justify-center group-hover:scale-105 transition-transform">
+                    <UserPlus className="w-5 h-5 text-[#FEC868]" />
                   </div>
                   <div>
-                    <p className="text-[11px] sm:text-sm font-semibold group-hover:text-primary leading-tight">Promotion</p>
-                    <p className="hidden sm:block text-xs text-muted-foreground mt-0.5">Class batches</p>
+                    <p className="text-xs sm:text-sm font-bold text-foreground group-hover:text-[#473C33] dark:group-hover:text-[#ABC270] leading-tight">Promotion</p>
+                    <p className="hidden sm:block text-[11px] text-muted-foreground mt-0.5">Class batches</p>
                   </div>
                 </Link>
               </CardContent>
             </Card>
 
             {/* Notice Board Widget */}
-            <Card className="shadow-sm">
-              <CardHeader className="flex flex-row items-center justify-between pb-3">
+            <Card className="rounded-2xl border-border bg-card shadow-xs overflow-hidden">
+              <CardHeader className="flex flex-row items-center justify-between p-5 pb-3 border-b border-border/60">
                 <div>
-                  <CardTitle className="text-lg font-semibold flex items-center gap-2">
-                    <BellRing className="w-5 h-5 text-amber-500" />
+                  <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
+                    <BellRing className="w-5 h-5 text-[#FEC868]" />
                     Notice Board
                   </CardTitle>
-                  <CardDescription className="text-xs">Recent institution notices</CardDescription>
+                  <CardDescription className="text-xs text-muted-foreground font-medium">Recent institution notices</CardDescription>
                 </div>
-                <Button variant="outline" size="sm" asChild className="text-xs gap-1">
+                <Button variant="outline" size="sm" asChild className="text-xs font-semibold rounded-xl border-border h-9 px-3 hover:bg-[#ABC270]/15 hover:text-[#473C33] dark:hover:text-[#ABC270]">
                   <Link href="/notices">
                     Post Notice
                   </Link>
                 </Button>
               </CardHeader>
-              <CardContent className="max-h-[350px] overflow-y-auto pr-2">
+              <CardContent className="p-5 max-h-[350px] overflow-y-auto">
                 {userData?.madrassaId && (
                   <NoticeBoardWidget madrassaId={userData.madrassaId} role="PRINCIPAL" />
                 )}
@@ -286,13 +302,13 @@ export default function PrincipalDashboard() {
 
         {/* Full-width Active Classes Overview */}
         <Card className="shadow-sm border-slate-200 dark:border-slate-800">
-          <CardHeader className="bg-slate-50/50 dark:bg-slate-900/50 border-b pb-4">
-            <CardTitle className="text-lg font-semibold flex items-center gap-2">
-              <BookOpen className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+          <CardHeader className="bg-muted/30 border-b border-border/60 p-5 pb-4">
+            <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-[#ABC270]" />
               Active Classes Overview
             </CardTitle>
-            <CardDescription className="text-sm">
-              Real-time daily compliance for attendance and routines across all active classes.
+            <CardDescription className="text-xs text-muted-foreground font-medium">
+              Daily attendance and routine completion across all active classes.
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-6">

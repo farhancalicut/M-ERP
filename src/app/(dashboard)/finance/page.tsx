@@ -1,20 +1,22 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { RoleGuard } from "@/features/auth/components/RoleGuard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FinanceSummaryTab } from "@/features/finance/components/tabs/FinanceSummaryTab";
-import { FeeCollectionTab } from "@/features/finance/components/tabs/FeeCollectionTab";
-import { FeePaymentsTab } from "@/features/finance/components/tabs/FeePaymentsTab";
-import { RecordsTab } from "@/features/finance/components/tabs/RecordsTab";
-import { PayrollTab } from "@/features/finance/components/tabs/PayrollTab";
 import { BarChart2, GraduationCap, Receipt, Wallet, Users } from "lucide-react";
-
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuthStore } from "@/stores/authStore";
 import { useEffect, useState } from "react";
 import { academicYearService } from "@/features/academic/services/academicYearService";
 import { Loader2 } from "lucide-react";
 import { useLazyFeeGenerator } from "@/features/fees/hooks/useLazyFeeGenerator";
+
+// Lazy-load heavy tab components — their JS only downloads when the tab is first viewed.
+const FinanceSummaryTab = dynamic(() => import("@/features/finance/components/tabs/FinanceSummaryTab").then(m => ({ default: m.FinanceSummaryTab })), { loading: () => <div className="py-12 text-center text-sm text-muted-foreground animate-pulse">Loading overview...</div> });
+const FeeCollectionTab = dynamic(() => import("@/features/finance/components/tabs/FeeCollectionTab").then(m => ({ default: m.FeeCollectionTab })), { loading: () => <div className="py-12 text-center text-sm text-muted-foreground animate-pulse">Loading fee collection...</div> });
+const FeePaymentsTab = dynamic(() => import("@/features/finance/components/tabs/FeePaymentsTab").then(m => ({ default: m.FeePaymentsTab })), { loading: () => <div className="py-12 text-center text-sm text-muted-foreground animate-pulse">Loading transactions...</div> });
+const RecordsTab = dynamic(() => import("@/features/finance/components/tabs/RecordsTab").then(m => ({ default: m.RecordsTab })), { loading: () => <div className="py-12 text-center text-sm text-muted-foreground animate-pulse">Loading records...</div> });
+const PayrollTab = dynamic(() => import("@/features/finance/components/tabs/PayrollTab").then(m => ({ default: m.PayrollTab })), { loading: () => <div className="py-12 text-center text-sm text-muted-foreground animate-pulse">Loading payroll...</div> });
 
 export default function FinanceDashboardPage() {
   const { userData, currentAcademicYear, setCurrentAcademicYear } = useAuthStore();

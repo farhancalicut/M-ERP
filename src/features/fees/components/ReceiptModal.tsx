@@ -5,8 +5,11 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { FeePayment } from "@/types/schema";
 import { format } from "date-fns";
-import { Printer, Download, X, ChevronLeft, ChevronRight, Layers } from "lucide-react";
+import { Download, X, ChevronLeft, ChevronRight, Layers, Loader2 } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import { toast } from "sonner";
 
 interface ReceiptModalProps {
   payment: FeePayment | FeePayment[] | null;
@@ -14,9 +17,238 @@ interface ReceiptModalProps {
   onClose: () => void;
 }
 
+export function formatFeeTitle(payment: FeePayment | any): string {
+  if (payment.feeName && payment.feeName.trim()) {
+    return payment.feeName;
+  }
+  if (payment.remarks && payment.remarks.trim()) {
+    return payment.remarks;
+  }
+  const cat = payment.feeCategoryId || "";
+  if (cat === "ADMISSION_FEE_GEN") return "Admission Fee";
+  if (cat === "DONATION") return "Donation";
+  if (cat === "EXPENSE") return "Expense";
+  if (cat.includes("_")) {
+    return cat.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c: string) => c.toUpperCase());
+  }
+  return cat || "Fee";
+}
+
+export function generateReceiptPdf(
+  payments: FeePayment[],
+  studentName?: string,
+  institutionName: string = "Institution"
+) {
+  // A5 portrait format: 148mm wide x 210mm high
+  const doc = new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a5",
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth(); // 148
+  const pageHeight = doc.internal.pageSize.getHeight(); // 210
+
+  payments.forEach((payment, idx) => {
+    if (idx > 0) {
+      doc.addPage();
+    }
+
+    const txType = (payment as any).transactionType || "FEE";
+    const typeLabel =
+      txType === "EXPENSE" ? "EXPENSE VOUCHER" : txType === "DONATION" ? "DONATION RECEIPT" : "FEE RECEIPT";
+
+    const payDate = payment.paymentDate?.toDate
+      ? format(payment.paymentDate.toDate(), "dd MMMM yyyy")
+      : "-";
+
+    const receiptNo = payment.receiptNo || payment.paymentNo || payment.id || "RCT-000000";
+    const feeTitle = formatFeeTitle(payment);
+
+    // 1. Header Banner (Deep Teal Background)
+    doc.setFillColor(15, 118, 110); // #0f766e
+    doc.rect(0, 0, pageWidth, 36, "F");
+
+    // Header Accent Line
+    doc.setFillColor(13, 148, 136); // #0d9488
+    doc.rect(0, 34, pageWidth, 2, "F");
+
+    // Institution Name
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.setTextColor(255, 255, 255);
+    doc.text(institutionName, 12, 15);
+
+    // Subtitle / Voucher Type
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(204, 251, 241); // teal-100
+    doc.text(typeLabel, 12, 22);
+
+    // Receipt Number Pill (top-right)
+    doc.setFillColor(13, 94, 88);
+    doc.roundedRect(pageWidth - 52, 9, 40, 8.5, 2, 2, "F");
+    doc.setFont("courier", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(255, 255, 255);
+    doc.text(receiptNo, pageWidth - 32, 15, { align: "center" });
+
+    // Date right below receipt number
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(204, 251, 241);
+    doc.text(payDate, pageWidth - 12, 24, { align: "right" });
+
+    // 2. Receipt Details Card
+    const currentY = 44;
+    const hasStudent = !!studentName;
+    const cardHeight = hasStudent ? 32 : 24;
+
+    doc.setFillColor(248, 250, 252); // slate-50
+    doc.setDrawColor(226, 232, 240); // slate-200
+    doc.roundedRect(12, currentY, pageWidth - 24, cardHeight, 2.5, 2.5, "FD");
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139); // slate-500
+
+    let textY = currentY + 6.5;
+    if (hasStudent) {
+      doc.text("Student Name:", 16, textY);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(15, 23, 42); // slate-900
+      doc.text(studentName, 42, textY);
+
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(100, 116, 139);
+      textY += 6.5;
+    }
+
+    doc.text("Payment Date:", 16, textY);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(15, 23, 42);
+    doc.text(payDate, 42, textY);
+
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(100, 116, 139);
+    doc.text("Method:", pageWidth - 55, textY);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(15, 23, 42);
+    doc.text((payment.paymentMethod || "").replace("_", " "), pageWidth - 16, textY, { align: "right" });
+
+    textY += 6.5;
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(100, 116, 139);
+    doc.text("Status:", 16, textY);
+    doc.setFont("helvetica", "bold");
+    if (payment.status === "VOID") {
+      doc.setTextColor(220, 38, 38);
+      doc.text("VOIDED", 42, textY);
+    } else {
+      doc.setTextColor(22, 163, 74);
+      doc.text("PAID", 42, textY);
+    }
+
+    // 3. Line Items Table using autoTable
+    const tableStartY = currentY + cardHeight + 6;
+
+    const tableRows = [
+      [
+        "1",
+        feeTitle + (payment.remarks && payment.remarks !== feeTitle ? `\nRemarks: ${payment.remarks}` : ""),
+        (payment.paymentMethod || "").replace("_", " "),
+        `Rs. ${payment.amount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`,
+      ],
+    ];
+
+    autoTable(doc, {
+      startY: tableStartY,
+      margin: { left: 12, right: 12 },
+      head: [["#", "Description / Month", "Method", "Amount"]],
+      body: tableRows,
+      theme: "plain",
+      headStyles: {
+        fillColor: [241, 245, 249],
+        textColor: [51, 65, 85],
+        fontStyle: "bold",
+        fontSize: 8.5,
+        cellPadding: 3,
+      },
+      styles: {
+        fontSize: 8.5,
+        textColor: [30, 41, 59],
+        cellPadding: 3.5,
+        lineColor: [226, 232, 240],
+        lineWidth: 0.2,
+      },
+      columnStyles: {
+        0: { cellWidth: 10, halign: "center" },
+        1: { cellWidth: "auto" },
+        2: { cellWidth: 26, halign: "center" },
+        3: { cellWidth: 32, halign: "right", fontStyle: "bold" },
+      },
+    });
+
+    const finalY = (doc as any).lastAutoTable?.finalY || tableStartY + 25;
+
+    // 4. Amount Summary Box
+    const boxY = finalY + 6;
+    doc.setFillColor(240, 253, 250); // teal-50
+    doc.setDrawColor(204, 251, 241); // teal-100
+    doc.roundedRect(12, boxY, pageWidth - 24, 18, 2.5, 2.5, "FD");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.setTextColor(15, 118, 110);
+    doc.text("AMOUNT PAID", 20, boxY + 11);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(13);
+    doc.setTextColor(15, 118, 110);
+    doc.text(
+      `Rs. ${payment.amount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`,
+      pageWidth - 20,
+      boxY + 11.5,
+      { align: "right" }
+    );
+
+    // 5. Footer & Authenticity Notice
+    const footerY = pageHeight - 20;
+    doc.setDrawColor(226, 232, 240);
+    doc.line(12, footerY - 4, pageWidth - 12, footerY - 4);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(148, 163, 184); // slate-400
+    doc.text(
+      "This is a computer-generated receipt. No signature required.",
+      pageWidth / 2,
+      footerY,
+      { align: "center" }
+    );
+
+    const timeStr = format(new Date(), "dd/MM/yyyy hh:mm a");
+    doc.text(
+      `Issued by ${institutionName} · Downloaded on ${timeStr}`,
+      pageWidth / 2,
+      footerY + 4.5,
+      { align: "center" }
+    );
+
+    if (payments.length > 1) {
+      doc.text(`Page ${idx + 1} of ${payments.length}`, pageWidth / 2, footerY + 9, { align: "center" });
+    }
+  });
+
+  const firstNo = payments[0]?.paymentNo || payments[0]?.receiptNo || "receipt";
+  const filename = payments.length > 1 ? `Receipts_${firstNo}.pdf` : `Receipt_${firstNo}.pdf`;
+  doc.save(filename);
+}
+
 export function ReceiptModal({ payment, studentName, onClose }: ReceiptModalProps) {
-  const { userData, madrassa } = useAuthStore();
+  const { madrassa } = useAuthStore();
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [downloading, setDownloading] = useState(false);
 
   if (!payment) return null;
 
@@ -39,111 +271,37 @@ export function ReceiptModal({ payment, studentName, onClose }: ReceiptModalProp
     : "-";
 
   const institutionName = madrassa?.name || "Institution";
+  const displayFeeName = formatFeeTitle(currentPayment);
 
-  const displayFeeName =
-    (currentPayment as any).feeName || currentPayment.remarks || currentPayment.feeCategoryId || "—";
-
-  // Build printable HTML (supports single or multi-receipts)
-  const receiptHtml = `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="UTF-8" />
-      <title>${typeLabel} - ${currentPayment.paymentNo || currentPayment.receiptNo}</title>
-      <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: 'Segoe UI', Arial, sans-serif; color: #1a1a1a; background: #fff; }
-        .receipt { max-width: 520px; margin: 24px auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; page-break-after: always; }
-        .header { background: linear-gradient(135deg, #0f766e, #0d9488); color: #fff; padding: 20px; display: flex; justify-content: space-between; align-items: flex-start; }
-        .header h2 { font-size: 18px; font-weight: 700; }
-        .header p { font-size: 12px; color: #ccfbf1; margin-top: 4px; }
-        .receipt-no { background: rgba(0,0,0,0.25); padding: 4px 10px; border-radius: 6px; font-family: monospace; font-size: 13px; font-weight: 700; }
-        .body { padding: 20px; }
-        .row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
-        .row span:first-child { color: #6b7280; }
-        .row span:last-child { font-weight: 600; text-align: right; }
-        .amount-box { margin-top: 14px; background: #f0fdfa; border-radius: 10px; padding: 14px; display: flex; justify-content: space-between; align-items: center; }
-        .amount-box span:first-child { font-size: 12px; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: 0.05em; }
-        .amount-box span:last-child { font-size: 24px; font-weight: 800; color: #0f766e; }
-        .note { margin-top: 14px; font-size: 11px; text-align: center; color: #9ca3af; }
-        .status { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 700; }
-        .status-valid { background: #dcfce7; color: #16a34a; }
-        .status-void { background: #fee2e2; color: #dc2626; }
-        @media print {
-          body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-          .receipt { margin: 0 auto 20px auto; border: 1px solid #ccc; }
-        }
-      </style>
-    </head>
-    <body>
-      ${paymentList
-        .map(
-          (p) => `
-        <div class="receipt">
-          <div class="header">
-            <div>
-              <h2>${p.transactionType === "EXPENSE" ? "Expense Record" : p.transactionType === "DONATION" ? "Donation Receipt" : "Fee Receipt"}</h2>
-              <p>${institutionName}</p>
-            </div>
-            <div style="text-align:right">
-              <span class="receipt-no">${p.paymentNo || p.receiptNo || p.id}</span>
-              <p style="font-size:11px;color:#a7f3d0;margin-top:6px">${
-                p.paymentDate?.toDate ? format(p.paymentDate.toDate(), "dd MMMM yyyy") : "-"
-              }</p>
-            </div>
-          </div>
-          <div class="body">
-            ${studentName ? `<div class="row"><span>Student</span><span>${studentName}</span></div>` : ""}
-            <div class="row"><span>Fee / Month</span><span>${(p as any).feeName || p.remarks || p.feeCategoryId || "—"}</span></div>
-            ${(p as any).feeName && p.remarks ? `<div class="row"><span>Remarks</span><span>${p.remarks}</span></div>` : ""}
-            <div class="row"><span>Payment Method</span><span>${(p.paymentMethod || "").replace("_", " ")}</span></div>
-            <div class="row"><span>Date</span><span>${p.paymentDate?.toDate ? format(p.paymentDate.toDate(), "dd MMM yyyy") : "-"}</span></div>
-            <div class="row"><span>Status</span><span class="status ${p.status === "VOID" ? "status-void" : "status-valid"}">${p.status}</span></div>
-            <div class="amount-box">
-              <span>Amount Paid</span>
-              <span>Rs.${p.amount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
-            </div>
-            <p class="note">This is a computer-generated receipt. No signature required.</p>
-          </div>
-        </div>
-      `
-        )
-        .join("")}
-      <script>window.onload = function() { window.print(); }<\/script>
-    </body>
-    </html>
-  `;
-
-  const handlePrint = () => {
-    window.print();
-  };
-
-  const handleDownloadPdf = () => {
-    const win = window.open("", "_blank", "width=640,height=720");
-    if (!win) return;
-    win.document.write(receiptHtml);
-    win.document.close();
+  const handleDownloadPdf = async () => {
+    try {
+      setDownloading(true);
+      generateReceiptPdf(paymentList, studentName, institutionName);
+      toast.success(
+        hasMultiple
+          ? `Downloaded ${paymentList.length} receipts PDF`
+          : `Receipt ${currentPayment.receiptNo || currentPayment.paymentNo} downloaded`
+      );
+    } catch (err: any) {
+      console.error("PDF generation failed:", err);
+      toast.error("Failed to generate PDF receipt. Please try again.");
+    } finally {
+      setDownloading(false);
+    }
   };
 
   return (
     <Dialog open={!!payment} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-[480px] p-0">
-        {/* Print Styles */}
-        <style>{`
-          @media print {
-            body > *:not(.print-receipt) { display: none !important; }
-            .print-receipt { display: block !important; }
-            .no-print { display: none !important; }
-          }
-        `}</style>
-
-        <div className="print-receipt bg-white dark:bg-slate-900 rounded-lg overflow-hidden">
+      <DialogContent className="sm:max-w-[460px] p-0 overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 rounded-lg overflow-hidden">
           {/* Multiple receipts switcher */}
           {hasMultiple && (
-            <div className="no-print bg-slate-100 dark:bg-slate-800 px-4 py-2.5 border-b flex items-center justify-between text-xs">
+            <div className="bg-slate-100 dark:bg-slate-800 px-4 py-2.5 border-b flex items-center justify-between text-xs">
               <div className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
                 <Layers className="h-4 w-4 text-teal-600" />
-                <span>Receipt {activeIdx + 1} of {paymentList.length}</span>
+                <span>
+                  Receipt {activeIdx + 1} of {paymentList.length}
+                </span>
                 <span className="text-muted-foreground font-normal">
                   (Total: Rs.{totalCollectedAll.toLocaleString("en-IN")})
                 </span>
@@ -172,87 +330,98 @@ export function ReceiptModal({ payment, studentName, onClose }: ReceiptModalProp
           )}
 
           {/* Header */}
-          <div className="bg-gradient-to-r from-teal-700 to-teal-600 text-white p-6">
+          <div className="bg-[#473C33] text-white p-5 border-b border-[#ABC270]/30">
             <div className="flex justify-between items-start">
               <div>
-                <h2 className="text-xl font-bold">{typeLabel}</h2>
-                <p className="text-teal-100 text-sm mt-0.5">{institutionName}</p>
+                <h2 className="text-lg font-bold tracking-tight">{typeLabel}</h2>
+                <p className="text-[#FEC868] text-xs mt-0.5 font-medium">{institutionName}</p>
               </div>
               <div className="text-right">
-                <p className="font-mono text-sm font-bold bg-teal-800/50 px-3 py-1 rounded">
+                <p className="font-mono text-xs font-bold bg-[#ABC270]/20 text-[#FEC868] px-2.5 py-1 rounded-lg border border-[#ABC270]/30 inline-block">
                   {currentPayment.receiptNo || currentPayment.paymentNo}
                 </p>
-                <p className="text-teal-200 text-xs mt-1">{payDate}</p>
+                <p className="text-[#F5F3EF]/70 text-[11px] mt-1 font-medium">{payDate}</p>
               </div>
             </div>
           </div>
 
           {/* Body */}
-          <div className="p-6 space-y-3">
+          <div className="p-5 space-y-3 bg-card">
             {studentName && txType === "FEE" && (
-              <div className="flex justify-between items-center py-2 border-b">
-                <span className="text-sm text-muted-foreground font-medium">Student</span>
-                <span className="font-semibold">{studentName}</span>
+              <div className="flex justify-between items-center py-2 border-b border-border text-sm">
+                <span className="text-muted-foreground font-medium">Student</span>
+                <span className="font-semibold text-foreground">{studentName}</span>
               </div>
             )}
             {txType === "DONATION" && currentPayment.remarks && (
-              <div className="flex justify-between items-center py-2 border-b">
-                <span className="text-sm text-muted-foreground font-medium">Donor / Notes</span>
-                <span className="font-semibold text-right max-w-[220px]">{currentPayment.remarks}</span>
+              <div className="flex justify-between items-center py-2 border-b border-border text-sm">
+                <span className="text-muted-foreground font-medium">Donor / Notes</span>
+                <span className="font-semibold text-foreground text-right max-w-[220px]">{currentPayment.remarks}</span>
               </div>
             )}
-            <div className="flex justify-between items-center py-2 border-b">
-              <span className="text-sm text-muted-foreground font-medium">
+            <div className="flex justify-between items-center py-2 border-b border-border text-sm">
+              <span className="text-muted-foreground font-medium">
                 {txType === "EXPENSE" ? "Description" : "Fee / Month"}
               </span>
-              <span className="font-semibold text-right max-w-[220px]">
-                {displayFeeName}
-              </span>
+              <span className="font-semibold text-foreground text-right max-w-[220px]">{displayFeeName}</span>
             </div>
             {(currentPayment as any).feeName && currentPayment.remarks && (
-              <div className="flex justify-between items-center py-2 border-b">
-                <span className="text-sm text-muted-foreground font-medium">Remarks</span>
-                <span className="text-sm font-normal text-right max-w-[220px]">{currentPayment.remarks}</span>
+              <div className="flex justify-between items-center py-2 border-b border-border text-sm">
+                <span className="text-muted-foreground font-medium">Remarks</span>
+                <span className="text-xs font-normal text-muted-foreground text-right max-w-[220px]">
+                  {currentPayment.remarks}
+                </span>
               </div>
             )}
-            <div className="flex justify-between items-center py-2 border-b">
-              <span className="text-sm text-muted-foreground font-medium">Payment Method</span>
-              <span className="font-semibold">{currentPayment.paymentMethod?.replace("_", " ")}</span>
+            <div className="flex justify-between items-center py-2 border-b border-border text-sm">
+              <span className="text-muted-foreground font-medium">Payment Method</span>
+              <span className="font-semibold text-foreground">{(currentPayment.paymentMethod || "").replace("_", " ")}</span>
             </div>
-            <div className="flex justify-between items-center py-2 border-b">
-              <span className="text-sm text-muted-foreground font-medium">Status</span>
+            <div className="flex justify-between items-center py-2 border-b border-border text-sm">
+              <span className="text-muted-foreground font-medium">Status</span>
               <span
-                className={`font-bold text-sm px-2 py-0.5 rounded-full ${
-                  currentPayment.status === "VOID" ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"
+                className={`font-bold text-xs px-2.5 py-0.5 rounded-full ${
+                  currentPayment.status === "VOID"
+                    ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400"
+                    : "bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270]"
                 }`}
               >
-                {currentPayment.status}
+                {currentPayment.status === "ACTIVE" ? "PAID" : currentPayment.status}
               </span>
             </div>
 
             {/* Amount */}
-            <div className="mt-4 bg-muted/50 rounded-xl p-4 flex justify-between items-center">
-              <span className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Amount Paid</span>
-              <span className="text-3xl font-bold text-teal-700 dark:text-teal-400">
+            <div className="mt-4 bg-[#ABC270]/15 border border-[#ABC270]/30 rounded-xl p-4 flex justify-between items-center">
+              <span className="text-xs font-bold text-[#473C33] dark:text-[#ABC270] uppercase tracking-wider">
+                Amount Paid
+              </span>
+              <span className="text-2xl font-black text-[#473C33] dark:text-[#ABC270]">
                 Rs.{currentPayment.amount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
               </span>
             </div>
 
-            <p className="text-xs text-center text-muted-foreground pt-2">
+            <p className="text-[11px] text-center text-muted-foreground pt-1">
               This is a computer-generated receipt. No signature required.
             </p>
           </div>
 
-          {/* Footer */}
-          <div className="no-print flex gap-2 px-6 pb-6 justify-end">
-            <Button variant="outline" onClick={onClose} size="sm">
+          {/* Footer - Only Close and Direct Download PDF (No print button) */}
+          <div className="flex gap-2 px-5 pb-5 justify-end border-t border-border pt-3 bg-muted/20">
+            <Button variant="outline" onClick={onClose} size="sm" className="rounded-xl border-border">
               <X className="h-4 w-4 mr-1" /> Close
             </Button>
-            <Button variant="outline" onClick={handlePrint} size="sm">
-              <Printer className="h-4 w-4 mr-1" /> {hasMultiple ? "Print All" : "Print"}
-            </Button>
-            <Button onClick={handleDownloadPdf} size="sm" className="bg-teal-700 hover:bg-teal-800 text-white">
-              <Download className="h-4 w-4 mr-1" /> {hasMultiple ? "Download All (PDF)" : "Download PDF"}
+            <Button
+              onClick={handleDownloadPdf}
+              disabled={downloading}
+              size="sm"
+              className="bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-bold rounded-xl shadow-xs"
+            >
+              {downloading ? (
+                <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4 mr-1.5" />
+              )}
+              {hasMultiple ? "Download All (PDF)" : "Download PDF"}
             </Button>
           </div>
         </div>

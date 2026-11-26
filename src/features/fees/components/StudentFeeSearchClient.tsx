@@ -130,38 +130,41 @@ function ClassCard({ cls, stats, amount, onClick }: {
   return (
     <button
       onClick={onClick}
-      className="bg-card border rounded-xl p-4 text-left hover:shadow-md hover:border-primary/30 transition-all group w-full"
+      className="bg-card border border-border rounded-2xl p-4 text-left hover:shadow-sm hover:border-[#ABC270] transition-all group w-full min-h-[110px] flex flex-col justify-between"
     >
-      <div className="flex items-start justify-between mb-2">
-        <p className="font-semibold text-sm group-hover:text-primary transition-colors">{cls.name}</p>
+      <div className="flex items-start justify-between w-full mb-2">
+        <p className="font-bold text-sm text-foreground group-hover:text-[#5A7224] dark:group-hover:text-[#ABC270] transition-colors">{cls.name}</p>
         {isComplete ? (
-          <CheckCircle2 className="h-4 w-4 text-green-500 shrink-0" />
+          <CheckCircle2 className="h-4 w-4 text-[#5A7224] dark:text-[#ABC270] shrink-0" />
         ) : stats.due > 0 ? (
-          <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
+          <AlertTriangle className="h-4 w-4 text-[#FDA769] shrink-0" />
         ) : (
           <Clock className="h-4 w-4 text-muted-foreground/30 shrink-0" />
         )}
       </div>
-      {stats.assignedCount > 0 ? (
-        <>
-          <div className="h-1 bg-muted rounded-full overflow-hidden mb-1">
-            <div
-              className={`h-full rounded-full ${isComplete ? "bg-green-500" : "bg-primary"}`}
-              style={{ width: `${stats.rate}%` }}
-            />
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {stats.rate}% · {stats.assignedCount}/{stats.totalStudents} students
-          </p>
-          {stats.due > 0 && (
-            <p className="text-xs font-semibold text-red-500 mt-0.5">
-              Rs.{stats.due.toLocaleString("en-IN")} due
-            </p>
-          )}
-        </>
-      ) : (
-        <p className="text-xs text-muted-foreground">{stats.totalStudents} students · Not yet charged</p>
-      )}
+      <div className="w-full">
+        {stats.assignedCount > 0 ? (
+          <>
+            <div className="h-1.5 bg-muted rounded-full overflow-hidden mb-1.5">
+              <div
+                className={`h-full rounded-full transition-all ${isComplete ? "bg-[#ABC270]" : "bg-[#FEC868]"}`}
+                style={{ width: `${stats.rate}%` }}
+              />
+            </div>
+            <div className="flex justify-between items-center text-xs">
+              <span className="text-muted-foreground font-medium">{stats.rate}% collected</span>
+              <span className="text-muted-foreground font-medium">{stats.assignedCount}/{stats.totalStudents}</span>
+            </div>
+            {stats.due > 0 && (
+              <p className="text-xs font-bold text-red-600 dark:text-red-400 mt-1">
+                Rs.{stats.due.toLocaleString("en-IN")} pending
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="text-xs text-muted-foreground font-medium">{stats.totalStudents} students · Ready</p>
+        )}
+      </div>
     </button>
   );
 }
@@ -435,43 +438,122 @@ export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearc
         {/* Mini stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { label: "Collected", value: `Rs.${tableStats.paid.toLocaleString("en-IN")}`, color: "text-green-600" },
-            { label: "Outstanding", value: `Rs.${tableStats.due.toLocaleString("en-IN")}`, color: "text-red-600" },
-            { label: "Fully Paid", value: `${tableStats.paidCount} / ${filteredTable.length}`, color: "" },
-            { label: "Unpaid / Partial", value: tableStats.unpaidCount.toString(), color: "text-red-600" },
+            { label: "Collected", value: `Rs.${tableStats.paid.toLocaleString("en-IN")}`, color: "text-[#473C33] dark:text-[#ABC270]" },
+            { label: "Outstanding", value: `Rs.${tableStats.due.toLocaleString("en-IN")}`, color: "text-[#FDA769]" },
+            { label: "Fully Paid", value: `${tableStats.paidCount} / ${filteredTable.length}`, color: "text-foreground" },
+            { label: "Unpaid / Partial", value: tableStats.unpaidCount.toString(), color: tableStats.unpaidCount > 0 ? "text-[#FDA769]" : "text-foreground" },
           ].map(s => (
-            <div key={s.label} className="bg-card border rounded-lg p-3">
-              <p className="text-xs text-muted-foreground">{s.label}</p>
-              <p className={`font-bold mt-0.5 ${s.color}`}>{s.value}</p>
+            <div key={s.label} className="bg-card border border-border rounded-2xl p-4 shadow-xs">
+              <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">{s.label}</p>
+              <p className={`font-black text-lg sm:text-xl mt-1 tracking-tight ${s.color}`}>{s.value}</p>
             </div>
           ))}
         </div>
 
         {/* Search */}
         <div className="relative max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input placeholder="Search by name or admission no..."
-            value={nameSearch} onChange={e => setNameSearch(e.target.value)}
-            className="pl-9 h-9 text-sm" />
+          <Search className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
+          <Input 
+            placeholder="Search by student name or admission no..."
+            value={nameSearch} 
+            onChange={e => setNameSearch(e.target.value)}
+            className="pl-10 h-10 rounded-xl border-border bg-card text-sm" 
+          />
         </div>
 
-        {/* Student table */}
-        <Card>
+        {/* Mobile View: Student Fee Cards (hidden on desktop) */}
+        <div className="grid grid-cols-1 gap-3 sm:hidden">
+          {filteredTable.length === 0 ? (
+            <div className="py-10 px-4 text-center text-muted-foreground bg-card rounded-2xl border border-dashed border-border/80">
+              <p className="font-bold text-base text-foreground">No students found</p>
+              <p className="text-xs text-muted-foreground mt-1">Try another search name.</p>
+            </div>
+          ) : (
+            filteredTable.map(s => {
+              const isAllPaid = s.assignedFees.length > 0 && s.totalDue === 0;
+              return (
+                <div key={s.id as string} className="p-4 rounded-2xl border border-border bg-card shadow-2xs space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h4 className="font-bold text-base text-foreground leading-snug">{s.name}</h4>
+                      <p className="font-mono text-xs text-muted-foreground mt-0.5">{s.admissionNo || "—"}</p>
+                    </div>
+                    {statusBadge(s.overallStatus)}
+                  </div>
+
+                  {/* Months breakdown badges */}
+                  <div>
+                    {s.assignedFees.length === 0 ? (
+                      <span className="text-muted-foreground text-xs italic">Not assigned</span>
+                    ) : s.pendingFees.length === 0 ? (
+                      <span className="text-xs text-[#473C33] dark:text-[#ABC270] font-bold flex items-center gap-1 bg-[#ABC270]/20 px-2.5 py-1 rounded-lg w-fit">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#ABC270]" /> All cleared ({s.assignedFees.length} months)
+                      </span>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {s.pendingFees.slice(0, 3).map((pf: AssignedFee) => (
+                          <Badge
+                            key={pf.id}
+                            className="text-[10px] font-bold border-0 bg-[#FDA769]/20 text-[#FDA769] py-0.5 px-2 rounded-lg"
+                          >
+                            {formatFeeMonth(pf)}: Rs.{pf.dueAmount.toLocaleString("en-IN")}
+                          </Badge>
+                        ))}
+                        {s.pendingFees.length > 3 && (
+                          <Badge className="text-[10px] font-bold border border-border bg-muted/60 text-muted-foreground py-0.5 px-2 rounded-lg">
+                            +{s.pendingFees.length - 3} more
+                          </Badge>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Summary & Action */}
+                  <div className="pt-2 border-t border-border/60 flex items-center justify-between">
+                    <div>
+                      <span className="text-[11px] text-muted-foreground font-medium">Pending: </span>
+                      {isAllPaid ? (
+                        <span className="font-bold text-xs text-[#473C33] dark:text-[#ABC270]">Cleared ✓</span>
+                      ) : (
+                        <span className="font-black text-sm text-[#FDA769]">Rs.{s.totalDue.toLocaleString("en-IN")}</span>
+                      )}
+                    </div>
+
+                    {s.totalDue > 0 ? (
+                      <Button
+                        size="sm"
+                        className="rounded-xl bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-bold shadow-xs h-9 px-4 text-xs"
+                        onClick={() => setCollectTarget({ student: s, assignedFees: s.assignedFees })}
+                      >
+                        Collect Fee
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-muted-foreground font-medium">Paid ✓</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop View: Student table */}
+        <Card className="rounded-2xl border-border bg-card shadow-xs overflow-hidden hidden sm:block">
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <Table className="min-w-[700px]">
+              <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>Student</TableHead>
-                    <TableHead>Months / Breakdown</TableHead>
-                    <TableHead className="text-right">Total Fee</TableHead>
-                    <TableHead className="text-right">Paid</TableHead>
-                    <TableHead className="text-right">Due</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
+                  <TableRow className="border-b border-border/80 bg-muted/30">
+                    <TableHead className="pl-6 font-semibold text-xs uppercase tracking-wider text-muted-foreground">Student</TableHead>
+                    <TableHead className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">Months / Breakdown</TableHead>
+                    <TableHead className="text-right font-semibold text-xs uppercase tracking-wider text-muted-foreground">Total Fee</TableHead>
+                    <TableHead className="text-right font-semibold text-xs uppercase tracking-wider text-muted-foreground">Paid</TableHead>
+                    <TableHead className="text-right font-semibold text-xs uppercase tracking-wider text-muted-foreground">Due</TableHead>
+                    <TableHead className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">Status</TableHead>
+                    <TableHead className="text-right font-semibold text-xs uppercase tracking-wider text-muted-foreground pr-6">Action</TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody>
+                <TableBody className="divide-y divide-border">
                   {filteredTable.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">No students found.</TableCell>
@@ -479,67 +561,63 @@ export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearc
                   ) : filteredTable.map(s => {
                     const isAllPaid = s.assignedFees.length > 0 && s.totalDue === 0;
                     return (
-                      <TableRow key={s.id as string}>
-                        <TableCell>
-                          <p className="font-semibold text-sm">{s.name}</p>
-                          <p className="text-xs text-muted-foreground">{s.admissionNo || "—"}</p>
+                      <TableRow key={s.id as string} className="hover:bg-muted/20 transition-colors">
+                        <TableCell className="pl-6">
+                          <p className="font-bold text-sm text-foreground">{s.name}</p>
+                          <p className="text-xs text-muted-foreground font-mono mt-0.5">{s.admissionNo || "—"}</p>
                         </TableCell>
                         <TableCell>
                           {s.assignedFees.length === 0 ? (
                             <span className="text-muted-foreground text-xs italic">Not assigned</span>
                           ) : s.pendingFees.length === 0 ? (
-                            <span className="text-xs text-green-600 dark:text-green-400 font-semibold flex items-center gap-1">
-                              <CheckCircle2 className="w-3.5 h-3.5" /> All cleared ({s.assignedFees.length} mo)
+                            <span className="text-xs text-[#473C33] dark:text-[#ABC270] font-bold flex items-center gap-1">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[#ABC270]" /> All cleared ({s.assignedFees.length} mo)
                             </span>
                           ) : (
                             <div className="flex flex-wrap gap-1 max-w-[280px]">
                               {s.pendingFees.slice(0, 3).map((pf: AssignedFee) => (
                                 <Badge
                                   key={pf.id}
-                                  variant="outline"
-                                  className="text-[10px] font-medium border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 py-0.5 px-1.5"
+                                  className="text-[10px] font-bold border-0 bg-[#FDA769]/20 text-[#FDA769] py-0.5 px-2 rounded-lg"
                                 >
-                                  {formatFeeMonth(pf)}: ₹{pf.dueAmount.toLocaleString("en-IN")}
+                                  {formatFeeMonth(pf)}: Rs.{pf.dueAmount.toLocaleString("en-IN")}
                                 </Badge>
                               ))}
                               {s.pendingFees.length > 3 && (
-                                <Badge
-                                  variant="outline"
-                                  className="text-[10px] font-medium border-slate-300 dark:border-slate-700 text-muted-foreground py-0.5 px-1.5"
-                                >
+                                <Badge className="text-[10px] font-medium border border-border bg-muted text-muted-foreground py-0.5 px-1.5 rounded-lg">
                                   +{s.pendingFees.length - 3} more
                                 </Badge>
                               )}
                             </div>
                           )}
                         </TableCell>
-                        <TableCell className="text-right text-sm">
+                        <TableCell className="text-right text-sm font-medium text-foreground">
                           {s.assignedFees.length > 0 ? `Rs.${s.totalAmount.toLocaleString("en-IN")}` : "—"}
                         </TableCell>
-                        <TableCell className="text-right text-sm text-green-600 dark:text-green-400 font-medium">
+                        <TableCell className="text-right text-sm text-[#473C33] dark:text-[#ABC270] font-semibold">
                           {s.assignedFees.length > 0 ? `Rs.${s.totalPaid.toLocaleString("en-IN")}` : "—"}
                         </TableCell>
-                        <TableCell className="text-right text-sm font-bold">
+                        <TableCell className="text-right text-sm font-black">
                           {isAllPaid ? (
-                            <span className="text-green-600 dark:text-green-400 font-semibold">✓ Cleared</span>
+                            <span className="text-[#473C33] dark:text-[#ABC270] font-bold">✓ Cleared</span>
                           ) : s.assignedFees.length > 0 ? (
-                            <span className="text-red-600 dark:text-red-400">Rs.{s.totalDue.toLocaleString("en-IN")}</span>
+                            <span className="text-[#FDA769]">Rs.{s.totalDue.toLocaleString("en-IN")}</span>
                           ) : (
                             <span className="text-muted-foreground">—</span>
                           )}
                         </TableCell>
                         <TableCell>{statusBadge(s.overallStatus)}</TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-right pr-6">
                           {s.totalDue > 0 ? (
                             <Button
                               size="sm"
-                              className="text-xs h-8"
+                              className="text-xs font-bold h-8 px-3 rounded-xl bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] shadow-xs cursor-pointer"
                               onClick={() => setCollectTarget({ student: s, assignedFees: s.assignedFees })}
                             >
                               Collect
                             </Button>
                           ) : s.assignedFees.length > 0 ? (
-                            <span className="text-xs text-green-600 dark:text-green-400 font-medium mr-2">Paid ✓</span>
+                            <span className="text-xs text-muted-foreground font-medium">Paid ✓</span>
                           ) : null}
                         </TableCell>
                       </TableRow>

@@ -9,10 +9,14 @@ import { ParentStudentSwitcher } from "@/components/shared/ParentStudentSwitcher
 import { DataTable } from "@/components/table/DataTable";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Eye, Download, Sparkles, Loader2 } from "lucide-react";
+import { Eye, Download, Sparkles, Loader2, BookOpen, FileText, Calendar, GraduationCap } from "lucide-react";
 import Link from "next/link";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Student, StudyMaterial, PlatformQuestionPaper } from "@/types/schema";
 import { useAuth } from "@/hooks/useAuth";
+import { toast } from "sonner";
 
 export default function ParentStudyMaterialPage() {
   const { userData, currentAcademicYear, madrassa } = useAuth();
@@ -98,19 +102,19 @@ export default function ParentStudyMaterialPage() {
     {
       header: "Title",
       accessorKey: "title",
-      cell: (row: any) => <div className="font-medium">{row.title}</div>
+      cell: ({ row }: any) => <div className="font-medium">{row.original.title}</div>
     },
     {
       header: "Files",
       accessorKey: "files",
-      cell: (row: any) => row.files?.length || 0
+      cell: ({ row }: any) => row.original.attachments?.length || (row.original as any).files?.length || 0
     },
     {
       header: "Action",
       id: "actions",
-      cell: (row: any) => (
+      cell: ({ row }: any) => (
         <Button variant="outline" size="sm" asChild>
-          <Link href={`/parent/study-materials/` + row.id}>
+          <Link href={`/parent/study-materials/` + row.original.id}>
             <Eye className="mr-2 h-4 w-4" /> View & Download
           </Link>
         </Button>
@@ -118,11 +122,47 @@ export default function ParentStudyMaterialPage() {
     }
   ];
 
+  const handleDownload = async (paper: PlatformQuestionPaper) => {
+    const fileUrl = paper.fileUrl;
+    if (!fileUrl) {
+      toast.error("No file URL available for this question paper.");
+      return;
+    }
+
+    if (fileUrl.includes("console.firebase.google.com")) {
+      toast.error(
+        "Invalid document link: A Firebase Console URL was saved instead of a PDF file. Please update this question paper with an actual PDF file in Super Admin → Question Papers."
+      );
+      return;
+    }
+
+    const title = paper.title || `${paper.subject || "paper"}_${paper.year || ""}`;
+    const sanitizedTitle = title.replace(/[^a-zA-Z0-9_\- ]/g, "").trim() || "question_paper";
+
+    try {
+      const res = await fetch(fileUrl);
+      if (!res.ok) throw new Error("Fetch failed");
+      const blob = await res.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = `${sanitizedTitle}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(blobUrl);
+      toast.success("Download started");
+    } catch {
+      // Fallback: open directly in a new tab
+      window.open(fileUrl, "_blank", "noopener,noreferrer");
+    }
+  };
+
   const qpColumns = [
     {
       header: "Title",
       accessorKey: "title",
-      cell: (row: any) => <div className="font-medium">{row.title}</div>
+      cell: ({ row }: any) => <div className="font-medium">{row.original.title}</div>
     },
     {
       header: "Class Level",
@@ -139,26 +179,48 @@ export default function ParentStudyMaterialPage() {
     {
       header: "Action",
       id: "actions",
-      cell: (row: any) => (
-        <Button variant="outline" size="sm" asChild>
-          <a href={row.fileUrl} target="_blank" rel="noopener noreferrer">
+      cell: ({ row }: any) => {
+        const paper = row.original;
+        return (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!paper.fileUrl}
+            onClick={() => handleDownload(paper)}
+            className="cursor-pointer"
+          >
             <Download className="mr-2 h-4 w-4" /> Download PDF
-          </a>
-        </Button>
-      )
+          </Button>
+        );
+      }
     }
   ];
 
+  // Search states for client filter
+  const [materialSearch, setMaterialSearch] = useState("");
+  const [qpSearch, setQpSearch] = useState("");
+
+  const filteredMaterials = materials.filter(m => 
+    m.title?.toLowerCase().includes(materialSearch.toLowerCase()) || 
+    (m as any).subject?.toLowerCase().includes(materialSearch.toLowerCase())
+  );
+
+  const filteredQp = questionPapers.filter(q => 
+    q.title?.toLowerCase().includes(qpSearch.toLowerCase()) || 
+    q.subject?.toLowerCase().includes(qpSearch.toLowerCase()) ||
+    q.classLevel?.toLowerCase().includes(qpSearch.toLowerCase())
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-5xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
-            <Sparkles className="h-6 w-6 text-primary" />
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
+            <Sparkles className="h-6 w-6 text-[#ABC270]" />
             Learning Resources
           </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            Access study materials and board question papers for your children.
+          <p className="text-muted-foreground text-sm mt-1 font-medium">
+            Study materials and board examination papers for your child.
           </p>
         </div>
         <ParentStudentSwitcher 
@@ -170,60 +232,190 @@ export default function ParentStudyMaterialPage() {
       </div>
 
       <Tabs defaultValue="materials" className="w-full">
-        <TabsList className="mb-4 w-full sm:w-auto">
-          <TabsTrigger value="materials" className="flex-1 sm:flex-none text-xs sm:text-sm">Class Materials</TabsTrigger>
-          <TabsTrigger value="question-papers" className="flex-1 sm:flex-none text-xs sm:text-sm">Board Papers</TabsTrigger>
+        <TabsList className="mb-4 bg-muted/60 p-1 rounded-2xl border border-border w-full sm:w-auto h-auto inline-flex gap-1">
+          <TabsTrigger 
+            value="materials" 
+            className="rounded-xl px-5 py-2.5 text-xs sm:text-sm font-semibold data-[state=active]:bg-[#ABC270] data-[state=active]:text-[#473C33] data-[state=active]:font-bold data-[state=active]:shadow-xs transition-all flex-1 sm:flex-none"
+          >
+            <BookOpen className="w-4 h-4 mr-2" />
+            Class Materials ({materials.length})
+          </TabsTrigger>
+          <TabsTrigger 
+            value="question-papers" 
+            className="rounded-xl px-5 py-2.5 text-xs sm:text-sm font-semibold data-[state=active]:bg-[#ABC270] data-[state=active]:text-[#473C33] data-[state=active]:font-bold data-[state=active]:shadow-xs transition-all flex-1 sm:flex-none"
+          >
+            <FileText className="w-4 h-4 mr-2" />
+            Board Papers ({questionPapers.length})
+          </TabsTrigger>
         </TabsList>
 
         {/* STUDY MATERIALS TAB */}
-        <TabsContent value="materials">
-          <div className="bg-card border rounded-lg overflow-hidden">
-            {students.length === 0 && !loading ? (
-              <div className="p-8 text-center text-muted-foreground">
-                <Sparkles className="h-10 w-10 mx-auto mb-3 opacity-30" />
-                <p className="text-sm">No active students found.</p>
-              </div>
-            ) : loading ? (
-              <div className="py-12 flex flex-col items-center gap-2 text-muted-foreground">
-                <Loader2 className="h-7 w-7 animate-spin text-primary" />
-                <p className="text-sm">Loading class materials...</p>
-              </div>
-            ) : (
-              <DataTable
-                columns={columns as any}
-                data={materials}
-                searchKey="title"
-                hideActions={true}
+        <TabsContent value="materials" className="space-y-4">
+          {materials.length > 0 && (
+            <div className="max-w-md">
+              <Input
+                placeholder="Search materials by title or subject..."
+                value={materialSearch}
+                onChange={e => setMaterialSearch(e.target.value)}
+                className="h-11 rounded-xl border-border bg-card text-sm"
               />
-            )}
-          </div>
+            </div>
+          )}
+
+          {students.length === 0 && !loading ? (
+            <Card className="rounded-2xl border-border bg-card shadow-xs">
+              <CardContent className="p-10 text-center text-muted-foreground">
+                <Sparkles className="h-10 w-10 mx-auto mb-3 opacity-30 text-[#ABC270]" />
+                <p className="font-semibold text-sm">No active student profile selected.</p>
+              </CardContent>
+            </Card>
+          ) : loading ? (
+            <div className="py-16 flex flex-col items-center gap-2 text-muted-foreground">
+              <Loader2 className="h-8 w-8 animate-spin text-[#ABC270]" />
+              <p className="text-sm font-medium">Loading study materials...</p>
+            </div>
+          ) : filteredMaterials.length === 0 ? (
+            <Card className="rounded-2xl border-border bg-card shadow-xs">
+              <CardContent className="p-10 text-center text-muted-foreground">
+                <BookOpen className="h-10 w-10 mx-auto mb-3 opacity-30" />
+                <p className="font-semibold text-base text-foreground">No study materials found</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {materialSearch ? "Try searching with a different term." : "Your teachers have not uploaded any active study materials yet."}
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {filteredMaterials.map((item: any) => {
+                const fileCount = item.attachments?.length || item.files?.length || 0;
+                return (
+                  <Card key={item.id} className="rounded-2xl border-border bg-card shadow-xs hover:border-[#ABC270]/60 transition-all overflow-hidden flex flex-col justify-between">
+                    <CardContent className="p-5 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-[#ABC270]/20 flex items-center justify-center text-[#473C33] dark:text-[#ABC270] shrink-0">
+                            <BookOpen className="w-5 h-5 text-[#ABC270]" />
+                          </div>
+                          <div>
+                            <h3 className="font-bold text-base text-foreground leading-snug line-clamp-2">{item.title}</h3>
+                            {item.subject && (
+                              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mt-0.5">{item.subject}</p>
+                            )}
+                          </div>
+                        </div>
+                        <Badge className="bg-muted text-muted-foreground border-0 text-xs shrink-0 font-medium">
+                          {fileCount} {fileCount === 1 ? "file" : "files"}
+                        </Badge>
+                      </div>
+
+                      {item.description && (
+                        <p className="text-xs text-muted-foreground line-clamp-2 font-medium">{item.description}</p>
+                      )}
+
+                      <div className="pt-2 border-t border-border/60 flex items-center justify-between">
+                        <span className="text-[11px] text-muted-foreground font-medium">Class material</span>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          asChild 
+                          className="rounded-xl border-border h-9 px-4 text-xs font-semibold hover:bg-[#ABC270]/15 hover:text-[#473C33] dark:hover:text-[#ABC270]"
+                        >
+                          <Link href={`/parent/study-materials/${item.id}`}>
+                            <Eye className="mr-1.5 h-3.5 w-3.5" /> View & Download
+                          </Link>
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
         </TabsContent>
 
         {/* QUESTION PAPERS TAB */}
-        <TabsContent value="question-papers">
-          <div className="bg-card border rounded-lg overflow-hidden">
-            {!madrassa?.board ? (
-              <div className="p-8 text-center text-muted-foreground">
-                <p className="text-sm">No educational board is configured for this madrassa.</p>
-              </div>
-            ) : qpLoading ? (
-              <div className="py-12 flex flex-col items-center gap-2 text-muted-foreground">
-                <Loader2 className="h-7 w-7 animate-spin text-primary" />
-                <p className="text-sm">Loading question papers...</p>
-              </div>
-            ) : questionPapers.length === 0 ? (
-              <div className="p-8 text-center text-muted-foreground">
-                <p className="text-sm">No question papers are currently available for your board ({madrassa.board}).</p>
-              </div>
-            ) : (
-              <DataTable
-                columns={qpColumns as any}
-                data={questionPapers}
-                searchKey="title"
-                hideActions={true}
+        <TabsContent value="question-papers" className="space-y-4">
+          {questionPapers.length > 0 && (
+            <div className="max-w-md">
+              <Input
+                placeholder="Search board papers by subject or title..."
+                value={qpSearch}
+                onChange={e => setQpSearch(e.target.value)}
+                className="h-11 rounded-xl border-border bg-card text-sm"
               />
-            )}
-          </div>
+            </div>
+          )}
+
+          {!madrassa?.board ? (
+            <Card className="rounded-2xl border-border bg-card shadow-xs">
+              <CardContent className="p-10 text-center text-muted-foreground">
+                <p className="text-sm font-medium">No educational board is configured for this madrassa.</p>
+              </CardContent>
+            </Card>
+          ) : qpLoading ? (
+            <div className="py-16 flex flex-col items-center gap-2 text-muted-foreground">
+              <Loader2 className="h-8 w-8 animate-spin text-[#ABC270]" />
+              <p className="text-sm font-medium">Loading question papers...</p>
+            </div>
+          ) : filteredQp.length === 0 ? (
+            <Card className="rounded-2xl border-border bg-card shadow-xs">
+              <CardContent className="p-10 text-center text-muted-foreground">
+                <FileText className="h-10 w-10 mx-auto mb-3 opacity-30 text-[#FEC868]" />
+                <p className="font-semibold text-base text-foreground">No question papers found</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {qpSearch ? "No matches for your search." : `No previous board examination papers uploaded yet for ${madrassa.board}.`}
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {filteredQp.map((paper: PlatformQuestionPaper) => (
+                <Card key={paper.id} className="rounded-2xl border-border bg-card shadow-xs hover:border-[#ABC270]/60 transition-all overflow-hidden">
+                  <CardContent className="p-5 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-[#FDA769]/20 flex items-center justify-center text-[#FDA769] shrink-0">
+                          <FileText className="w-5 h-5 text-[#FDA769]" />
+                        </div>
+                        <div>
+                          <h3 className="font-bold text-base text-foreground leading-snug">{paper.title}</h3>
+                          <div className="flex items-center gap-2 flex-wrap mt-1">
+                            {paper.subject && (
+                              <Badge className="bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border-0 text-[11px] font-semibold">
+                                {paper.subject}
+                              </Badge>
+                            )}
+                            {paper.classLevel && (
+                              <Badge variant="outline" className="border-border text-[11px] font-medium text-muted-foreground">
+                                {paper.classLevel}
+                              </Badge>
+                            )}
+                            {paper.year && (
+                              <Badge variant="outline" className="border-border text-[11px] font-medium text-muted-foreground">
+                                Year {paper.year}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-border/60 flex items-center justify-between">
+                      <span className="text-[11px] text-muted-foreground font-medium">Board Exam Paper</span>
+                      <Button
+                        size="sm"
+                        disabled={!paper.fileUrl}
+                        onClick={() => handleDownload(paper)}
+                        className="rounded-xl bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-bold h-9 px-4 text-xs shadow-xs cursor-pointer"
+                      >
+                        <Download className="mr-1.5 h-3.5 w-3.5" /> Download PDF
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
         </TabsContent>
       </Tabs>
     </div>

@@ -44,11 +44,11 @@ export default function ManagementDashboard() {
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-slate-800 dark:text-slate-100">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
               Welcome back, {userData?.displayName || 'Admin'}
             </h1>
-            <p className="text-muted-foreground mt-2 text-slate-500 dark:text-slate-400">
-              Here is an overview of your institution's status for today, {format(new Date(), 'MMMM do, yyyy')}.
+            <p className="text-muted-foreground mt-1 text-sm font-medium">
+              Overview of your institution's status for today, {format(new Date(), 'MMMM do, yyyy')}.
             </p>
           </div>
           <Button 
@@ -56,7 +56,7 @@ export default function ManagementDashboard() {
             size="sm" 
             onClick={() => loadStats(true)} 
             disabled={loading}
-            className="flex items-center gap-2"
+            className="flex items-center gap-2 rounded-xl border-border h-10 px-4 font-semibold"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             Refresh

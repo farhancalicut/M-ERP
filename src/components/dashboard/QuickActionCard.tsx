@@ -15,20 +15,22 @@ interface QuickActionCardProps {
 
 export function QuickActionCard({ title = "Quick Actions", actions }: QuickActionCardProps) {
   return (
-    <Card className="col-span-1 md:col-span-2">
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
+    <Card className="rounded-2xl border-border bg-card shadow-xs overflow-hidden">
+      <CardHeader className="p-5 pb-3 border-b border-border/60">
+        <CardTitle className="text-base font-bold text-foreground">{title}</CardTitle>
       </CardHeader>
-      <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <CardContent className="p-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {actions.map((action, i) => (
           <Button
             key={i}
             variant="outline"
-            className="flex flex-col items-center justify-center h-24 space-y-2 whitespace-normal text-center"
+            className="flex flex-col items-center justify-center h-24 p-3 rounded-2xl border-border bg-card hover:bg-[#ABC270]/15 hover:border-[#ABC270]/60 hover:text-[#473C33] dark:hover:text-[#ABC270] transition-all group shadow-xs cursor-pointer"
             onClick={action.onClick}
           >
-            <action.icon className="h-6 w-6" />
-            <span className="text-xs">{action.label}</span>
+            <div className="w-10 h-10 rounded-xl bg-muted/60 group-hover:bg-[#ABC270]/20 flex items-center justify-center mb-1.5 transition-colors">
+              <action.icon className="h-5 w-5 text-muted-foreground group-hover:text-[#ABC270] transition-colors" />
+            </div>
+            <span className="text-xs font-semibold text-foreground group-hover:text-foreground text-center line-clamp-1">{action.label}</span>
           </Button>
         ))}
       </CardContent>

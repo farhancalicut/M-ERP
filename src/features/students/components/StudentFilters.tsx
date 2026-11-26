@@ -3,7 +3,7 @@
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
-import { Search, RotateCcw } from "lucide-react";
+import { Search, RotateCcw, SlidersHorizontal, ChevronDown, ChevronUp } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Class } from "@/types/schema";
 
@@ -16,6 +16,7 @@ export function StudentFilters({ onSearch, classes = [] }: StudentFiltersProps) 
   const [admissionNo, setAdmissionNo] = useState("");
   const [nameSearch, setNameSearch] = useState("");
   const [classId, setClassId] = useState("");
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const handleSearch = () => {
     onSearch({
@@ -44,35 +45,33 @@ export function StudentFilters({ onSearch, classes = [] }: StudentFiltersProps) 
   const hasFilters = Boolean(admissionNo || nameSearch || (classId && classId !== "ALL"));
 
   return (
-    <div className="bg-card border rounded-xl p-3.5 sm:p-4 shadow-xs mb-5">
-      <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-3 items-end">
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Name</label>
+    <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-xs mb-5 space-y-3">
+      {/* Primary quick search row */}
+      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+        <div className="relative flex-1">
+          <Search className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
           <Input 
-            placeholder="Search name..." 
+            placeholder="Search by student name..." 
             value={nameSearch} 
-            onChange={(e) => setNameSearch(e.target.value)} 
-            onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-            className="h-9 rounded-lg text-sm"
+            onChange={(e) => {
+              setNameSearch(e.target.value);
+              // instant filter on name
+              onSearch({
+                ...(admissionNo && { admissionNo }),
+                nameSearch: e.target.value,
+                ...(classId && classId !== "ALL" && { classId }),
+              });
+            }} 
+            className="h-10 pl-10 rounded-xl border-border bg-card text-sm"
           />
         </div>
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Admission No</label>
-          <Input 
-            placeholder="Search admission no..." 
-            value={admissionNo} 
-            onChange={(e) => setAdmissionNo(e.target.value)} 
-            onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-            className="h-9 rounded-lg text-sm"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Class</label>
+
+        <div className="w-full sm:w-48">
           <Select value={classId} onValueChange={handleClassChange}>
-            <SelectTrigger className="h-9 rounded-lg text-sm">
+            <SelectTrigger className="h-10 rounded-xl border-border bg-card text-sm font-medium">
               <SelectValue placeholder="All Classes" />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="rounded-xl border-border bg-card">
               <SelectItem value="ALL">All Classes</SelectItem>
               {classes.map((cls) => (
                 <SelectItem key={cls.id} value={cls.id as string}>
@@ -82,19 +81,50 @@ export function StudentFilters({ onSearch, classes = [] }: StudentFiltersProps) 
             </SelectContent>
           </Select>
         </div>
+
         <div className="flex gap-2">
-          <Button onClick={handleSearch} className="h-9 rounded-lg flex-1 gap-1.5 text-xs font-medium">
-            <Search className="w-3.5 h-3.5" />
-            Search
+          <Button 
+            type="button" 
+            variant="outline" 
+            size="sm"
+            onClick={() => setShowAdvanced(!showAdvanced)} 
+            className="h-10 px-3 rounded-xl border-border text-xs font-semibold flex items-center gap-1.5 hover:bg-muted"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-muted-foreground" />
+            <span>More</span>
+            {showAdvanced ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </Button>
+
           {hasFilters && (
-            <Button onClick={handleReset} variant="outline" className="h-9 rounded-lg gap-1.5 text-xs font-medium">
+            <Button onClick={handleReset} variant="ghost" size="sm" className="h-10 px-3 rounded-xl gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground">
               <RotateCcw className="w-3.5 h-3.5" />
               Reset
             </Button>
           )}
         </div>
       </div>
+
+      {/* Advanced collapsible search (Admission number etc) */}
+      {showAdvanced && (
+        <div className="pt-3 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Admission Number</label>
+            <Input 
+              placeholder="e.g. STU20260033" 
+              value={admissionNo} 
+              onChange={(e) => setAdmissionNo(e.target.value)} 
+              onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+              className="h-10 rounded-xl border-border bg-card text-sm"
+            />
+          </div>
+          <Button 
+            onClick={handleSearch} 
+            className="h-10 rounded-xl gap-1.5 text-xs font-bold bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] shadow-xs cursor-pointer"
+          >
+            <Search className="w-3.5 h-3.5" /> Apply Filters
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

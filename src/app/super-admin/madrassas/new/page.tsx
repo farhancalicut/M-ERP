@@ -129,9 +129,9 @@ export default function NewMadrassaPage() {
       
       const result = await madrassaService.onboardMadrassa(data as any, userData.uid);
       setCredentials(result);
-      toast.success("Madrassa onboarded successfully.");
+      toast.success("Madrassa added successfully.");
     } catch (error: any) {
-      toast.error(error.message || "Failed to onboard madrassa");
+      toast.error(error.message || "Failed to add madrassa");
     } finally {
       setIsSubmitting(false);
     }

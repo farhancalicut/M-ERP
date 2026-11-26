@@ -19,7 +19,7 @@ interface StudentFormProps {
 }
 
 export function StudentForm({ onSubmit, isSubmitting, error }: StudentFormProps) {
-  const { register, handleSubmit, setValue, formState: { errors } } = useForm<StudentAdmissionData>({
+  const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<StudentAdmissionData>({
     resolver: zodResolver(studentAdmissionSchema) as any,
     defaultValues: {
       photoUrl: "",
@@ -58,7 +58,25 @@ export function StudentForm({ onSubmit, isSubmitting, error }: StudentFormProps)
         </FormField>
         
         <FormField label="Blood Group" error={errors.bloodGroup?.message}>
-          <Input {...register("bloodGroup")} />
+          <Select 
+            value={watch("bloodGroup") || ""} 
+            onValueChange={(val) => setValue("bloodGroup", val === "none" ? "" : val, { shouldValidate: true })}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select blood group" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Not Specified</SelectItem>
+              <SelectItem value="A+">A+</SelectItem>
+              <SelectItem value="A-">A-</SelectItem>
+              <SelectItem value="B+">B+</SelectItem>
+              <SelectItem value="B-">B-</SelectItem>
+              <SelectItem value="AB+">AB+</SelectItem>
+              <SelectItem value="AB-">AB-</SelectItem>
+              <SelectItem value="O+">O+</SelectItem>
+              <SelectItem value="O-">O-</SelectItem>
+            </SelectContent>
+          </Select>
         </FormField>
       </FormSection>
 

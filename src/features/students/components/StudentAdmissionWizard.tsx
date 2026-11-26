@@ -21,7 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 interface StudentAdmissionWizardProps {
   onSubmit: (data: StudentAdmissionData) => Promise<void>;
   isSubmitting?: boolean | undefined;
-  error?: string | undefined;
+  error?: { title: string; description: string; actionHint?: string } | string | undefined;
 }
 
 const steps = [
@@ -110,10 +110,14 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
   };
 
   useEffect(() => {
-    if (!searchPhone || searchPhone.length < 10) {
+    const cleanPhone = searchPhone.replace(/[\s-]/g, "");
+    if (!cleanPhone || cleanPhone.length < 10) {
       setFoundParent(null);
       setShowManualForm(false);
       setSearchMessage(null);
+      if (!isParentLocked) {
+        setValue("parentMobile", "");
+      }
       return;
     }
 
@@ -122,26 +126,34 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
       setIsSearchingParent(true);
       setSearchMessage(null);
       try {
-        const parent = await parentService.getParentByMobile(userData.madrassaId, searchPhone);
+        const parent = await parentService.getParentByMobile(userData.madrassaId, cleanPhone);
         if (parent) {
           setFoundParent(parent);
           setShowManualForm(false);
         } else {
           setFoundParent(null);
           setShowManualForm(true);
-          setSearchMessage({ text: "No existing guardian found. Please enter details manually.", type: "info" });
+          setValue("parentMobile", cleanPhone, { shouldValidate: true });
+          setSearchMessage({ 
+            text: `No existing guardian found for ${cleanPhone}. Please enter the remaining details below.`, 
+            type: "info" 
+          });
         }
       } catch (err) {
         setFoundParent(null);
         setShowManualForm(true);
-        setSearchMessage({ text: "Error searching for guardian. You may enter details manually.", type: "error" });
+        setValue("parentMobile", cleanPhone, { shouldValidate: true });
+        setSearchMessage({ 
+          text: "Error searching for guardian. You may enter details manually.", 
+          type: "error" 
+        });
       } finally {
         setIsSearchingParent(false);
       }
     }, 500);
 
     return () => clearTimeout(timer);
-  }, [searchPhone, userData?.madrassaId]);
+  }, [searchPhone, userData?.madrassaId, isParentLocked, setValue]);
 
   useEffect(() => {
     if (userData?.madrassaId) {
@@ -171,6 +183,9 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
         Object.keys(parsed).forEach(key => {
           setValue(key as any, parsed[key]);
         });
+        if (parsed.parentMobile) {
+          setSearchPhone(parsed.parentMobile);
+        }
         toast.info("Draft restored from previous session.");
       } catch (e) {
         console.error("Failed to parse draft", e);
@@ -215,7 +230,7 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
     setFoundParent(null);
     setSearchPhone("");
     setIsParentLocked(false);
-    setShowManualForm(true);
+    setShowManualForm(false);
     setSearchMessage(null);
     setValue("fatherName", "");
     setValue("motherName", "");
@@ -227,19 +242,24 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
   const values = getValues();
 
   return (
-    <div className="bg-card rounded-xl border shadow-sm">
+    <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
       {/* Wizard Header */}
-      <div className="p-6 border-b">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold">Step {currentStep + 1} of 4 — {steps[currentStep]?.title}</h2>
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="sm" type="button" onClick={() => {
+      <div className="p-6 border-b border-border/60 bg-muted/20">
+        <div className="flex items-center justify-between mb-5">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-[#ABC270]">Step {currentStep + 1} of {steps.length}</span>
+            <h2 className="text-xl sm:text-2xl font-bold text-foreground mt-0.5">{steps[currentStep]?.title}</h2>
+          </div>
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="sm" type="button" className="text-xs text-muted-foreground hover:text-destructive rounded-xl h-9" onClick={() => {
               if (confirm("Are you sure you want to clear the form?")) {
                 localStorage.removeItem("student_admission_draft");
                 window.location.reload();
               }
             }}>Clear Draft</Button>
-            <span className="text-sm font-semibold text-muted-foreground">{Math.round(((currentStep) / 3) * 100)}% Completed</span>
+            <span className="text-xs font-bold px-3 py-1 bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] rounded-full">
+              {Math.round(((currentStep) / (steps.length - 1)) * 100)}% Completed
+            </span>
           </div>
         </div>
         
@@ -248,12 +268,12 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
           {steps.map((step, idx) => (
             <div key={step.id} className="flex-1">
               <div 
-                className={`h-2 w-full rounded-full transition-colors duration-300 ${
-                  currentStep >= step.id ? 'bg-primary' : 'bg-secondary'
+                className={`h-2.5 w-full rounded-full transition-all duration-300 ${
+                  currentStep >= step.id ? 'bg-[#ABC270]' : 'bg-muted'
                 }`}
               />
-              <span className={`text-xs mt-2 block text-center font-medium ${
-                currentStep >= step.id ? 'text-primary' : 'text-muted-foreground'
+              <span className={`text-[11px] mt-2 block text-center font-semibold transition-colors ${
+                currentStep >= step.id ? 'text-foreground' : 'text-muted-foreground/60'
               }`}>
                 {step.title}
               </span>
@@ -264,8 +284,34 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
 
       <div className="p-6">
         {error && (
-          <div className="mb-6 p-4 bg-red-50 text-red-600 rounded-lg text-sm font-medium border border-red-100">
-            {error}
+          <div className="mb-6 p-4 bg-red-50/90 dark:bg-red-950/40 text-red-700 dark:text-red-300 rounded-2xl text-sm border border-red-200 dark:border-red-900/50 shadow-xs flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+            <div className="space-y-1 flex-1">
+              {typeof error === "string" ? (
+                <p className="font-semibold">{error}</p>
+              ) : (
+                <>
+                  <p className="font-bold text-base text-red-900 dark:text-red-100">{error.title}</p>
+                  <p className="text-sm text-red-800 dark:text-red-200 leading-relaxed">{error.description}</p>
+                  {error.actionHint && (
+                    <div className="mt-2 pt-2 border-t border-red-200/60 dark:border-red-900/50 flex items-center justify-between gap-3">
+                      <p className="text-xs font-medium text-red-700 dark:text-red-300">
+                        💡 <strong>What you can do:</strong> {error.actionHint}
+                      </p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => window.location.reload()}
+                        className="h-7 px-2.5 rounded-lg text-xs font-semibold bg-white dark:bg-card border-red-300 dark:border-red-800 hover:bg-red-100 text-red-800 dark:text-red-200 shrink-0"
+                      >
+                        Refresh Page
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
           </div>
         )}
         
@@ -311,7 +357,25 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
                   <Input type="date" {...register("dob", { valueAsDate: true })} />
                 </FormField>
                 <FormField label="Blood Group" error={errors.bloodGroup?.message}>
-                  <Input {...register("bloodGroup")} placeholder="e.g. O+, A-, etc." />
+                  <Select 
+                    value={watch("bloodGroup") || ""} 
+                    onValueChange={(val) => setValue("bloodGroup", val === "none" ? "" : val, { shouldValidate: true })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select blood group" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Not Specified</SelectItem>
+                      <SelectItem value="A+">A+</SelectItem>
+                      <SelectItem value="A-">A-</SelectItem>
+                      <SelectItem value="B+">B+</SelectItem>
+                      <SelectItem value="B-">B-</SelectItem>
+                      <SelectItem value="AB+">AB+</SelectItem>
+                      <SelectItem value="AB-">AB-</SelectItem>
+                      <SelectItem value="O+">O+</SelectItem>
+                      <SelectItem value="O-">O-</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </FormField>
                 <FormField label="Identity Mark" error={errors.identityMark?.message}>
                   <Input {...register("identityMark")} placeholder="Any visible identification mark" />
@@ -334,13 +398,21 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
               
               {/* Search Existing Guardian Block */}
               {!isParentLocked && (
-                <div className="p-4 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 mb-8 space-y-4">
-                  <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">Search Existing Guardian</h3>
+                <div className="p-4 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 mb-6 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                      Guardian Mobile Number
+                    </h3>
+                    <span className="text-xs text-muted-foreground">Lookup & Link</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Enter the guardian&apos;s mobile number. If a profile already exists, you can link it directly; otherwise, this number will be automatically populated into the form.
+                  </p>
                   <div className="flex gap-3">
                     <div className="relative flex-1">
                       <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input 
-                        placeholder="Search by Phone Number (e.g. +919876543210)" 
+                        placeholder="Enter 10-digit mobile number (e.g. 9876543210)" 
                         className="pl-9"
                         value={searchPhone}
                         onChange={(e) => setSearchPhone(e.target.value)}
@@ -383,6 +455,17 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
                 </div>
               )}
 
+              {/* Placeholder when user hasn't entered a phone number yet */}
+              {!isParentLocked && !foundParent && !showManualForm && (
+                <div className="text-center py-8 px-4 border border-dashed border-slate-200 dark:border-slate-800 rounded-lg text-muted-foreground bg-slate-50/50 dark:bg-slate-900/30 space-y-1">
+                  <Search className="h-7 w-7 mx-auto text-slate-400 mb-2" />
+                  <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Enter Guardian Mobile Number to Proceed</p>
+                  <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                    We will first check if an existing guardian record is found. If not, the new guardian form will be opened automatically with this number.
+                  </p>
+                </div>
+              )}
+
               {isParentLocked && (
                 <div className="p-4 bg-teal-50 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-900 rounded-lg flex items-center justify-between mb-8">
                    <div>
@@ -393,7 +476,7 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
                      <p className="text-xs text-teal-700 dark:text-teal-300 mt-1">Fields are locked. Edits can be made in the Parents management page.</p>
                    </div>
                    <Button type="button" variant="outline" size="sm" onClick={clearGuardianSearch} className="border-teal-200 text-teal-700 hover:bg-teal-100">
-                     Clear & Enter Manually
+                     Change Guardian / Search Another
                    </Button>
                 </div>
               )}
@@ -401,10 +484,10 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
               {(showManualForm || isParentLocked) && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in slide-in-from-top-4 duration-500">
                   <FormField label="Father's Name" required error={errors.fatherName?.message}>
-                    <Input {...register("fatherName")} readOnly={isParentLocked} className={isParentLocked ? "bg-muted" : ""} />
+                    <Input {...register("fatherName")} readOnly={isParentLocked} className={isParentLocked ? "bg-muted" : ""} placeholder="Father's full name" />
                   </FormField>
                   <FormField label="Mother's Name" required error={errors.motherName?.message}>
-                    <Input {...register("motherName")} readOnly={isParentLocked} className={isParentLocked ? "bg-muted" : ""} />
+                    <Input {...register("motherName")} readOnly={isParentLocked} className={isParentLocked ? "bg-muted" : ""} placeholder="Mother's full name" />
                   </FormField>
                   <FormField label="Guardian Relation" required error={errors.guardianRelation?.message}>
                     <Select value={watch("guardianRelation")} onValueChange={(val) => setValue("guardianRelation", val as any, { shouldValidate: true })}>
@@ -417,14 +500,30 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
                     </Select>
                   </FormField>
                   <FormField label="Parent Mobile" required error={errors.parentMobile?.message}>
-                    <Input type="tel" {...register("parentMobile")} readOnly={isParentLocked} className={isParentLocked ? "bg-muted" : ""} placeholder="e.g. 9876543210" />
+                    <div className="relative">
+                      <Input 
+                        type="tel" 
+                        {...register("parentMobile")} 
+                        readOnly 
+                        className="bg-muted cursor-not-allowed select-none font-medium pr-24" 
+                        placeholder="Populated from mobile search" 
+                      />
+                      <div className="absolute right-2 top-2">
+                        <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-200/80 dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-300/60 dark:border-slate-700">
+                          Non-editable
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground mt-1">
+                      Populated automatically from the search number above.
+                    </p>
                   </FormField>
                   <FormField label="Parent Email" required error={errors.parentEmail?.message}>
                     <Input type="email" {...register("parentEmail")} readOnly={isParentLocked} className={isParentLocked ? "bg-muted" : ""} placeholder="parent@example.com" />
                   </FormField>
                   <div className="md:col-span-2">
                     <FormField label="Permanent Address" required error={errors.address?.message}>
-                      <Textarea {...register("address")} readOnly={isParentLocked} className={`resize-none ${isParentLocked ? "bg-muted" : ""}`} />
+                      <Textarea {...register("address")} readOnly={isParentLocked} className={`resize-none ${isParentLocked ? "bg-muted" : ""}`} placeholder="Full residential address" />
                     </FormField>
                   </div>
                 </div>
