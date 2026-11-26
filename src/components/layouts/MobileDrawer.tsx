@@ -23,10 +23,10 @@ export function MobileDrawer() {
           {madrassa?.logoUrl ? (
             <img src={madrassa.logoUrl} alt="Logo" className="w-8 h-8 object-contain rounded" />
           ) : (
-            <div className="w-8 h-8 bg-primary rounded flex shrink-0 items-center justify-center text-primary-foreground font-bold">M</div>
+            <img src="/logo.png" alt="HikmaERP" className="w-8 h-8 object-contain rounded-lg border border-border" />
           )}
-          <h2 className="text-lg font-bold text-primary truncate" title={madrassa?.name || "M-ERP"}>
-            {madrassa?.name || "M-ERP"}
+          <h2 className="text-lg font-bold text-primary truncate" title={madrassa?.name || "HikmaERP"}>
+            {madrassa?.name || "HikmaERP"}
           </h2>
         </div>
         <nav className="flex-1 overflow-y-auto p-4">

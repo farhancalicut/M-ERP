@@ -13,6 +13,7 @@ import { PendingLeavesWidget } from "@/features/leave/components/PendingLeavesWi
 import { NoticeBoardWidget } from "@/features/notifications/components/NoticeBoardWidget";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
 export default function ManagementDashboard() {
   const { userData } = useAuthStore();
@@ -41,14 +42,19 @@ export default function ManagementDashboard() {
   return (
     <RoleGuard allowedRoles={['SUPER_ADMIN', 'MANAGEMENT']}>
       <div className="space-y-8 pb-10 max-w-7xl mx-auto">
-        {/* Page Header */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              Welcome back, {userData?.displayName || 'Admin'}
-            </h1>
-            <p className="text-muted-foreground mt-1 text-sm font-medium">
-              Overview of your institution's status for today, {format(new Date(), 'MMMM do, yyyy')}.
+        {/* Compact Header */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-card px-4 py-3 sm:px-5 sm:py-3.5 rounded-xl border border-border shadow-xs">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">
+                Welcome back, {userData?.displayName || 'Admin'}
+              </h1>
+              <Badge variant="outline" className="hidden sm:inline-flex bg-primary/10 text-primary border-primary/20 px-2 py-0 text-[11px] font-semibold">
+                Management
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground font-medium">
+              {format(new Date(), 'EEEE, MMMM d, yyyy')} • Institution overview
             </p>
           </div>
           <Button 
@@ -56,10 +62,10 @@ export default function ManagementDashboard() {
             size="sm" 
             onClick={() => loadStats(true)} 
             disabled={loading}
-            className="flex items-center gap-2 rounded-xl border-border h-10 px-4 font-semibold"
+            className="border-border hover:bg-muted text-foreground transition-all gap-1.5 self-stretch sm:self-auto justify-center rounded-lg h-8 px-3 text-xs font-semibold"
           >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
+            <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
           </Button>
         </div>
 

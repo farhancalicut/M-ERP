@@ -15,7 +15,12 @@ import { formatCurrency } from "@/utils/format";
 import { CheckCircle2, Ban, DollarSign, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ProcessSalaryModal } from "@/features/finance/components/ProcessSalaryModal";
+import dynamic from "next/dynamic";
+
+const ProcessSalaryModal = dynamic(
+  () => import("@/features/finance/components/ProcessSalaryModal").then(m => ({ default: m.ProcessSalaryModal })),
+  { ssr: false }
+);
 
 export function PayrollTab() {
   const { userData, currentAcademicYear } = useAuthStore();

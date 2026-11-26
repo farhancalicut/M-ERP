@@ -13,13 +13,13 @@ export function SuperAdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-screen bg-slate-50 dark:bg-slate-950 overflow-hidden">
       {/* Desktop Sidebar */}
-      <div className="hidden md:block h-full">
+      <div className="hidden md:block h-full w-[280px] shrink-0">
         <SuperAdminSidebar />
       </div>
 
       {/* Mobile Sidebar */}
       <Sheet open={isSidebarOpen} onOpenChange={setSidebarOpen}>
-        <SheetContent side="left" className="p-0 w-72 max-w-[85vw] border-none bg-card">
+        <SheetContent side="left" hideCloseButton className="p-0 w-[280px] sm:w-[320px] max-w-[85vw] border-r border-border bg-card">
           <SuperAdminSidebar />
         </SheetContent>
       </Sheet>

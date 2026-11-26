@@ -185,12 +185,14 @@ export default function AttendanceMarkingPage({ params }: { params: { classId: s
 
   if (loading) {
     return (
-      <div className="space-y-6 max-w-7xl mx-auto py-6">
-        <div className="flex items-center gap-3">
-          <Skeleton className="h-9 w-20 rounded-xl" />
-          <Skeleton className="h-9 w-48 rounded-xl" />
+      <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4 max-w-7xl mx-auto py-12">
+        <div className="relative flex items-center justify-center">
+          <div className="w-14 h-14 rounded-full border-4 border-primary/20 border-t-primary animate-spin" />
         </div>
-        <Skeleton className="h-[400px] w-full rounded-xl" />
+        <div className="text-center space-y-1">
+          <p className="font-semibold text-base text-foreground">Loading Class Attendance...</p>
+          <p className="text-xs text-muted-foreground">Fetching student records and daily draft</p>
+        </div>
       </div>
     );
   }

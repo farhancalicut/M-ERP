@@ -52,7 +52,7 @@ function AttendanceHeroCard({ status, summary }: { status: AttendanceStatus; sum
     PRESENT: {
       bg: "bg-[#ABC270]/15 dark:bg-[#ABC270]/10",
       border: "border-[#ABC270]/40",
-      badgeBg: "bg-[#ABC270] text-[#332B25]",
+      badgeBg: "bg-[#ABC270] text-[#473C33]",
       text: "text-[#5A7224] dark:text-[#ABC270]",
       icon: <CheckCircle2 className="h-10 w-10 text-[#5A7224] dark:text-[#ABC270]" />,
       label: "Present in Class Today",
@@ -70,7 +70,7 @@ function AttendanceHeroCard({ status, summary }: { status: AttendanceStatus; sum
     LATE: {
       bg: "bg-[#FEC868]/20 dark:bg-[#FEC868]/10",
       border: "border-[#FEC868]/50",
-      badgeBg: "bg-[#FEC868] text-[#332B25]",
+      badgeBg: "bg-[#FEC868] text-[#473C33]",
       text: "text-[#855B00] dark:text-[#FEC868]",
       icon: <Clock className="h-10 w-10 text-[#FEC868]" />,
       label: "Late Arrival",
@@ -360,32 +360,34 @@ export default function ParentDashboard() {
   return (
     <div className="space-y-6 pb-12 max-w-5xl mx-auto">
 
-      {/* ── Parent Header & Student Switcher ── */}
-      <div className="bg-card p-5 sm:p-6 rounded-2xl border border-border shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            {greeting}
-          </p>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground capitalize mt-0.5">
-            {parentName}
-          </h1>
-          <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1.5 font-medium">
-            <CalendarDays className="h-3.5 w-3.5" /> 
+      {/* ── Compact Parent Header & Student Switcher ── */}
+      <div className="bg-card px-4 py-3 sm:px-5 sm:py-3.5 rounded-xl border border-border shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-2">
+            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground capitalize">
+              {greeting}, {parentName}
+            </h1>
+            <Badge variant="outline" className="hidden sm:inline-flex bg-primary/10 text-primary border-primary/20 px-2 py-0 text-[11px] font-semibold">
+              Parent Portal
+            </Badge>
+          </div>
+          <p className="text-xs text-muted-foreground flex items-center gap-1 font-medium">
+            <CalendarDays className="h-3 w-3" /> 
             {format(new Date(), "EEEE, MMMM d, yyyy")}
           </p>
         </div>
 
         {/* Selected Child Pill / Dropdown */}
         {selectedChild && (
-          <div className="flex items-center gap-3 p-2.5 sm:p-2 bg-muted/30 rounded-2xl border border-border/80">
-            <div className="w-10 h-10 rounded-xl bg-[#ABC270]/25 text-[#5A7224] dark:text-[#ABC270] flex items-center justify-center font-bold text-sm shrink-0">
+          <div className="flex items-center gap-2.5 p-1.5 sm:p-1.5 bg-muted/40 rounded-xl border border-border/80">
+            <div className="w-8 h-8 rounded-lg bg-primary/20 text-primary flex items-center justify-center font-bold text-xs shrink-0">
               {selectedChild.name.charAt(0).toUpperCase()}
             </div>
-            <div className="min-w-0 pr-2">
-              <p className="text-sm font-bold text-foreground truncate capitalize">
+            <div className="min-w-0 pr-1">
+              <p className="text-xs font-bold text-foreground truncate capitalize">
                 {selectedChild.name}
               </p>
-              <p className="text-xs text-muted-foreground font-medium">
+              <p className="text-[11px] text-muted-foreground font-medium">
                 {data?.className ? `Class ${data.className} • ` : ""}
                 Adm: {selectedChild.admissionNo || "—"}
               </p>
@@ -394,9 +396,9 @@ export default function ParentDashboard() {
             {children.length > 1 && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className="h-9 px-3 rounded-xl bg-card hover:bg-muted text-foreground border border-border transition-colors flex items-center gap-1.5 text-xs font-bold" title="Switch Student">
+                  <button className="h-7 px-2 rounded-lg bg-card hover:bg-muted text-foreground border border-border transition-colors flex items-center gap-1 text-[11px] font-bold" title="Switch Student">
                     <span>Switch</span>
-                    <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                    <ChevronDown className="h-3 w-3 opacity-60" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-52 p-1.5 rounded-xl">
@@ -418,10 +420,10 @@ export default function ParentDashboard() {
 
             <Link
               href={`/parent/student/${selectedChild.studentId}`}
-              className="h-9 w-9 rounded-xl bg-card flex items-center justify-center hover:bg-muted text-foreground transition-colors border border-border"
+              className="h-7 w-7 rounded-lg bg-card flex items-center justify-center hover:bg-muted text-foreground transition-colors border border-border"
               title="Full Student Details"
             >
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         )}
@@ -506,7 +508,7 @@ export default function ParentDashboard() {
                   asChild 
                   className={`w-full min-h-[42px] font-bold rounded-xl ${
                     !data.todayRoutineSubmitted 
-                      ? 'bg-[#FEC868] hover:bg-[#f0bb5b] text-[#332B25]' 
+                      ? 'bg-[#FEC868] hover:bg-[#f0bb5b] text-[#473C33]' 
                       : 'border-border text-foreground hover:bg-muted'
                   }`}
                   variant={!data.todayRoutineSubmitted ? "default" : "outline"}

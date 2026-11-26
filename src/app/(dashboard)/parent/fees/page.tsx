@@ -13,7 +13,12 @@ import { useAuthStore } from "@/stores/authStore";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2, CreditCard, History, Loader2, Wallet } from "lucide-react";
 import { format } from "date-fns";
-import { ReceiptModal } from "@/features/fees/components/ReceiptModal";
+import dynamic from "next/dynamic";
+
+const ReceiptModal = dynamic(
+  () => import("@/features/fees/components/ReceiptModal").then(m => ({ default: m.ReceiptModal })),
+  { ssr: false }
+);
 
 function ParentFeesDashboardContent() {
   const { userData, currentAcademicYear, madrassa } = useAuthStore();
@@ -135,11 +140,10 @@ function ParentFeesDashboardContent() {
                     key={sid}
                     type="button"
                     onClick={() => { setActiveStudent(s); loadStudentData(s); }}
-                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 shrink-0 ${
-                      isActive 
-                        ? "bg-[#ABC270] text-[#473C33] shadow-xs font-bold" 
-                        : "text-muted-foreground hover:text-foreground hover:bg-card/60"
-                    }`}
+                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 shrink-0 ${isActive
+                      ? "bg-[#ABC270] text-[#473C33] shadow-xs font-bold"
+                      : "text-muted-foreground hover:text-foreground hover:bg-card/60"
+                      }`}
                   >
                     <span className={`w-2 h-2 rounded-full ${isActive ? "bg-[#473C33]" : "bg-muted-foreground/30"}`} />
                     {s.name}
@@ -179,11 +183,10 @@ function ParentFeesDashboardContent() {
                   <p className="text-xs font-semibold uppercase tracking-wider text-[#473C33] dark:text-[#ABC270]">Paid Amount</p>
                   <p className="font-bold text-lg text-[#473C33] dark:text-[#ABC270] mt-1">Rs.{(feeSummary?.paidAmount || 0).toLocaleString("en-IN")}</p>
                 </div>
-                <div className={`rounded-xl p-3.5 text-center border ${
-                  totalDue > 0 
-                    ? "bg-[#FDA769]/15 border-[#FDA769]/40 text-[#FDA769]" 
-                    : "bg-muted/30 border-border text-muted-foreground"
-                }`}>
+                <div className={`rounded-xl p-3.5 text-center border ${totalDue > 0
+                  ? "bg-[#FDA769]/15 border-[#FDA769]/40 text-[#FDA769]"
+                  : "bg-muted/30 border-border text-muted-foreground"
+                  }`}>
                   <p className={`text-xs font-semibold uppercase tracking-wider ${totalDue > 0 ? "text-[#FDA769]" : "text-muted-foreground"}`}>Pending Due</p>
                   <p className={`font-bold text-lg mt-1 ${totalDue > 0 ? "text-[#FDA769]" : "text-foreground"}`}>
                     Rs.{totalDue.toLocaleString("en-IN")}

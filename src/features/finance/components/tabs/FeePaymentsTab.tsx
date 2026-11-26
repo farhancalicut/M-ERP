@@ -16,9 +16,14 @@ import { Button } from "@/components/ui/button";
 import { MoreHorizontal, Ban, DollarSign, Activity, AlertCircle, Download, Printer, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import dynamic from "next/dynamic";
 import { formatCurrency } from "@/utils/format";
 import { exportUtils } from "@/lib/exportUtils";
-import { ReceiptModal } from "@/features/fees/components/ReceiptModal";
+
+const ReceiptModal = dynamic(
+  () => import("@/features/fees/components/ReceiptModal").then(m => ({ default: m.ReceiptModal })),
+  { ssr: false }
+);
 
 export function FeePaymentsTab() {
   const { userData, currentAcademicYear } = useAuthStore();

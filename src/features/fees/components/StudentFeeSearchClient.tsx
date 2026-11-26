@@ -438,14 +438,14 @@ export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearc
         {/* Mini stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { label: "Collected", value: `Rs.${tableStats.paid.toLocaleString("en-IN")}`, color: "text-[#473C33] dark:text-[#ABC270]" },
-            { label: "Outstanding", value: `Rs.${tableStats.due.toLocaleString("en-IN")}`, color: "text-[#FDA769]" },
+            { label: "Collected", value: `Rs.${tableStats.paid.toLocaleString("en-IN")}`, color: "text-emerald-600 dark:text-emerald-400" },
+            { label: "Outstanding", value: `Rs.${tableStats.due.toLocaleString("en-IN")}`, color: tableStats.due > 0 ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground" },
             { label: "Fully Paid", value: `${tableStats.paidCount} / ${filteredTable.length}`, color: "text-foreground" },
-            { label: "Unpaid / Partial", value: tableStats.unpaidCount.toString(), color: tableStats.unpaidCount > 0 ? "text-[#FDA769]" : "text-foreground" },
+            { label: "Unpaid / Partial", value: tableStats.unpaidCount.toString(), color: tableStats.unpaidCount > 0 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground" },
           ].map(s => (
-            <div key={s.label} className="bg-card border border-border rounded-2xl p-4 shadow-xs">
-              <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">{s.label}</p>
-              <p className={`font-black text-lg sm:text-xl mt-1 tracking-tight ${s.color}`}>{s.value}</p>
+            <div key={s.label} className="bg-card border border-border rounded-xl p-3.5 sm:p-4 shadow-xs">
+              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">{s.label}</p>
+              <p className={`font-bold text-lg sm:text-xl mt-1 tracking-tight ${s.color}`}>{s.value}</p>
             </div>
           ))}
         </div>
@@ -486,21 +486,22 @@ export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearc
                     {s.assignedFees.length === 0 ? (
                       <span className="text-muted-foreground text-xs italic">Not assigned</span>
                     ) : s.pendingFees.length === 0 ? (
-                      <span className="text-xs text-[#473C33] dark:text-[#ABC270] font-bold flex items-center gap-1 bg-[#ABC270]/20 px-2.5 py-1 rounded-lg w-fit">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#ABC270]" /> All cleared ({s.assignedFees.length} months)
+                      <span className="text-xs text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/30 px-2.5 py-1 rounded-lg w-fit border border-emerald-200/60 dark:border-emerald-800/40">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> All cleared ({s.assignedFees.length} months)
                       </span>
                     ) : (
                       <div className="flex flex-wrap gap-1.5">
                         {s.pendingFees.slice(0, 3).map((pf: AssignedFee) => (
                           <Badge
                             key={pf.id}
-                            className="text-[10px] font-bold border-0 bg-[#FDA769]/20 text-[#FDA769] py-0.5 px-2 rounded-lg"
+                            variant="outline"
+                            className="text-[10px] font-semibold bg-rose-50/80 text-rose-700 border-rose-200/80 dark:bg-rose-950/30 dark:text-rose-300 dark:border-rose-900/40 py-0.5 px-2 rounded-md"
                           >
                             {formatFeeMonth(pf)}: Rs.{pf.dueAmount.toLocaleString("en-IN")}
                           </Badge>
                         ))}
                         {s.pendingFees.length > 3 && (
-                          <Badge className="text-[10px] font-bold border border-border bg-muted/60 text-muted-foreground py-0.5 px-2 rounded-lg">
+                          <Badge className="text-[10px] font-medium border border-border bg-muted/60 text-muted-foreground py-0.5 px-2 rounded-md">
                             +{s.pendingFees.length - 3} more
                           </Badge>
                         )}
@@ -513,16 +514,18 @@ export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearc
                     <div>
                       <span className="text-[11px] text-muted-foreground font-medium">Pending: </span>
                       {isAllPaid ? (
-                        <span className="font-bold text-xs text-[#473C33] dark:text-[#ABC270]">Cleared ✓</span>
+                        <span className="font-bold text-xs text-emerald-700 dark:text-emerald-400">Cleared ✓</span>
+                      ) : s.totalDue > 0 ? (
+                        <span className="font-bold text-sm text-rose-600 dark:text-rose-400">Rs.{s.totalDue.toLocaleString("en-IN")}</span>
                       ) : (
-                        <span className="font-black text-sm text-[#FDA769]">Rs.{s.totalDue.toLocaleString("en-IN")}</span>
+                        <span className="font-medium text-xs text-muted-foreground">Rs.0</span>
                       )}
                     </div>
 
                     {s.totalDue > 0 ? (
                       <Button
                         size="sm"
-                        className="rounded-xl bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-bold shadow-xs h-9 px-4 text-xs"
+                        className="rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-xs h-8 px-3.5 text-xs"
                         onClick={() => setCollectTarget({ student: s, assignedFees: s.assignedFees })}
                       >
                         Collect Fee
@@ -570,21 +573,22 @@ export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearc
                           {s.assignedFees.length === 0 ? (
                             <span className="text-muted-foreground text-xs italic">Not assigned</span>
                           ) : s.pendingFees.length === 0 ? (
-                            <span className="text-xs text-[#473C33] dark:text-[#ABC270] font-bold flex items-center gap-1">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-[#ABC270]" /> All cleared ({s.assignedFees.length} mo)
+                            <span className="text-xs text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> All cleared ({s.assignedFees.length} mo)
                             </span>
                           ) : (
                             <div className="flex flex-wrap gap-1 max-w-[280px]">
                               {s.pendingFees.slice(0, 3).map((pf: AssignedFee) => (
                                 <Badge
                                   key={pf.id}
-                                  className="text-[10px] font-bold border-0 bg-[#FDA769]/20 text-[#FDA769] py-0.5 px-2 rounded-lg"
+                                  variant="outline"
+                                  className="text-[10px] font-semibold bg-rose-50/80 text-rose-700 border-rose-200/80 dark:bg-rose-950/30 dark:text-rose-300 dark:border-rose-900/40 py-0.5 px-2 rounded-md"
                                 >
                                   {formatFeeMonth(pf)}: Rs.{pf.dueAmount.toLocaleString("en-IN")}
                                 </Badge>
                               ))}
                               {s.pendingFees.length > 3 && (
-                                <Badge className="text-[10px] font-medium border border-border bg-muted text-muted-foreground py-0.5 px-1.5 rounded-lg">
+                                <Badge className="text-[10px] font-medium border border-border bg-muted text-muted-foreground py-0.5 px-1.5 rounded-md">
                                   +{s.pendingFees.length - 3} more
                                 </Badge>
                               )}
@@ -594,14 +598,14 @@ export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearc
                         <TableCell className="text-right text-sm font-medium text-foreground">
                           {s.assignedFees.length > 0 ? `Rs.${s.totalAmount.toLocaleString("en-IN")}` : "—"}
                         </TableCell>
-                        <TableCell className="text-right text-sm text-[#473C33] dark:text-[#ABC270] font-semibold">
+                        <TableCell className="text-right text-sm text-emerald-700 dark:text-emerald-400 font-semibold">
                           {s.assignedFees.length > 0 ? `Rs.${s.totalPaid.toLocaleString("en-IN")}` : "—"}
                         </TableCell>
-                        <TableCell className="text-right text-sm font-black">
+                        <TableCell className="text-right text-sm font-bold">
                           {isAllPaid ? (
-                            <span className="text-[#473C33] dark:text-[#ABC270] font-bold">✓ Cleared</span>
+                            <span className="text-emerald-700 dark:text-emerald-400 font-bold">✓ Cleared</span>
                           ) : s.assignedFees.length > 0 ? (
-                            <span className="text-[#FDA769]">Rs.{s.totalDue.toLocaleString("en-IN")}</span>
+                            <span className="text-rose-600 dark:text-rose-400">Rs.{s.totalDue.toLocaleString("en-IN")}</span>
                           ) : (
                             <span className="text-muted-foreground">—</span>
                           )}
@@ -611,7 +615,7 @@ export function StudentFeeSearchClient({ classes: classesProp }: StudentFeeSearc
                           {s.totalDue > 0 ? (
                             <Button
                               size="sm"
-                              className="text-xs font-bold h-8 px-3 rounded-xl bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] shadow-xs cursor-pointer"
+                              className="text-xs font-semibold h-8 px-3 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs cursor-pointer"
                               onClick={() => setCollectTarget({ student: s, assignedFees: s.assignedFees })}
                             >
                               Collect

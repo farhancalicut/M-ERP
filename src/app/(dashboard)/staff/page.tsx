@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { MoreHorizontal, Edit, Eye, Loader2 } from "lucide-react";
 import { ConfigureSalaryModal } from "@/features/finance/components/ConfigureSalaryModal";
+import { PageSkeleton } from "@/components/shared/PageSkeleton";
 
 import { classService } from "@/features/academic/services/classService";
 import { salaryService } from "@/features/finance/services/salaryService";
@@ -176,10 +177,7 @@ export default function StaffPage() {
 
       <div className="bg-card text-card-foreground rounded-xl border shadow-sm p-4">
         {loading ? (
-          <div className="h-48 flex flex-col items-center justify-center text-muted-foreground">
-            <Loader2 className="h-8 w-8 animate-spin text-primary mb-2" />
-            <span className="text-sm font-medium">Loading staff members...</span>
-          </div>
+          <PageSkeleton variant="list" />
         ) : (
           <DataTable 
             columns={columns} 

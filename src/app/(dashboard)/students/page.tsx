@@ -14,6 +14,7 @@ import { RoleGuard } from "@/features/auth/components/RoleGuard";
 import { classService } from "@/features/academic/services/classService";
 import { Class } from "@/types/schema";
 import { toast } from "sonner";
+import { PageSkeleton } from "@/components/shared/PageSkeleton";
 
 export default function StudentsPage() {
   const { userData } = useAuthStore();
@@ -81,9 +82,8 @@ export default function StudentsPage() {
         <StudentFilters onSearch={setFilters} classes={classes} />
         
         {loading ? (
-          <div className="py-16 flex flex-col items-center justify-center text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" />
-            <p className="text-sm text-muted-foreground">Loading students...</p>
+          <div className="rounded-xl border border-border bg-card p-4">
+            <PageSkeleton variant="list" />
           </div>
         ) : (
           <StudentTable data={students} classes={classes} onDelete={handleDelete} />

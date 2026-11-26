@@ -21,7 +21,12 @@ export function RoleGuard({
   const { hasRole, isInitialized } = useRole();
 
   if (!isInitialized) {
-    return <LoadingScreen />;
+    if (fallback !== undefined) return <>{fallback}</>;
+    return (
+      <div className="py-12 flex flex-col items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
   }
 
   if (!hasRole(allowedRoles)) {

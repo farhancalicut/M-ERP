@@ -32,21 +32,22 @@ export function Header() {
               className="w-8 h-8 md:w-9 md:h-9 object-contain rounded-xl border border-border shadow-xs bg-white p-0.5" 
             />
           ) : (
-            <div className="w-8 h-8 md:w-9 md:h-9 bg-[#ABC270]/20 border border-[#ABC270]/30 rounded-xl flex items-center justify-center shadow-xs">
-              <span className="text-sm md:text-base font-bold text-[#5A7224] dark:text-[#ABC270]">
-                {madrassa?.name ? madrassa.name.charAt(0).toUpperCase() : "M"}
-              </span>
-            </div>
+            // eslint-disable-next-line @next/next/no-img-element
+            <img 
+              src="/logo.png" 
+              alt="HikmaERP" 
+              className="w-8 h-8 md:w-9 md:h-9 object-contain rounded-xl border border-border shadow-xs bg-white p-0.5" 
+            />
           )}
           <div className="flex flex-col">
             <span 
               className="font-bold text-sm md:text-base tracking-tight text-foreground truncate max-w-[200px] sm:max-w-[320px] md:max-w-[420px]" 
-              title={madrassa?.name || "Madrassa ERP"}
+              title={madrassa?.name || "HikmaERP"}
             >
-              {madrassa?.name || "Madrassa ERP"}
+              {madrassa?.name || "HikmaERP"}
             </span>
             <span className="hidden sm:inline-block text-[11px] text-muted-foreground font-medium">
-              School Management System
+              An Integrated ERP Solution
             </span>
           </div>
         </div>

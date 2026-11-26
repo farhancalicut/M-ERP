@@ -62,7 +62,7 @@ export default function SettingsPage() {
   const [isSavingBoard, setIsSavingBoard] = useState(false);
 
   // General Settings State Mock
-  const [platformName, setPlatformName] = useState("M-ERP Platform");
+  const [platformName, setPlatformName] = useState("HikmaERP");
   const [supportEmail, setSupportEmail] = useState("support@m-erp.com");
   const [gracePeriod, setGracePeriod] = useState("7");
   const [maintenanceMode, setMaintenanceMode] = useState(false);

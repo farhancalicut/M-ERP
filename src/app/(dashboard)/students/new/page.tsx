@@ -6,14 +6,18 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { AdmissionSuccessModal } from "@/features/students/components/AdmissionSuccessModal";
 import { StudentAdmissionData } from "@/features/students/schemas/studentSchema";
 import { admissionService } from "@/features/students/services/admissionService";
 import { useAuthStore } from "@/stores/authStore";
 import { RoleGuard } from "@/features/auth/components/RoleGuard";
 import { getFriendlyErrorMessage } from "@/utils/errorUtils";
 
-// Lazy load the admission wizard — it's a heavy multi-step form
+// Lazy load modals and heavy wizards
+const AdmissionSuccessModal = dynamic(
+  () => import("@/features/students/components/AdmissionSuccessModal").then(m => ({ default: m.AdmissionSuccessModal })),
+  { ssr: false }
+);
+
 const StudentAdmissionWizard = dynamic(
   () => import("@/features/students/components/StudentAdmissionWizard").then(m => ({ default: m.StudentAdmissionWizard })),
   { loading: () => <div className="py-16 text-center text-sm text-muted-foreground animate-pulse">Loading admission form...</div> }

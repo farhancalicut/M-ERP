@@ -99,23 +99,20 @@ export default function TeacherDashboard() {
   return (
     <RoleGuard allowedRoles={["TEACHER", "SUPER_ADMIN", "MANAGEMENT"]}>
       <div className="space-y-6 pb-12 max-w-7xl mx-auto">
-        {/* Welcome Header: Clean, modern, high contrast */}
-        <div className="bg-card rounded-2xl p-5 sm:p-7 border border-border shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div className="space-y-1">
+        {/* Compact Header */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-card px-4 py-3 sm:px-5 sm:py-3.5 rounded-xl border border-border shadow-xs">
+          <div className="space-y-0.5">
             <div className="flex items-center gap-2">
-              <Badge className="bg-[#ABC270]/20 text-[#5A7224] dark:bg-[#ABC270]/25 dark:text-[#ABC270] font-bold border-0 text-xs px-2.5 py-0.5">
-                <ShieldCheck className="w-3.5 h-3.5 mr-1" />
+              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">
+                Welcome, {userData?.displayName || "Teacher"}
+              </h1>
+              <Badge variant="outline" className="hidden sm:inline-flex bg-primary/10 text-primary border-primary/20 px-2 py-0 text-[11px] font-semibold">
+                <ShieldCheck className="w-3 h-3 mr-1 text-primary" />
                 Teacher Panel
               </Badge>
-              <span className="text-xs text-muted-foreground font-medium">
-                {format(new Date(), "EEEE, MMMM d, yyyy")}
-              </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-              Welcome, {userData?.displayName || "Teacher"}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Manage attendance, collect class fees, and review student progress.
+            <p className="text-xs text-muted-foreground font-medium">
+              {format(new Date(), "EEEE, MMMM d, yyyy")} • Manage attendance, fees & routines
             </p>
           </div>
           <Button
@@ -123,9 +120,9 @@ export default function TeacherDashboard() {
             size="sm"
             onClick={() => loadData()}
             disabled={loading}
-            className="rounded-xl font-medium min-h-[42px] px-4 self-stretch sm:self-auto justify-center"
+            className="border-border hover:bg-muted text-foreground transition-all gap-1.5 self-stretch sm:self-auto justify-center rounded-lg h-8 px-3 text-xs font-semibold"
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
           </Button>
         </div>

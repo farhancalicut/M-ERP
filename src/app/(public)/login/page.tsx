@@ -6,22 +6,23 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { authService } from "@/features/auth/services/authService";
 import { AppError } from "@/lib/errors/AppError";
 import Link from "next/link";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import Image from "next/image";
+import { Eye, EyeOff, Lock, User, Sparkles, ArrowRight, ShieldCheck, CheckCircle2 } from "lucide-react";
 
 const loginSchema = z.object({
-  email: z.string().min(1, "Email or User ID is required"),
-  password: z.string().min(1, "Password is required"),
+  email: z.string().min(1, "Please enter your email or User ID"),
+  password: z.string().min(1, "Please enter your password"),
 });
 
 const activationSchema = z.object({
-  personalEmail: z.string().email("Valid personal email is required"),
-  newPassword: z.string().min(6, "Password must be at least 6 characters"),
-  confirmPassword: z.string()
+  personalEmail: z.string().email("Please enter a valid personal email address"),
+  newPassword: z.string().min(6, "New password must be at least 6 characters long"),
+  confirmPassword: z.string(),
 }).refine((data) => data.newPassword === data.confirmPassword, {
   message: "Passwords do not match",
   path: ["confirmPassword"],
@@ -29,6 +30,8 @@ const activationSchema = z.object({
 
 export default function LoginPage() {
   const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [activationData, setActivationData] = useState<{ email: string; tempPassword: string } | null>(null);
   const [activationError, setActivationError] = useState("");
   
@@ -63,7 +66,7 @@ export default function LoginPage() {
       if (err instanceof AppError) {
         setError(err.message);
       } else {
-        setError("Invalid credentials or account inactive.");
+        setError("Incorrect email, User ID, or password. Please verify and try again.");
       }
     }
   }
@@ -84,132 +87,254 @@ export default function LoginPage() {
       if (err instanceof AppError) {
         setActivationError(err.message);
       } else {
-        setActivationError("Failed to activate account. Please try again.");
+        setActivationError("Could not activate account. Please try again or ask your administrator.");
       }
     }
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/40 p-4">
-      <Card className="w-full max-w-md shadow-lg border-muted">
-        <CardHeader className="space-y-1 text-center">
-          <CardTitle className="text-2xl font-bold tracking-tight">Sign In</CardTitle>
-          <CardDescription>
-            Enter your credentials to access the M-ERP dashboard
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+    <div className="min-h-screen flex flex-col justify-center items-center bg-[#F5F3EF] dark:bg-background p-4 sm:p-6 transition-colors">
+      {/* Decorative Warm Ambient Glows */}
+      <div className="fixed top-0 left-1/2 -translate-x-1/2 w-full max-w-lg h-72 bg-[#FEC868]/15 blur-3xl pointer-events-none rounded-full" />
+      <div className="fixed bottom-0 right-1/4 w-80 h-80 bg-[#ABC270]/15 blur-3xl pointer-events-none rounded-full" />
+
+      <div className="w-full max-w-md relative z-10 space-y-6">
+        {/* Brand Card Header */}
+        <div className="text-center space-y-3">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-white shadow-md border border-[#E3DED4] p-1.5 overflow-hidden">
+            <Image
+              src="/logo.png"
+              alt="HikmaERP Logo"
+              width={64}
+              height={64}
+              className="w-full h-full object-contain rounded-xl"
+              priority
+            />
+          </div>
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#473C33] dark:text-foreground">
+              HikmaERP
+            </h1>
+            <p className="text-xs sm:text-sm font-medium text-muted-foreground mt-1 max-w-sm mx-auto">
+              An Integrated ERP Solution for Educational Institutions
+            </p>
+          </div>
+        </div>
+
+        {/* Main Sign In Card */}
+        <div className="rounded-2xl sm:rounded-3xl border border-[#E3DED4] dark:border-border bg-card shadow-sm p-6 sm:p-8 space-y-6">
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              {/* Email / User ID */}
               <FormField
                 control={form.control}
                 name="email"
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Email or User ID</FormLabel>
+                  <FormItem className="space-y-1.5">
+                    <FormLabel className="text-xs font-bold uppercase tracking-wider text-[#473C33] dark:text-foreground">
+                      Email or User ID
+                    </FormLabel>
                     <FormControl>
-                      <Input type="text" placeholder="you@example.com or ALM2026..." {...field} />
+                      <div className="relative">
+                        <User className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground pointer-events-none" />
+                        <Input
+                          type="text"
+                          placeholder="e.g. name@school.com or TCH001"
+                          className="pl-10 h-11 rounded-xl border-[#E3DED4] dark:border-border bg-background text-sm font-medium focus-visible:ring-[#ABC270]"
+                          {...field}
+                        />
+                      </div>
                     </FormControl>
-                    <FormMessage />
+                    <FormMessage className="text-xs font-medium text-destructive" />
                   </FormItem>
                 )}
               />
+
+              {/* Password */}
               <FormField
                 control={form.control}
                 name="password"
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Password</FormLabel>
+                  <FormItem className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <FormLabel className="text-xs font-bold uppercase tracking-wider text-[#473C33] dark:text-foreground">
+                        Password
+                      </FormLabel>
+                      <Link 
+                        href="/forgot-password" 
+                        className="text-xs font-semibold text-[#473C33] dark:text-[#ABC270] hover:underline"
+                      >
+                        Forgot password?
+                      </Link>
+                    </div>
                     <FormControl>
-                      <Input type="password" {...field} />
+                      <div className="relative">
+                        <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground pointer-events-none" />
+                        <Input
+                          type={showPassword ? "text" : "password"}
+                          placeholder="Enter your password"
+                          className="pl-10 pr-10 h-11 rounded-xl border-[#E3DED4] dark:border-border bg-background text-sm font-medium focus-visible:ring-[#ABC270]"
+                          {...field}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          className="absolute right-3 top-3 text-muted-foreground hover:text-foreground p-0.5 rounded-md"
+                          aria-label={showPassword ? "Hide password" : "Show password"}
+                        >
+                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      </div>
                     </FormControl>
-                    <FormMessage />
+                    <FormMessage className="text-xs font-medium text-destructive" />
                   </FormItem>
                 )}
               />
-              
+
+              {/* Error Message Box */}
               {error && (
-                <div className="text-sm font-medium text-destructive mt-2 p-2 bg-destructive/10 rounded-md text-center">
+                <div className="text-xs font-semibold text-destructive p-3 bg-destructive/10 rounded-xl border border-destructive/20 text-center animate-in fade-in">
                   {error}
                 </div>
               )}
-              
-              <Button type="submit" className="w-full mt-2" disabled={form.formState.isSubmitting}>
-                {form.formState.isSubmitting ? "Signing in..." : "Sign In"}
+
+              {/* Submit Button */}
+              <Button
+                type="submit"
+                disabled={form.formState.isSubmitting}
+                className="w-full h-11 rounded-xl bg-[#ABC270] hover:bg-[#97ad5e] text-[#473C33] font-bold text-sm shadow-xs transition-all mt-2"
+              >
+                {form.formState.isSubmitting ? (
+                  "Signing in..."
+                ) : (
+                  <span className="flex items-center justify-center gap-2">
+                    Sign In
+                    <ArrowRight className="h-4 w-4" />
+                  </span>
+                )}
               </Button>
             </form>
           </Form>
-        </CardContent>
-        <CardFooter className="flex flex-col space-y-4 text-sm text-center">
-          <Link href="/forgot-password" className="text-muted-foreground hover:underline">
-            Forgot password?
-          </Link>
-        </CardFooter>
-      </Card>
 
+          {/* Institutional Trust Note */}
+          <div className="pt-2 border-t border-[#E3DED4]/60 dark:border-border/60 text-center">
+            <p className="text-[11px] text-muted-foreground font-medium flex items-center justify-center gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#ABC270]" />
+              Multi-tenant School Enterprise Platform
+            </p>
+          </div>
+        </div>
+
+        {/* Footer info */}
+        <p className="text-center text-xs text-muted-foreground font-medium">
+          Need an account? Contact your madrassa office or administrator.
+        </p>
+      </div>
+
+      {/* Account Activation Dialog (First-time password change) */}
       <Dialog open={!!activationData} onOpenChange={(open) => !open && setActivationData(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Activate Your Account</DialogTitle>
-            <DialogDescription>
-              You have logged in with a temporary password. Please set a personal email address and a new permanent password to activate your account.
+        <DialogContent className="sm:max-w-md rounded-2xl sm:rounded-3xl p-6 border-[#E3DED4] dark:border-border bg-card">
+          <DialogHeader className="space-y-2">
+            <div className="w-10 h-10 rounded-xl bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] flex items-center justify-center font-bold">
+              <Sparkles className="w-5 h-5 text-[#ABC270]" />
+            </div>
+            <DialogTitle className="text-xl font-bold text-foreground">
+              Activate Your Account
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground font-medium">
+              You logged in with a temporary password. Please set your personal email and a permanent password to finish activating your account.
             </DialogDescription>
           </DialogHeader>
-          
+
           <Form {...activationForm}>
-            <form onSubmit={activationForm.handleSubmit(onActivationSubmit)} className="space-y-4">
+            <form onSubmit={activationForm.handleSubmit(onActivationSubmit)} className="space-y-4 pt-2">
               <FormField
                 control={activationForm.control}
                 name="personalEmail"
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Personal Email Address</FormLabel>
+                  <FormItem className="space-y-1.5">
+                    <FormLabel className="text-xs font-bold text-foreground">Personal Email Address</FormLabel>
                     <FormControl>
-                      <Input type="email" placeholder="you@example.com" {...field} />
+                      <Input
+                        type="email"
+                        placeholder="you@gmail.com"
+                        className="h-10 rounded-xl border-[#E3DED4] dark:border-border"
+                        {...field}
+                      />
                     </FormControl>
-                    <FormMessage />
+                    <FormMessage className="text-xs font-medium text-destructive" />
                   </FormItem>
                 )}
               />
+
               <FormField
                 control={activationForm.control}
                 name="newPassword"
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>New Password</FormLabel>
+                  <FormItem className="space-y-1.5">
+                    <FormLabel className="text-xs font-bold text-foreground">New Permanent Password</FormLabel>
                     <FormControl>
-                      <Input type="password" {...field} />
+                      <div className="relative">
+                        <Input
+                          type={showNewPassword ? "text" : "password"}
+                          placeholder="At least 6 characters"
+                          className="h-10 rounded-xl pr-10 border-[#E3DED4] dark:border-border"
+                          {...field}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPassword(!showNewPassword)}
+                          className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground"
+                        >
+                          {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      </div>
                     </FormControl>
-                    <FormMessage />
+                    <FormMessage className="text-xs font-medium text-destructive" />
                   </FormItem>
                 )}
               />
+
               <FormField
                 control={activationForm.control}
                 name="confirmPassword"
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Confirm Password</FormLabel>
+                  <FormItem className="space-y-1.5">
+                    <FormLabel className="text-xs font-bold text-foreground">Confirm New Password</FormLabel>
                     <FormControl>
-                      <Input type="password" {...field} />
+                      <Input
+                        type={showNewPassword ? "text" : "password"}
+                        placeholder="Re-enter your new password"
+                        className="h-10 rounded-xl border-[#E3DED4] dark:border-border"
+                        {...field}
+                      />
                     </FormControl>
-                    <FormMessage />
+                    <FormMessage className="text-xs font-medium text-destructive" />
                   </FormItem>
                 )}
               />
-              
+
               {activationError && (
-                <div className="text-sm font-medium text-destructive mt-2 p-2 bg-destructive/10 rounded-md text-center">
+                <div className="text-xs font-semibold text-destructive p-3 bg-destructive/10 rounded-xl border border-destructive/20 text-center">
                   {activationError}
                 </div>
               )}
-              
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setActivationData(null)}>
+
+              <DialogFooter className="gap-2 pt-2 sm:gap-0">
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={() => setActivationData(null)}
+                  className="rounded-xl border-border h-10 font-medium"
+                >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={activationForm.formState.isSubmitting}>
-                  {activationForm.formState.isSubmitting ? "Activating..." : "Set Password & Login"}
+                <Button 
+                  type="submit" 
+                  disabled={activationForm.formState.isSubmitting}
+                  className="rounded-xl bg-[#ABC270] hover:bg-[#97ad5e] text-[#473C33] font-bold h-10"
+                >
+                  {activationForm.formState.isSubmitting ? "Activating..." : "Save & Continue"}
                 </Button>
               </DialogFooter>
             </form>

@@ -27,7 +27,7 @@ export function ExportButtons({ data, columns, filename, title }: ExportButtonsP
         });
         return row;
       });
-      exportService.exportToExcel(exportData, filename);
+      await exportService.exportToExcel(exportData, filename);
     } catch (error: any) {
       alert(error.message);
     } finally {
@@ -38,7 +38,7 @@ export function ExportButtons({ data, columns, filename, title }: ExportButtonsP
   const handleExportPdf = async () => {
     try {
       setLoadingPdf(true);
-      exportService.exportToPdf(data, columns, title, filename);
+      await exportService.exportToPdf(data, columns, title, filename);
     } catch (error: any) {
       alert(error.message);
     } finally {

@@ -62,24 +62,58 @@ export const studentService = {
   getStudentsByIds: async (madrassaId: string, studentIds: string[]): Promise<Student[]> => {
     if (!studentIds || studentIds.length === 0) return [];
     
-    // Fetch each student individually to avoid composite index requirements
-    // and to satisfy Firestore security rules which require exact document lookups
-    // or explicit madrassaId filtering.
-    const promises = studentIds.map(async (id) => {
-      const docRef = doc(db, COLLECTION, id);
-      const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        const data = docSnap.data() as Student;
-        // Verify it belongs to the same madrassa just in case
-        if (data.madrassaId === madrassaId) {
-          return { ...data, id: docSnap.id } as unknown as Student;
-        }
+    // Batch in chunks of 30 using documentId() 'in' query for ~10x faster execution and fewer round-trips
+    const CHUNK_SIZE = 30;
+    const chunks: string[][] = [];
+    for (let i = 0; i < studentIds.length; i += CHUNK_SIZE) {
+      chunks.push(studentIds.slice(i, i + CHUNK_SIZE));
+    }
+
+    const chunkPromises = chunks.map(async (chunk) => {
+      try {
+        const q = query(
+          collection(db, COLLECTION),
+          where(documentId(), "in", chunk)
+        );
+        const snap = await getDocs(q);
+        return snap.docs
+          .map(d => ({ ...d.data(), id: d.id } as unknown as Student))
+          .filter(s => s.madrassaId === madrassaId);
+      } catch (err) {
+        // Fallback to parallel individual getDoc if rule restrictions prevent 'in'
+        const individual = await Promise.all(
+          chunk.map(async (id) => {
+            const docRef = doc(db, COLLECTION, id);
+            const docSnap = await getDoc(docRef);
+            if (docSnap.exists()) {
+              const data = docSnap.data() as Student;
+              if (data.madrassaId === madrassaId) {
+                return { ...data, id: docSnap.id } as unknown as Student;
+              }
+            }
+            return null;
+          })
+        );
+        return individual.filter((s): s is Student => s !== null);
       }
-      return null;
     });
 
-    const results = await Promise.all(promises);
-    return results.filter((s): s is Student => s !== null);
+    const chunkResults = await Promise.all(chunkPromises);
+    const resultMap = new Map<string, Student>();
+    for (const list of chunkResults) {
+      for (const s of list) {
+        const sid = s.studentId || (s as any).id;
+        if (sid) resultMap.set(sid, s);
+      }
+    }
+
+    // Preserve the original requested studentId order
+    const ordered: Student[] = [];
+    for (const id of studentIds) {
+      const found = resultMap.get(id);
+      if (found) ordered.push(found);
+    }
+    return ordered;
   },
 
   updateStudent: async (studentId: string, data: Partial<Student>): Promise<void> => {

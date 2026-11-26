@@ -30,7 +30,12 @@ import {
   Layers
 } from "lucide-react";
 import { format } from "date-fns";
-import { ReceiptModal } from "./ReceiptModal";
+import dynamic from "next/dynamic";
+
+const ReceiptModal = dynamic(
+  () => import("./ReceiptModal").then(m => ({ default: m.ReceiptModal })),
+  { ssr: false }
+);
 
 interface QuickCollectSheetProps {
   isOpen: boolean;

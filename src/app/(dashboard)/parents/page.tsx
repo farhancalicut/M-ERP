@@ -10,6 +10,7 @@ import { RoleGuard } from "@/features/auth/components/RoleGuard";
 import { Input } from "@/components/ui/input";
 import { Search, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { PageSkeleton } from "@/components/shared/PageSkeleton";
 
 export default function ParentsPage() {
   const { userData } = useAuthStore();
@@ -85,9 +86,8 @@ export default function ParentsPage() {
         </div>
 
         {loading ? (
-          <div className="py-16 text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-3" />
-            <p className="text-sm text-muted-foreground">Loading parents...</p>
+          <div className="rounded-xl border border-border bg-card p-4">
+            <PageSkeleton variant="list" />
           </div>
         ) : (
           <ParentTable data={parents} students={students} onDelete={handleDelete} />

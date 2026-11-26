@@ -6,7 +6,7 @@ const COLLECTION = "platformSettings";
 const DOC_ID = "global";
 
 const DEFAULT_SETTINGS: PlatformSettings = {
-  platformName: "Madrassa ERP",
+  platformName: "HikmaERP",
   supportEmail: "support@madrassa-erp.com",
   supportPhone: "+91 98765 43210",
   defaultPlan: "Basic",

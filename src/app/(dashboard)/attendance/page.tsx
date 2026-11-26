@@ -37,6 +37,7 @@ function AttendanceDashboardContent() {
   const [selectedDate, setSelectedDate] = useState(() => dateParam || format(new Date(), "yyyy-MM-dd"));
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [openingClassId, setOpeningClassId] = useState<string | null>(null);
 
   useEffect(() => {
     if (dateParam && dateParam !== selectedDate) {
@@ -422,11 +423,24 @@ function AttendanceDashboardContent() {
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() => router.push(`/attendance/${c.id}?date=${selectedDate}`)}
+                        disabled={openingClassId === c.id || isProcessing}
+                        onClick={() => {
+                          if (c.id) setOpeningClassId(c.id);
+                          router.push(`/attendance/${c.id}?date=${selectedDate}`);
+                        }}
                         className="flex-1 h-8 text-xs gap-1"
                       >
-                        <Edit className="h-3.5 w-3.5" />
-                        {rec && isLocked && !isPrincipalOrAdmin ? "View" : "Open"}
+                        {openingClassId === c.id ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <span>Opening...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Edit className="h-3.5 w-3.5" />
+                            <span>{rec && isLocked && !isPrincipalOrAdmin ? "View" : "Open"}</span>
+                          </>
+                        )}
                       </Button>
 
                       {rec && isPrincipalOrAdmin && (

@@ -2,8 +2,8 @@
 
 import { Table } from "@tanstack/react-table";
 import { X, Download, Printer } from "lucide-react";
-import { exportUtils } from "@/lib/exportUtils";
-
+// exportUtils is NOT imported statically here — it's loaded dynamically
+// only when the user clicks "Export", so xlsx never enters the initial bundle.
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 
@@ -56,12 +56,13 @@ export function DataTableToolbar<TData>({
               variant="outline"
               size="sm"
               className="h-8 print:hidden"
-              onClick={() => {
+              onClick={async () => {
                 const dataToExport = exportData && exportData.length > 0
                   ? exportData
                   : table.getFilteredRowModel().rows.map(row => row.original);
-                
-                exportUtils.exportToCSV(dataToExport, exportFilename);
+                // Load exportUtils dynamically — only downloads xlsx when user clicks Export
+                const { exportUtils } = await import("@/lib/exportUtils");
+                exportUtils.exportToCSV(dataToExport, exportFilename!);
               }}
             >
               <Download className="mr-2 h-4 w-4" />

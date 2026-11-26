@@ -24,10 +24,10 @@ const roboto = Roboto({
   variable: '--font-roboto',
 });
 
-const APP_NAME = "M-ERP";
-const APP_DEFAULT_TITLE = "M-ERP | Madrassa Management System";
-const APP_TITLE_TEMPLATE = "%s - M-ERP";
-const APP_DESCRIPTION = "Multi-tenant Madrassa Enterprise Resource Planning PWA.";
+const APP_NAME = "HikmaERP";
+const APP_DEFAULT_TITLE = "HikmaERP | An Integrated ERP Solution for Educational Institutions";
+const APP_TITLE_TEMPLATE = "%s - HikmaERP";
+const APP_DESCRIPTION = "HikmaERP: An Integrated ERP Solution for Educational Institutions.";
 
 export const metadata: Metadata = {
   applicationName: APP_NAME,

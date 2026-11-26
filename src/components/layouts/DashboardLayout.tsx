@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
 import { differenceInDays } from "date-fns";
@@ -13,7 +14,11 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
-import { ProfileModal } from "@/features/settings/components/ProfileModal";
+
+// Dynamically load ProfileModal on-demand
+const ProfileModal = dynamic(
+  () => import("@/features/settings/components/ProfileModal").then((m) => m.ProfileModal)
+);
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { userData, madrassa } = useAuthStore();
@@ -75,16 +80,18 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="fixed inset-0 flex bg-background overflow-hidden">
       {/* Desktop Sidebar */}
-      <div className="hidden md:block h-full">
+      <div className="hidden md:block h-full w-[280px] shrink-0">
         <Sidebar />
       </div>
 
       {/* Mobile Sidebar */}
-      <Sheet open={isSidebarOpen} onOpenChange={setSidebarOpen}>
-        <SheetContent side="left" className="p-0 w-72 border-r border-border bg-card">
-          <Sidebar />
-        </SheetContent>
-      </Sheet>
+      {isSidebarOpen && (
+        <Sheet open={isSidebarOpen} onOpenChange={setSidebarOpen}>
+          <SheetContent side="left" hideCloseButton className="p-0 w-[280px] sm:w-[320px] max-w-[85vw] border-r border-border bg-card">
+            <Sidebar onClose={() => setSidebarOpen(false)} />
+          </SheetContent>
+        </Sheet>
+      )}
 
       <div className="flex-1 flex flex-col min-w-0">
         <Header />
@@ -149,7 +156,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           )}
         </main>
       </div>
-      <ProfileModal open={isProfileModalOpen} onOpenChange={setIsProfileModalOpen} />
+      {isProfileModalOpen && (
+        <ProfileModal open={isProfileModalOpen} onOpenChange={setIsProfileModalOpen} />
+      )}
     </div>
   );
 }

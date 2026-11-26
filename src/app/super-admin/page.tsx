@@ -109,19 +109,24 @@ export default function SuperAdminDashboard() {
 
   return (
     <div className="space-y-8 pb-10 max-w-7xl mx-auto">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#473C33] dark:text-[#F5F3EF]">
-            Dashboard
-          </h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Welcome back, <span className="font-semibold text-[#473C33] dark:text-[#F5F3EF]">{userData?.displayName || 'Admin'}</span> — {format(new Date(), 'MMMM do, yyyy')}
+      {/* Compact Header */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-card px-4 py-3 sm:px-5 sm:py-3.5 rounded-xl border border-[#E3DED4] dark:border-border/60 shadow-xs">
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-2">
+            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-[#473C33] dark:text-[#F5F3EF]">
+              Dashboard
+            </h1>
+            <Badge variant="outline" className="hidden sm:inline-flex bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border-[#ABC270]/40 px-2 py-0 text-[11px] font-semibold">
+              Super Admin
+            </Badge>
+          </div>
+          <p className="text-xs text-muted-foreground font-medium">
+            Welcome back, <span className="font-semibold text-[#473C33] dark:text-[#F5F3EF]">{userData?.displayName || 'Admin'}</span> • {format(new Date(), 'EEEE, MMMM d, yyyy')}
           </p>
         </div>
-        <Button asChild className="gap-2 shrink-0 bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-semibold rounded-xl h-10 shadow-xs">
+        <Button asChild size="sm" className="gap-1.5 shrink-0 bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-semibold rounded-lg h-8 px-3 text-xs shadow-xs self-stretch sm:self-auto justify-center">
           <Link href="/super-admin/madrassas/new">
-            <Building2 className="h-4 w-4" /> Add Madrassa
+            <Building2 className="h-3.5 w-3.5" /> Add Madrassa
           </Link>
         </Button>
       </div>

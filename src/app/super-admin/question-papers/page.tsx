@@ -331,52 +331,50 @@ export default function QuestionPapersPage() {
                 />
               </div>
 
-              <div className="space-y-3">
-                <FormLabel>Document File / PDF</FormLabel>
-                <div className="flex items-center gap-3">
-                  <FileUpload
-                    label="Upload PDF Paper"
-                    accept="application/pdf,image/*"
-                    maxSizeMB={15}
-                    onUpload={(att: AttachmentData) => {
-                      form.setValue("fileUrl", att.fileUrl, { shouldValidate: true });
-                      toast.success(`Uploaded: ${att.fileName}`);
-                    }}
-                  />
-                  <span className="text-xs text-muted-foreground">or provide a document URL below</span>
-                </div>
+              <FormField
+                control={form.control}
+                name="fileUrl"
+                render={({ field }) => (
+                  <FormItem className="space-y-3">
+                    <FormLabel>Document File / PDF</FormLabel>
+                    <div className="flex items-center gap-3">
+                      <FileUpload
+                        label="Upload PDF Paper"
+                        accept="application/pdf,image/*"
+                        maxSizeMB={15}
+                        onUpload={(att: AttachmentData) => {
+                          form.setValue("fileUrl", att.fileUrl, { shouldValidate: true });
+                          toast.success(`Uploaded: ${att.fileName}`);
+                        }}
+                      />
+                      <span className="text-xs text-muted-foreground">or provide a document URL below</span>
+                    </div>
 
-                <FormField
-                  control={form.control}
-                  name="fileUrl"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormControl>
-                        <Input
-                          placeholder="https://... (or upload file above)"
-                          {...field}
-                        />
-                      </FormControl>
-                      {field.value && (
-                        <div className="flex items-center justify-between text-xs pt-1">
-                          <span className="text-muted-foreground truncate max-w-[320px]">
-                            Current link: {field.value}
-                          </span>
-                          <a
-                            href={field.value}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-primary hover:underline font-medium shrink-0 ml-2"
-                          >
-                            Test Link
-                          </a>
-                        </div>
-                      )}
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+                    <FormControl>
+                      <Input
+                        placeholder="https://... (or upload file above)"
+                        {...field}
+                      />
+                    </FormControl>
+                    {field.value && (
+                      <div className="flex items-center justify-between text-xs pt-1">
+                        <span className="text-muted-foreground truncate max-w-[320px]">
+                          Current link: {field.value}
+                        </span>
+                        <a
+                          href={field.value}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-primary hover:underline font-medium shrink-0 ml-2"
+                        >
+                          Test Link
+                        </a>
+                      </div>
+                    )}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
               <DialogFooter className="pt-4">
                 <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>

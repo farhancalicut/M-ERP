@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAuthStore } from "@/stores/authStore";
@@ -13,10 +14,18 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ChevronUp, User, LogOut, Sparkles } from "lucide-react";
-import { ProfileModal } from "@/features/settings/components/ProfileModal";
+import { ChevronUp, User, LogOut, Sparkles, X } from "lucide-react";
+import dynamic from "next/dynamic";
 
-export function Sidebar() {
+const ProfileModal = dynamic(
+  () => import("@/features/settings/components/ProfileModal").then((m) => m.ProfileModal)
+);
+
+interface SidebarProps {
+  onClose?: () => void;
+}
+
+export function Sidebar({ onClose }: SidebarProps = {}) {
   const pathname = usePathname();
   const router = useRouter();
   const { userData, isInitialized } = useAuthStore();
@@ -24,7 +33,7 @@ export function Sidebar() {
 
   if (!isInitialized || !userData) {
     return (
-      <aside className="w-64 md:w-72 border-r border-border h-full bg-card flex flex-col shrink-0">
+      <aside className="w-full h-full border-r border-border bg-card flex flex-col shrink-0">
         <div className="p-6">
           <div className="animate-pulse bg-muted h-9 w-36 rounded-xl"></div>
         </div>
@@ -37,25 +46,43 @@ export function Sidebar() {
 
   return (
     <>
-      <aside className="w-64 md:w-72 border-r border-border h-full bg-card flex flex-col shrink-0 select-none transition-colors">
+      <aside className="w-full h-full border-r border-border bg-card flex flex-col shrink-0 select-none transition-colors">
         {/* Brand Header */}
-        <Link 
-          href={navItems[0]?.href || "/"} 
-          className="flex items-center gap-3 px-6 py-6 border-b border-border/60 hover:bg-muted/40 transition-colors"
-        >
-          <div className="w-10 h-10 bg-[#ABC270] rounded-xl flex items-center justify-center shadow-xs text-white">
-            <span className="text-xl font-bold tracking-tight text-[#473C33]">M</span>
-          </div>
-          <div className="flex flex-col">
-            <span className="font-extrabold text-xl tracking-tight text-[#473C33] dark:text-foreground">
-              M-ERP
-            </span>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#ABC270] inline-block"></span>
-              {role} Portal
-            </span>
-          </div>
-        </Link>
+        <div className="flex items-center justify-between px-5 py-5 border-b border-border/60">
+          <Link 
+            href={navItems[0]?.href || "/"} 
+            onClick={() => onClose?.()}
+            className="flex items-center gap-3 hover:opacity-90 transition-opacity min-w-0"
+          >
+            <div className="w-10 h-10 rounded-xl bg-white border border-border shadow-2xs flex items-center justify-center p-1 overflow-hidden shrink-0">
+              <Image
+                src="/logo.png"
+                alt="HikmaERP"
+                width={36}
+                height={36}
+                className="w-full h-full object-contain"
+              />
+            </div>
+            <div className="flex flex-col min-w-0">
+              <span className="font-extrabold text-lg tracking-tight text-[#473C33] dark:text-foreground truncate">
+                HikmaERP
+              </span>
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1 truncate">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#ABC270] inline-block shrink-0"></span>
+                {role} Portal
+              </span>
+            </div>
+          </Link>
+          {onClose && (
+            <button
+              onClick={onClose}
+              className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center ml-2 shrink-0"
+              aria-label="Close menu"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          )}
+        </div>
 
         {/* Navigation Section */}
         <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
@@ -67,6 +94,7 @@ export function Sidebar() {
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={() => onClose?.()}
                 className={cn(
                   "flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-semibold transition-all duration-150 min-h-[44px]",
                   {
@@ -142,7 +170,9 @@ export function Sidebar() {
           </DropdownMenu>
         </div>
       </aside>
-      <ProfileModal open={isProfileModalOpen} onOpenChange={setIsProfileModalOpen} />
+      {isProfileModalOpen && (
+        <ProfileModal open={isProfileModalOpen} onOpenChange={setIsProfileModalOpen} />
+      )}
     </>
   );
 }

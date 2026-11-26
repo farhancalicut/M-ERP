@@ -1,5 +1,3 @@
-"use client";
-
 /**
  * PageSkeleton — reusable skeleton screen shown by Next.js route-level loading.tsx files.
  * Gives instant visual feedback when navigating between pages, making the app feel fast

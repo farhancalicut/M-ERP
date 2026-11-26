@@ -115,38 +115,32 @@ export default function PrincipalDashboard() {
   return (
     <RoleGuard allowedRoles={["SUPER_ADMIN", "MANAGEMENT", "PRINCIPAL"]}>
       <div className="space-y-8 pb-10">
-        {/* Header Banner */}
-        <div className="relative overflow-hidden rounded-2xl bg-[#473C33] p-6 sm:p-8 text-white shadow-xs border border-[#ABC270]/20">
-          <div className="absolute right-0 top-0 -mr-12 -mt-12 h-64 w-64 rounded-full bg-[#ABC270]/10 blur-2xl pointer-events-none" />
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 relative z-10">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <Badge className="bg-[#ABC270]/20 text-[#FEC868] border-0 px-3 py-1 text-xs font-semibold">
-                  <ShieldCheck className="w-3.5 h-3.5 mr-1 text-[#ABC270]" />
-                  Principal Workspace
-                </Badge>
-                <span className="text-xs text-[#F5F3EF]/70 font-medium">
-                  {format(new Date(), "EEEE, MMMM d, yyyy")}
-                </span>
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+        {/* Compact Header */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-card px-4 py-3 sm:px-5 sm:py-3.5 rounded-xl border border-border shadow-xs">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">
                 Welcome back, {userData?.displayName || "Principal"}
               </h1>
-              <p className="text-[#F5F3EF]/80 text-sm max-w-xl font-medium">
-                Monitor school operations, approve staff leaves, review class attendance, and manage daily routines efficiently.
-              </p>
+              <Badge variant="outline" className="hidden sm:inline-flex bg-primary/10 text-primary border-primary/20 px-2 py-0 text-[11px] font-semibold">
+                <ShieldCheck className="w-3 h-3 mr-1 text-primary" />
+                Principal
+              </Badge>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => loadData(true)}
-              disabled={loading}
-              className="bg-white/10 hover:bg-white/20 text-white border-white/20 transition-all gap-2 self-stretch sm:self-auto justify-center rounded-xl h-10 px-4 font-semibold"
-            >
-              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-              <span>Refresh Stats</span>
-            </Button>
+            <p className="text-xs text-muted-foreground font-medium">
+              {format(new Date(), "EEEE, MMMM d, yyyy")} • Overview of school operations
+            </p>
           </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => loadData(true)}
+            disabled={loading}
+            className="border-border hover:bg-muted text-foreground transition-all gap-1.5 self-stretch sm:self-auto justify-center rounded-lg h-8 px-3 text-xs font-semibold"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            <span>Refresh</span>
+          </Button>
         </div>
 
         {/* Top Stat Cards */}

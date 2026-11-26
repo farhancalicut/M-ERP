@@ -7,8 +7,10 @@ import { FeePayment } from "@/types/schema";
 import { format } from "date-fns";
 import { Download, X, ChevronLeft, ChevronRight, Layers, Loader2 } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
+// jsPDF and autoTable are NOT imported here at module level.
+// They are loaded dynamically inside generateReceiptPdf() so they never
+// appear in the initial bundle. This saves ~3 MB from every page that
+// imports ReceiptModal.
 import { toast } from "sonner";
 
 interface ReceiptModalProps {
@@ -34,11 +36,16 @@ export function formatFeeTitle(payment: FeePayment | any): string {
   return cat || "Fee";
 }
 
-export function generateReceiptPdf(
+export async function generateReceiptPdf(
   payments: FeePayment[],
   studentName?: string,
   institutionName: string = "Institution"
 ) {
+  // Load jsPDF and autoTable only when this function is actually called
+  // (i.e. when user clicks "Download PDF") — not at page load time.
+  const { jsPDF } = await import("jspdf");
+  const { default: autoTable } = await import("jspdf-autotable");
+
   // A5 portrait format: 148mm wide x 210mm high
   const doc = new jsPDF({
     orientation: "portrait",
@@ -276,7 +283,7 @@ export function ReceiptModal({ payment, studentName, onClose }: ReceiptModalProp
   const handleDownloadPdf = async () => {
     try {
       setDownloading(true);
-      generateReceiptPdf(paymentList, studentName, institutionName);
+      await generateReceiptPdf(paymentList, studentName, institutionName);
       toast.success(
         hasMultiple
           ? `Downloaded ${paymentList.length} receipts PDF`

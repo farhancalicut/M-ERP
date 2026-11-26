@@ -9,7 +9,12 @@ import { Badge } from "@/components/ui/badge";
 import { History, CheckCircle2, AlertTriangle, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { RecordPaymentSheet } from "./RecordPaymentSheet";
-import { ReceiptModal } from "./ReceiptModal";
+import dynamic from "next/dynamic";
+
+const ReceiptModal = dynamic(
+  () => import("./ReceiptModal").then(m => ({ default: m.ReceiptModal })),
+  { ssr: false }
+);
 import { useAuthStore } from "@/stores/authStore";
 import { useRouter } from "next/navigation";
 
