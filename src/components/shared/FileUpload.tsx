@@ -40,23 +40,34 @@ export function FileUpload({ onUpload, maxSizeMB = 5, accept = "*/*", label = "U
     const formData = new FormData();
     formData.append("file", file);
     formData.append("upload_preset", process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || "");
+
+    const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+    // Cloudinary treats PDFs uploaded to /image/upload as multi-page image assets by default unless raw or fl_attachment/f_pdf is specified.
+    // Using resource_type 'raw' or 'auto' endpoint:
+    const resourceEndpoint = isPdf ? "raw" : "auto";
     
     try {
       const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
       if (!cloudName) throw new Error("Cloudinary not configured");
 
-      // Use /auto/upload to handle both images and raw files (PDFs, docs)
-      const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`, {
+      const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/${resourceEndpoint}/upload`, {
         method: "POST",
         body: formData,
       });
 
       const data = await response.json();
       if (response.ok) {
+        let finalUrl = data.secure_url;
+        // If Cloudinary returned an image URL for a pdf, ensure it downloads cleanly or displays raw
+        if (isPdf && finalUrl.includes("/image/upload/")) {
+          // Cloudinary delivers raw PDFs reliably via raw/upload/ or with fl_attachment
+          finalUrl = finalUrl.replace("/image/upload/", "/image/upload/fl_attachment/");
+        }
+
         onUpload({
           fileName: file.name,
-          fileUrl: data.secure_url,
-          fileType: file.type || "application/octet-stream",
+          fileUrl: finalUrl,
+          fileType: file.type || (isPdf ? "application/pdf" : "application/octet-stream"),
           fileSize: file.size,
         });
       } else {
