@@ -92,9 +92,24 @@ export default function AttendanceReportsPage() {
       </Card>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <CardTitle>Report Results</CardTitle>
-          <ExportButtons data={data} columns={columns} filename="attendance_report" title="Attendance Report" />
+          <ExportButtons
+            data={data}
+            columns={columns}
+            filename={`Attendance_Report_${month || "month"}`}
+            title="Attendance Report"
+            pdfOptions={{
+              reportingPeriod: month || undefined,
+              metadata: [
+                {
+                  label: "Class",
+                  value: classes.find((c) => c.id === classId)?.name || classId || "Not Selected",
+                },
+                { label: "Month", value: month || "Not Selected" },
+              ],
+            }}
+          />
         </CardHeader>
         <CardContent>
           {loading ? (

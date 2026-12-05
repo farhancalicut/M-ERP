@@ -1,6 +1,6 @@
 import { db } from "@/lib/firebase/firestore";
 import { collection, doc, setDoc, getDocs, getDoc, updateDoc, Timestamp, query, orderBy, where, runTransaction, writeBatch, getCountFromServer, limit } from "firebase/firestore";
-import { Madrassa, SubscriptionStatus, AuditLog } from "@/types/schema";
+import { Madrassa, SubscriptionStatus, AuditLog, PaymentMethod, PlatformInvoice } from "@/types/schema";
 import { hashPassword } from "@/features/auth/utils/crypto";
 import { uploadToCloudinary } from "@/lib/cloudinary";
 
@@ -20,6 +20,11 @@ interface OnboardMadrassaData {
   managerName: string;
   managerEmail: string;
   managerMobile: string;
+  paymentAmount?: number;
+  paymentStatus?: "PAID" | "PENDING";
+  paymentMethod?: PaymentMethod;
+  paymentReference?: string;
+  paymentNotes?: string;
 }
 
 export const madrassaService = {
@@ -39,6 +44,7 @@ export const madrassaService = {
         }
         
         const madrassaCode = `MDR${newCount.toString().padStart(4, '0')}`;
+        const nowTs = Timestamp.now();
         
         // 2. Create Madrassa Document
         const madrassaRef = doc(db, "madrassas", madrassaCode);
@@ -57,7 +63,7 @@ export const madrassaService = {
           subscriptionExpiry: Timestamp.fromDate(data.subscriptionExpiry),
           status: "ACTIVE",
           isSetupComplete: false,
-          createdAt: Timestamp.now(),
+          createdAt: nowTs,
           createdBy: createdByUid,
         };
         transaction.set(madrassaRef, madrassaData);
@@ -75,10 +81,52 @@ export const madrassaService = {
           madrassaId: madrassaCode,
           firstName: data.managerName.split(" ")[0] || data.managerName,
           lastName: data.managerName.split(" ").slice(1).join(" ") || "",
-          createdAt: Timestamp.now(),
+          createdAt: nowTs,
           createdBy: createdByUid,
           isUsed: false
         });
+
+        // 4. Record Onboarding Payment in Finance (platformInvoices) if amount > 0
+        const paymentAmount = Number(data.paymentAmount || 0);
+        if (paymentAmount > 0) {
+          const invoiceRef = doc(collection(db, "platformInvoices"));
+          const paymentStatus = data.paymentStatus === "PENDING" ? "PENDING" : "PAID";
+          const monthLabel = new Date().toLocaleString("en-US", { month: "short", year: "numeric" });
+          const dueDate = paymentStatus === "PENDING"
+            ? Timestamp.fromDate(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000))
+            : nowTs;
+
+          const invoiceDoc: Record<string, any> = {
+            id: invoiceRef.id,
+            invoiceNumber: `INV-${madrassaCode}-${Date.now().toString().slice(-4)}`,
+            madrassaId: madrassaCode,
+            madrassaName: data.name,
+            madrassaCode,
+            planName: data.subscriptionPlan,
+            type: "ONBOARDING",
+            amount: paymentAmount,
+            billingPeriod: `Onboarding • ${monthLabel}`,
+            dueDate,
+            status: paymentStatus,
+            createdAt: nowTs,
+            createdBy: createdByUid,
+          };
+
+          if (paymentStatus === "PAID") {
+            invoiceDoc.paidAt = nowTs;
+            invoiceDoc.paymentMethod = data.paymentMethod || "CASH";
+          }
+          if (data.paymentReference?.trim()) {
+            invoiceDoc.referenceNo = data.paymentReference.trim();
+          }
+          if (data.paymentNotes?.trim()) {
+            invoiceDoc.notes = data.paymentNotes.trim();
+          } else {
+            invoiceDoc.notes = `Initial ${data.subscriptionPlan} plan onboarding payment`;
+          }
+
+          transaction.set(invoiceRef, invoiceDoc as PlatformInvoice);
+        }
 
         return {
           madrassaCode,

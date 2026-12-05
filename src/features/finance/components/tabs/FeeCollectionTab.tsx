@@ -130,7 +130,7 @@ export function FeeCollectionTab() {
                   <p className="text-sm text-muted-foreground mt-0.5 font-medium">
                     {filtered.length} students with unpaid fees · Total Due:{" "}
                     <span className="font-bold text-[#FDA769]">
-                      Rs.{totalDue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                      ₹{totalDue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                     </span>
                   </p>
                 </div>
@@ -193,12 +193,12 @@ export function FeeCollectionTab() {
                           <p className="text-xs text-muted-foreground font-medium mt-0.5">{d.className}</p>
                         </div>
                         <Badge className="bg-[#FDA769]/20 text-[#FDA769] border-0 text-xs font-bold">
-                          Due: Rs.{d.dueAmount.toLocaleString("en-IN")}
+                          Due: ₹{d.dueAmount.toLocaleString("en-IN")}
                         </Badge>
                       </div>
                       <div className="flex justify-between items-center text-xs pt-2 border-t border-border/60 text-muted-foreground">
-                        <span>Paid: <strong className="text-foreground">Rs.{d.paidAmount.toLocaleString("en-IN")}</strong></span>
-                        <span>Total: <strong className="text-foreground">Rs.{d.totalFee.toLocaleString("en-IN")}</strong></span>
+                        <span>Paid: <strong className="text-foreground">₹{d.paidAmount.toLocaleString("en-IN")}</strong></span>
+                        <span>Total: <strong className="text-foreground">₹{d.totalFee.toLocaleString("en-IN")}</strong></span>
                       </div>
                     </div>
                   ))
@@ -233,10 +233,10 @@ export function FeeCollectionTab() {
                               <TableCell className="font-bold text-foreground text-sm">{d.studentName}</TableCell>
                               <TableCell className="text-sm text-muted-foreground font-medium">{d.className}</TableCell>
                               <TableCell className="text-right text-sm text-[#473C33] dark:text-[#ABC270] font-semibold">
-                                Rs.{d.paidAmount.toLocaleString("en-IN")}
+                                ₹{d.paidAmount.toLocaleString("en-IN")}
                               </TableCell>
                               <TableCell className="text-right font-bold text-[#FDA769] text-sm pr-6">
-                                Rs.{d.dueAmount.toLocaleString("en-IN")}
+                                ₹{d.dueAmount.toLocaleString("en-IN")}
                               </TableCell>
                             </TableRow>
                           ))
@@ -247,7 +247,7 @@ export function FeeCollectionTab() {
                           <TableRow className="bg-muted/40 border-t border-border font-semibold">
                             <TableCell colSpan={4} className="text-sm font-bold text-foreground pl-6">Total Outstanding</TableCell>
                             <TableCell className="text-right font-black text-[#FDA769] text-base pr-6">
-                              Rs.{totalDue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                              ₹{totalDue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                             </TableCell>
                           </TableRow>
                         </tfoot>

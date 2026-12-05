@@ -100,9 +100,27 @@ export default function ExamReportsPage() {
       </Card>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <CardTitle>Report Results</CardTitle>
-          <ExportButtons data={data} columns={columns} filename="exam_report" title="Examination Report" />
+          <ExportButtons
+            data={data}
+            columns={columns}
+            filename="Examination_Report"
+            title="Examination Report"
+            pdfOptions={{
+              reportingPeriod: currentAcademicYear?.name || undefined,
+              metadata: [
+                {
+                  label: "Class",
+                  value: classes.find((c) => c.id === classId)?.name || classId || "Not Selected",
+                },
+                {
+                  label: "Examination",
+                  value: exams.find((e) => e.id === examId)?.name || examId || "Not Selected",
+                },
+              ],
+            }}
+          />
         </CardHeader>
         <CardContent>
           {loading ? (

@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores/authStore";
 import { useUIStore } from "@/stores/uiStore";
 import { cn } from "@/lib/utils";
-import { Home, Building2, FileText, Settings, ChevronUp, LogOut, X } from "lucide-react";
+import { Home, Building2, FileText, Settings, ChevronUp, LogOut, X, Wallet } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,6 +17,7 @@ import {
 const navItems = [
   { title: "Dashboard", href: "/super-admin", icon: Home },
   { title: "Madrassas", href: "/super-admin/madrassas", icon: Building2 },
+  { title: "Finance", href: "/super-admin/finance", icon: Wallet },
   { title: "Question papers", href: "/super-admin/question-papers", icon: FileText },
 ];
 

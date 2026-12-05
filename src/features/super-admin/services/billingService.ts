@@ -3,30 +3,37 @@ import {
   collection,
   doc,
   setDoc,
-  getDoc,
   getDocs,
   query,
+  where,
   updateDoc,
   Timestamp,
   serverTimestamp,
-  writeBatch
 } from "firebase/firestore";
-import { PlatformInvoice, PlatformInvoiceStatus } from "@/types/schema";
+import { PaymentMethod, PlatformInvoice, PlatformInvoiceStatus } from "@/types/schema";
 
 const COLLECTION = "platformInvoices";
 
+function stripUndefined<T extends Record<string, any>>(obj: T): T {
+  const cleaned = { ...obj };
+  Object.keys(cleaned).forEach((key) => {
+    if (cleaned[key] === undefined) {
+      delete cleaned[key];
+    }
+  });
+  return cleaned;
+}
+
 export const billingService = {
-  async getAllInvoices() {
+  async getAllInvoices(): Promise<PlatformInvoice[]> {
     try {
-      // In-memory sort to avoid requiring a composite index if we add filters later
       const q = query(collection(db, COLLECTION));
       const snapshot = await getDocs(q);
-      
+
       const invoices = snapshot.docs.map(
-        (doc) => ({ id: doc.id, ...doc.data() } as PlatformInvoice)
+        (docSnap) => ({ id: docSnap.id, ...docSnap.data() } as PlatformInvoice)
       );
 
-      // Sort by createdAt descending
       invoices.sort((a, b) => {
         const timeA = (a.createdAt as any)?.toMillis?.() || 0;
         const timeB = (b.createdAt as any)?.toMillis?.() || 0;
@@ -40,24 +47,97 @@ export const billingService = {
     }
   },
 
+  async getInvoicesByMadrassa(madrassaId: string): Promise<PlatformInvoice[]> {
+    try {
+      const q = query(collection(db, COLLECTION), where("madrassaId", "==", madrassaId));
+      const snapshot = await getDocs(q);
+
+      const invoices = snapshot.docs.map(
+        (docSnap) => ({ id: docSnap.id, ...docSnap.data() } as PlatformInvoice)
+      );
+
+      invoices.sort((a, b) => {
+        const timeA = (a.createdAt as any)?.toMillis?.() || 0;
+        const timeB = (b.createdAt as any)?.toMillis?.() || 0;
+        return timeB - timeA;
+      });
+
+      return invoices;
+    } catch (error) {
+      console.error("Error fetching madrassa invoices:", error);
+      throw error;
+    }
+  },
+
   async createInvoice(
     data: Omit<PlatformInvoice, "id" | "status" | "createdAt" | "createdBy">,
-    createdByUid: string
-  ) {
+    createdByUid: string,
+    initialStatus: PlatformInvoiceStatus = "PENDING"
+  ): Promise<PlatformInvoice> {
     try {
       const docRef = doc(collection(db, COLLECTION));
-      const invoice: PlatformInvoice = {
+      const nowTs = Timestamp.now();
+      const invoicePayload: Record<string, any> = stripUndefined({
         ...data,
         id: docRef.id,
-        status: "PENDING",
-        createdAt: serverTimestamp() as any,
+        status: initialStatus,
+        createdAt: serverTimestamp(),
         createdBy: createdByUid,
-      };
+      });
 
-      await setDoc(docRef, invoice);
-      return invoice;
+      if (initialStatus === "PAID") {
+        invoicePayload.paidAt = data.paidAt || serverTimestamp();
+      }
+
+      await setDoc(docRef, invoicePayload);
+
+      // Return client-friendly object with Timestamp so UI can render dates immediately
+      return {
+        ...data,
+        id: docRef.id,
+        status: initialStatus,
+        createdAt: nowTs,
+        createdBy: createdByUid,
+        ...(initialStatus === "PAID" ? { paidAt: data.paidAt || nowTs } : {}),
+      } as PlatformInvoice;
     } catch (error) {
       console.error("Error creating platform invoice:", error);
+      throw error;
+    }
+  },
+
+  async recordPayment(
+    id: string,
+    paymentDetails: {
+      paymentMethod: PaymentMethod;
+      referenceNo?: string;
+      notes?: string;
+      paidAt?: Timestamp;
+    },
+    updatedBy: string
+  ): Promise<{ paidAt: Timestamp; paymentMethod: PaymentMethod; referenceNo?: string; notes?: string }> {
+    try {
+      const docRef = doc(db, COLLECTION, id);
+      const paidAtTs = paymentDetails.paidAt || Timestamp.now();
+      const updateData = stripUndefined({
+        status: "PAID" as PlatformInvoiceStatus,
+        paymentMethod: paymentDetails.paymentMethod,
+        referenceNo: paymentDetails.referenceNo?.trim() || undefined,
+        notes: paymentDetails.notes?.trim() || undefined,
+        paidAt: paidAtTs,
+        updatedAt: serverTimestamp(),
+        updatedBy,
+      });
+
+      await updateDoc(docRef, updateData);
+      return {
+        paidAt: paidAtTs,
+        paymentMethod: paymentDetails.paymentMethod,
+        ...(paymentDetails.referenceNo?.trim() ? { referenceNo: paymentDetails.referenceNo.trim() } : {}),
+        ...(paymentDetails.notes?.trim() ? { notes: paymentDetails.notes.trim() } : {}),
+      };
+    } catch (error) {
+      console.error("Error recording platform payment:", error);
       throw error;
     }
   },
@@ -83,7 +163,6 @@ export const billingService = {
   },
 
   async deleteInvoice(id: string) {
-    // Usually invoices shouldn't be hard-deleted, but just in case
     try {
       const docRef = doc(db, COLLECTION, id);
       await updateDoc(docRef, {
@@ -94,5 +173,5 @@ export const billingService = {
       console.error("Error cancelling platform invoice:", error);
       throw error;
     }
-  }
+  },
 };

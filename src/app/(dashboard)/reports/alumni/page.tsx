@@ -79,9 +79,20 @@ export default function AlumniReportsPage() {
       </Card>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <CardTitle>Report Results</CardTitle>
-          <ExportButtons data={data} columns={columns} filename="alumni_report" title={`Alumni Report - ${graduationYear}`} />
+          <ExportButtons
+            data={data}
+            columns={columns}
+            filename={`Alumni_Report_${graduationYear || "all"}`}
+            title={`Alumni Report${graduationYear ? ` - ${graduationYear}` : ""}`}
+            pdfOptions={{
+              reportingPeriod: graduationYear ? `Batch ${graduationYear}` : undefined,
+              metadata: [
+                { label: "Graduation Year", value: graduationYear || "All" },
+              ],
+            }}
+          />
         </CardHeader>
         <CardContent>
           {loading ? (

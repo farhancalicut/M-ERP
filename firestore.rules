@@ -72,7 +72,15 @@ service cloud.firestore {
     
     function isAssignedClass(cId) {
       let uDoc = userDoc();
-      return uDoc != null && uDoc.keys().hasAll(['assignedClassIds']) && cId in uDoc.assignedClassIds;
+      return uDoc != null && uDoc.keys().hasAll(['assignedClassIds']) && uDoc.assignedClassIds is list && cId in uDoc.assignedClassIds;
+    }
+
+    function isTimetableClassTeacher(cId) {
+      return isAssignedClass(cId) || (
+        exists(/databases/$(database)/documents/classes/$(cId)) &&
+        get(/databases/$(database)/documents/classes/$(cId)).data.get('classTeacherId', '') == request.auth.uid &&
+        get(/databases/$(database)/documents/classes/$(cId)).data.get('madrassaId', '') == madrassaId()
+      );
     }
 
     function isOwnChild(studentId) {
@@ -358,6 +366,92 @@ service cloud.firestore {
       allow read: if resource == null || canAccess(resource.data.madrassaId);
       allow create: if canWrite(request.resource.data.madrassaId) && (isManagement() || isPrincipal());
       allow update, delete: if canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal());
+    }
+
+    // Assumed Data Model for calendarEvents/{id}:
+    // - madrassaId: string (required, immutable, 1..128 chars)
+    // - title: string (required, 1..200 chars)
+    // - category: string (required, enum)
+    // - startDate: string (required, 10 chars YYYY-MM-DD)
+    // - endDate: string (required, 10 chars YYYY-MM-DD, >= startDate)
+    // - description: string (optional, 0..2000 chars)
+    // - createdBy, updatedBy: string (optional audit fields, <= 128 chars)
+    // - createdAt, updatedAt: timestamp (optional audit timestamps)
+    function isValidCalendarEvent(data) {
+      return data.keys().hasAll(['madrassaId', 'title', 'category', 'startDate', 'endDate']) &&
+        data.keys().hasOnly([
+          'madrassaId', 'title', 'description', 'category', 'startDate', 'endDate',
+          'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.madrassaId is string && data.madrassaId.size() >= 1 && data.madrassaId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.category is string && data.category in [
+          'MADRASSA_EVENT', 'ISLAMIC_DAY', 'HOLIDAY', 'EXAMINATION',
+          'CELEBRATION', 'MEETING', 'OTHER'
+        ] &&
+        data.startDate is string && data.startDate.size() == 10 &&
+          data.startDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.endDate is string && data.endDate.size() == 10 &&
+          data.endDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.endDate >= data.startDate &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
+        (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() <= 128)) &&
+        (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    match /calendarEvents/{id} {
+      allow read: if resource == null || canAccess(resource.data.madrassaId);
+      allow create: if canWrite(request.resource.data.madrassaId) &&
+                       (isManagement() || isPrincipal()) &&
+                       isValidCalendarEvent(request.resource.data);
+      allow update: if canWrite(resource.data.madrassaId) &&
+                       (isManagement() || isPrincipal()) &&
+                       request.resource.data.madrassaId == resource.data.madrassaId &&
+                       (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt) &&
+                       (!('createdBy' in resource.data) || request.resource.data.createdBy == resource.data.createdBy) &&
+                       isValidCalendarEvent(request.resource.data);
+      allow delete: if canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal());
+    }
+
+    // Assumed Data Model for timetables/{id}:
+    // Document ID: ${madrassaId}_${classId}
+    // - madrassaId: string (required, immutable, 1..128 chars)
+    // - classId: string (required, immutable, 1..128 chars)
+    // - className: string (required, 1..128 chars)
+    // - days: map (required, map of day keys to slot arrays)
+    // - createdBy, updatedBy: string (optional audit fields, <= 128 chars)
+    // - createdAt, updatedAt: timestamp (optional audit timestamps)
+    function isValidClassTimetable(data) {
+      return data.keys().hasAll(['madrassaId', 'classId', 'className', 'days']) &&
+        data.keys().hasOnly([
+          'madrassaId', 'classId', 'className', 'days',
+          'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.madrassaId is string && data.madrassaId.size() >= 1 && data.madrassaId.size() <= 128 &&
+        data.classId is string && data.classId.size() >= 1 && data.classId.size() <= 128 &&
+        data.className is string && data.className.size() >= 1 && data.className.size() <= 128 &&
+        data.days is map &&
+        data.days.size() <= 14 &&
+        (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() <= 128)) &&
+        (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    match /timetables/{id} {
+      allow read: if resource == null || canAccess(resource.data.madrassaId);
+      allow create: if canWrite(request.resource.data.madrassaId) &&
+                       (isPrincipal() || isManagement() || (isTeacher() && isTimetableClassTeacher(request.resource.data.classId))) &&
+                       isValidClassTimetable(request.resource.data);
+      allow update: if canWrite(resource.data.madrassaId) &&
+                       (isPrincipal() || isManagement() || (isTeacher() && isTimetableClassTeacher(resource.data.classId))) &&
+                       request.resource.data.madrassaId == resource.data.madrassaId &&
+                       request.resource.data.classId == resource.data.classId &&
+                       isValidClassTimetable(request.resource.data);
+      allow delete: if canWrite(resource.data.madrassaId) &&
+                       (isPrincipal() || isManagement() || (isTeacher() && isTimetableClassTeacher(resource.data.classId)));
     }
 
     // ------------------------------------------

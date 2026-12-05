@@ -85,15 +85,57 @@ export function FeesReportGenerator() {
   };
 
   const columns = [
-    { header: "Date", dataKey: "paymentDate", cell: (row: any) => row.paymentDate ? format(row.paymentDate.toDate(), 'PP') : "-" },
-    { header: "Receipt No", dataKey: "receiptNo", cell: (row: any) => row.receiptNo || "-" },
+    {
+      header: "Date",
+      dataKey: "paymentDate",
+      cell: (row: EnrichedFeePayment) => (row.paymentDate ? format(row.paymentDate.toDate(), "PP") : "-"),
+      formatValue: (row: EnrichedFeePayment) =>
+        row.paymentDate?.toDate ? format(row.paymentDate.toDate(), "dd MMM yyyy") : "-",
+    },
+    { header: "Receipt No", dataKey: "receiptNo", cell: (row: EnrichedFeePayment) => row.receiptNo || "-" },
     { header: "Student", dataKey: "studentName" },
     { header: "Class", dataKey: "className" },
     { header: "Category", dataKey: "categoryName" },
     { header: "Method", dataKey: "paymentMethod" },
-    { header: "Amount", dataKey: "amount", cell: (row: any) => formatCurrency(row.amount) },
-    { header: "Status", dataKey: "status" },
+    {
+      header: "Amount",
+      dataKey: "amount",
+      align: "right" as const,
+      cell: (row: EnrichedFeePayment) => formatCurrency(row.amount),
+      formatValue: (row: EnrichedFeePayment) => formatCurrency(row.amount),
+    },
+    { header: "Status", dataKey: "status", align: "center" as const },
   ];
+
+  const selectedClassName =
+    selectedClassId === "ALL"
+      ? "All Classes"
+      : classes.find((c) => c.id === selectedClassId)?.name || selectedClassId;
+
+  const feePdfOptions = {
+    subtitle: "Fee Collection & Payment Transactions",
+    reportingPeriod: `${startDate} to ${endDate}`,
+    metadata: [
+      { label: "Class", value: selectedClassName },
+      { label: "Payment Method", value: selectedMethod === "ALL" ? "All Methods" : selectedMethod },
+      { label: "Status Filter", value: selectedStatus === "ALL" ? "All Statuses" : selectedStatus },
+    ],
+    summary: [
+      { label: "Total Collected (Active)", value: formatCurrency(metrics.totalCollected) },
+      { label: "Total Transactions", value: String(metrics.totalTransactions) },
+      { label: "Void / Rejected", value: String(metrics.failedTransactions) },
+    ],
+    footerSummaryRow: [
+      "",
+      "",
+      `Total Active Collected (${data.length} records)`,
+      "",
+      "",
+      "",
+      formatCurrency(metrics.totalCollected),
+      "",
+    ],
+  };
 
   return (
     <div className="space-y-6">
@@ -215,9 +257,15 @@ export function FeesReportGenerator() {
       </div>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <CardTitle>Report Results</CardTitle>
-          <ExportButtons data={data} columns={columns} filename={`fees_report_${startDate}_to_${endDate}`} title="Fee Collection Report" />
+          <ExportButtons
+            data={data}
+            columns={columns}
+            filename={`Fee_Collection_Report_${startDate}_to_${endDate}`}
+            title="Fee Collection Report"
+            pdfOptions={feePdfOptions}
+          />
         </CardHeader>
         <CardContent>
           {loading ? (

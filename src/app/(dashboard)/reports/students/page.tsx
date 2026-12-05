@@ -108,9 +108,27 @@ export default function StudentReportsPage() {
       </Card>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <CardTitle>Report Results</CardTitle>
-          <ExportButtons data={data} columns={columns} filename="student_report" title="Student Report" />
+          <ExportButtons
+            data={data}
+            columns={columns}
+            filename="Student_Directory_Report"
+            title="Student Directory Report"
+            pdfOptions={{
+              metadata: [
+                {
+                  label: "Class",
+                  value:
+                    classId === "all"
+                      ? "All Classes"
+                      : classes.find((c) => c.id === classId)?.name || classId,
+                },
+                { label: "Gender", value: gender === "all" ? "All Genders" : gender },
+                { label: "Status", value: status === "all" ? "All Statuses" : status },
+              ],
+            }}
+          />
         </CardHeader>
         <CardContent>
           {loading ? (

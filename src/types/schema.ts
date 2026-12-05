@@ -3,14 +3,14 @@ import { Role, Status, FeeType, FeeStatus, PaymentMethod, PaymentStatus, Receive
 AcademicYearStatus, AssignmentStatus, ExamStatus, MarksStatus, ResultStatus, PromotionAction, PromotionStatus, 
 HomeworkStatus, AcademicAssignmentStatus, StudyMaterialStatus, SubmissionStatus, NoticeStatus, NotificationStatus, 
 NotificationType, NotificationPriority, NotificationIcon, SubscriptionStatus, AuditLogAction, AuditLogModule, PlatformInvoiceStatus,
-LeaveStatus, LeaveType, LeaveRequestType } from "./enums";
+LeaveStatus, LeaveType, LeaveRequestType, CalendarEventCategory } from "./enums";
 import { UserPermissions } from "./permissions";
 
 export type { Role, Status, FeeType, FeeStatus, PaymentMethod, PaymentStatus, ReceiverType, Gender, Relationship, 
 AcademicYearStatus, AssignmentStatus, ExamStatus, MarksStatus, ResultStatus, PromotionAction, PromotionStatus, 
 HomeworkStatus, AcademicAssignmentStatus, StudyMaterialStatus, SubmissionStatus, NoticeStatus, NotificationStatus, 
 NotificationType, NotificationPriority, NotificationIcon, SubscriptionStatus, AuditLogAction, AuditLogModule, PlatformInvoiceStatus, UserPermissions,
-LeaveStatus, LeaveType, LeaveRequestType };
+LeaveStatus, LeaveType, LeaveRequestType, CalendarEventCategory };
 
 export interface BaseEntity {
   id?: string;
@@ -755,14 +755,22 @@ export interface SubscriptionInfo {
   expiryDate: Timestamp;
 }
 
+export type PlatformPaymentType = 'ONBOARDING' | 'RENEWAL' | 'CUSTOM';
+
 export interface PlatformInvoice extends Omit<BaseEntity, 'status'> {
   invoiceNumber: string;
   madrassaId: string;
+  madrassaName?: string;
+  madrassaCode?: string;
+  planName?: string;
+  type?: PlatformPaymentType;
   amount: number;
   billingPeriod: string; // e.g. "August 2026"
   dueDate: Timestamp;
   status: PlatformInvoiceStatus;
   paidAt?: Timestamp;
+  paymentMethod?: PaymentMethod;
+  referenceNo?: string;
   notes?: string;
 }
 
@@ -818,4 +826,48 @@ export interface LeaveRequest extends Omit<BaseEntity, 'status'> {
   reviewerName?: string;
   reviewerNote?: string;
   reviewedAt?: Timestamp;
+}
+
+export interface CalendarEvent extends BaseEntity {
+  madrassaId: string;
+  title: string;
+  description?: string;
+  category: CalendarEventCategory;
+  startDate: string; // YYYY-MM-DD
+  endDate: string;   // YYYY-MM-DD
+}
+
+export interface CalendarSettings {
+  madrassaId: string;
+  hijriOffset: number; // -3 to +3 days for moon-sighting adjustment
+  updatedBy: string;
+  updatedAt?: Timestamp;
+}
+
+export type TimetableDayKey =
+  | "MONDAY"
+  | "TUESDAY"
+  | "WEDNESDAY"
+  | "THURSDAY"
+  | "FRIDAY"
+  | "SATURDAY"
+  | "SUNDAY";
+
+export interface TimetableSlot {
+  id: string;
+  startTime: string; // "HH:mm"
+  endTime: string;   // "HH:mm"
+  subjectName: string;
+  subjectId?: string;
+  teacherName?: string;
+  teacherId?: string;
+  isBreak?: boolean;
+  room?: string;
+}
+
+export interface ClassTimetable extends BaseEntity {
+  madrassaId: string;
+  classId: string;
+  className: string;
+  days: Record<TimetableDayKey, TimetableSlot[]>;
 }

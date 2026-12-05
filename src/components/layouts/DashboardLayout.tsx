@@ -15,9 +15,13 @@ import { Button } from "@/components/ui/button";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
 
-// Dynamically load ProfileModal on-demand
+// Dynamically load ProfileModal and StartupPopupsManager on-demand
 const ProfileModal = dynamic(
   () => import("@/features/settings/components/ProfileModal").then((m) => m.ProfileModal)
+);
+const StartupPopupsManager = dynamic(
+  () => import("@/features/notifications/components/StartupPopupsManager").then((m) => m.StartupPopupsManager),
+  { ssr: false }
 );
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -159,6 +163,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       {isProfileModalOpen && (
         <ProfileModal open={isProfileModalOpen} onOpenChange={setIsProfileModalOpen} />
       )}
+      <StartupPopupsManager />
     </div>
   );
 }

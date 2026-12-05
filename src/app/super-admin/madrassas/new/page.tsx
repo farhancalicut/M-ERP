@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Building2, Save, ArrowLeft, Copy, Check, AlertTriangle, CheckCircle2, CreditCard, User, FileText } from "lucide-react";
+import { Building2, Save, ArrowLeft, Copy, Check, AlertTriangle, CheckCircle2, CreditCard, User, FileText, Wallet } from "lucide-react";
 import Link from "next/link";
 import { format } from "date-fns";
 
@@ -33,6 +33,11 @@ const formSchema = z.object({
   subscriptionExpiry: z.date({
     message: "Expiry date is required",
   }),
+  paymentAmount: z.coerce.number().min(0, "Payment amount cannot be negative"),
+  paymentStatus: z.enum(["PAID", "PENDING"]).default("PAID"),
+  paymentMethod: z.enum(["CASH", "BANK", "UPI", "OTHER"]).default("UPI"),
+  paymentReference: z.string().optional(),
+  paymentNotes: z.string().optional(),
 
   managerName: z.string().min(2, "Manager name required"),
   managerEmail: z.string().email("Invalid manager email"),
@@ -62,7 +67,7 @@ export default function NewMadrassaPage() {
   const [isLoadingBoards, setIsLoadingBoards] = useState(true);
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(formSchema) as any,
     defaultValues: {
       name: "",
       addressLine1: "",
@@ -72,6 +77,11 @@ export default function NewMadrassaPage() {
       contactNumber: "",
       email: "",
       subscriptionPlan: "",
+      paymentAmount: 0,
+      paymentStatus: "PAID",
+      paymentMethod: "UPI",
+      paymentReference: "",
+      paymentNotes: "",
       managerName: "",
       managerEmail: "",
       managerMobile: "",
@@ -102,7 +112,7 @@ export default function NewMadrassaPage() {
     if (step === 1) {
       fieldsToValidate = ["name", "board", "addressLine1", "city", "state", "pincode", "contactNumber", "email"];
     } else if (step === 2) {
-      fieldsToValidate = ["subscriptionPlan", "subscriptionExpiry"];
+      fieldsToValidate = ["subscriptionPlan", "subscriptionExpiry", "paymentAmount", "paymentStatus", "paymentMethod"];
     } else if (step === 3) {
       fieldsToValidate = ["managerName", "managerEmail", "managerMobile"];
     }
@@ -192,14 +202,27 @@ Please activate your account by logging in with your Email and Temporary Passwor
             
             <p><span className="text-muted-foreground">Madrassa Name:</span> <span className="font-bold">{form.getValues().name}</span></p>
             <p><span className="text-muted-foreground">Subscription Plan:</span> <span className="font-bold capitalize">{form.getValues().subscriptionPlan.toLowerCase()}</span></p>
+            {Number(form.getValues().paymentAmount || 0) > 0 && (
+              <p>
+                <span className="text-muted-foreground">Onboarding Payment:</span>{" "}
+                <span className="font-bold">
+                  ₹{Number(form.getValues().paymentAmount).toLocaleString()} ({form.getValues().paymentStatus === "PENDING" ? "Pending in Finance" : `Paid via ${form.getValues().paymentMethod}`})
+                </span>
+              </p>
+            )}
             <div className="border-t border-border/50 my-2 pt-2"></div>
             <p><span className="text-muted-foreground">Manager Email:</span> {credentials.managerEmail}</p>
             <p><span className="text-muted-foreground">Temp Password:</span> <span className="font-bold">{credentials.tempPassword}</span></p>
           </div>
 
-          <Button className="w-full" asChild>
-            <Link href="/super-admin/madrassas">Return to Madrassas</Link>
-          </Button>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <Button variant="outline" className="w-full" asChild>
+              <Link href="/super-admin/finance">View in Finance</Link>
+            </Button>
+            <Button className="w-full" asChild>
+              <Link href="/super-admin/madrassas">Return to Madrassas</Link>
+            </Button>
+          </div>
         </div>
       </div>
     );
@@ -408,6 +431,7 @@ Please activate your account by logging in with your Email and Temporary Passwor
                           className={`border rounded-lg p-4 cursor-pointer transition-all ${isSelected ? 'border-primary ring-2 ring-primary/20 bg-primary/5' : 'hover:border-primary/50'}`}
                           onClick={() => {
                             form.setValue("subscriptionPlan", plan.name);
+                            form.setValue("paymentAmount", plan.amount ?? 0);
                             if (plan.isTrial) {
                               const d = new Date();
                               d.setDate(d.getDate() + (plan.trialDays || 30));
@@ -442,7 +466,7 @@ Please activate your account by logging in with your Email and Temporary Passwor
                   )}
 
                   {selectedPlan && (
-                    <div className="mt-6 pt-6 border-t">
+                    <div className="mt-6 pt-6 border-t space-y-6">
                       <FormField
                         control={form.control}
                         name="subscriptionExpiry"
@@ -467,6 +491,128 @@ Please activate your account by logging in with your Email and Temporary Passwor
                           </FormItem>
                         )}
                       />
+
+                      <div className="rounded-lg border bg-muted/30 p-4 sm:p-5 space-y-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="font-semibold text-sm flex items-center gap-2">
+                            <Wallet className="w-4 h-4 text-primary" /> Onboarding Payment (Finance)
+                          </h4>
+                          {Number(form.watch("paymentAmount") || 0) > 0 && (
+                            <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 rounded-full">
+                              Auto-recorded in Finance
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                          <FormField
+                            control={form.control}
+                            name="paymentAmount"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Amount (₹)</FormLabel>
+                                <FormControl>
+                                  <Input
+                                    type="number"
+                                    min={0}
+                                    placeholder="0"
+                                    value={field.value ?? 0}
+                                    onChange={(e) => field.onChange(e.target.value)}
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          {Number(form.watch("paymentAmount") || 0) > 0 && (
+                            <>
+                              <FormField
+                                control={form.control}
+                                name="paymentStatus"
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel>Payment Status</FormLabel>
+                                    <Select onValueChange={field.onChange} value={field.value}>
+                                      <FormControl>
+                                        <SelectTrigger>
+                                          <SelectValue placeholder="Select status" />
+                                        </SelectTrigger>
+                                      </FormControl>
+                                      <SelectContent>
+                                        <SelectItem value="PAID">Paid Now</SelectItem>
+                                        <SelectItem value="PENDING">Pending (Pay Later)</SelectItem>
+                                      </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+
+                              {form.watch("paymentStatus") === "PAID" && (
+                                <FormField
+                                  control={form.control}
+                                  name="paymentMethod"
+                                  render={({ field }) => (
+                                    <FormItem>
+                                      <FormLabel>Payment Method</FormLabel>
+                                      <Select onValueChange={field.onChange} value={field.value}>
+                                        <FormControl>
+                                          <SelectTrigger>
+                                            <SelectValue placeholder="Select method" />
+                                          </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                          <SelectItem value="UPI">UPI</SelectItem>
+                                          <SelectItem value="BANK">Bank Transfer</SelectItem>
+                                          <SelectItem value="CASH">Cash</SelectItem>
+                                          <SelectItem value="OTHER">Other</SelectItem>
+                                        </SelectContent>
+                                      </Select>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+                              )}
+                            </>
+                          )}
+                        </div>
+
+                        {Number(form.watch("paymentAmount") || 0) > 0 ? (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <FormField
+                              control={form.control}
+                              name="paymentReference"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Reference / Transaction ID (Optional)</FormLabel>
+                                  <FormControl>
+                                    <Input placeholder="e.g. UTR / Receipt #" {...field} />
+                                  </FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                            <FormField
+                              control={form.control}
+                              name="paymentNotes"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Payment Notes (Optional)</FormLabel>
+                                  <FormControl>
+                                    <Input placeholder="Initial onboarding payment" {...field} />
+                                  </FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          </div>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">
+                            Amount is ₹0 (Free / Trial). No payment entry will be added to Finance unless an amount greater than ₹0 is entered.
+                          </p>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -543,12 +689,30 @@ Please activate your account by logging in with your Email and Temporary Passwor
                 </div>
 
                 <div className="bg-muted/50 p-4 sm:p-5 rounded-lg border border-border/50">
-                  <h4 className="font-medium mb-3 pb-2 border-b">Subscription</h4>
+                  <h4 className="font-medium mb-3 pb-2 border-b">Subscription & Payment</h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2 text-sm">
                     <p className="text-muted-foreground">Plan:</p>
                     <p className="font-medium capitalize sm:text-right">{form.getValues().subscriptionPlan?.toLowerCase()}</p>
                     <p className="text-muted-foreground">Expiry Date:</p>
                     <p className="sm:text-right">{form.getValues().subscriptionExpiry ? format(form.getValues().subscriptionExpiry, 'PP') : 'N/A'}</p>
+                    <p className="text-muted-foreground">Onboarding Amount:</p>
+                    <p className="font-semibold sm:text-right">₹{Number(form.getValues().paymentAmount || 0).toLocaleString()}</p>
+                    {Number(form.getValues().paymentAmount || 0) > 0 && (
+                      <>
+                        <p className="text-muted-foreground">Payment Status:</p>
+                        <p className="font-medium sm:text-right">
+                          {form.getValues().paymentStatus === "PENDING"
+                            ? "Pending (Due in 7 days)"
+                            : `Paid via ${form.getValues().paymentMethod}`}
+                        </p>
+                        {form.getValues().paymentReference && (
+                          <>
+                            <p className="text-muted-foreground">Reference #:</p>
+                            <p className="sm:text-right">{form.getValues().paymentReference}</p>
+                          </>
+                        )}
+                      </>
+                    )}
                   </div>
                 </div>
 

@@ -13,12 +13,26 @@ import { LoginPayload, FirstLoginPayload } from "../types/auth";
 import { getDefaultPermissions } from "../utils/permissions";
 import { AppError } from "@/lib/errors/AppError";
 
+function clearStartupPopupFlags() {
+  if (typeof window === "undefined") return;
+  try {
+    Object.keys(sessionStorage).forEach((key) => {
+      if (key.startsWith("hikma_startup_")) {
+        sessionStorage.removeItem(key);
+      }
+    });
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export const authService = {
   async login({ email, password }: { email?: string; password?: string }) {
     if (!email || !password) throw new AppError("Email and password are required");
     
     try {
       const userCred = await signInWithEmailAndPassword(auth, email, password);
+      clearStartupPopupFlags();
       
       // Self-heal missing userId for existing activated accounts
       try {
@@ -73,6 +87,7 @@ export const authService = {
   },
 
   async logout() {
+    clearStartupPopupFlags();
     return await signOut(auth);
   },
 

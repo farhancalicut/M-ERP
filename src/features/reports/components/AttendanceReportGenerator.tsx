@@ -15,6 +15,7 @@ import { ColumnDef } from "@tanstack/react-table";
 import { Loader2, Search, Calendar as CalendarIcon, AlertTriangle } from "lucide-react";
 import { getDaysInMonth, format, differenceInDays, parseISO, eachDayOfInterval } from "date-fns";
 import { toast } from "sonner";
+import { exportService, PdfColumn } from "@/features/reports/services/exportService";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -33,8 +34,15 @@ interface AttendanceRow {
 type ReportMode = "monthly" | "custom";
 type FilterType = "ALL" | "ABOVE_THRESHOLD" | "BELOW_THRESHOLD" | "CRITICAL";
 
+const MONTHS = [
+  { value: 1, label: "January" }, { value: 2, label: "February" }, { value: 3, label: "March" },
+  { value: 4, label: "April" }, { value: 5, label: "May" }, { value: 6, label: "June" },
+  { value: 7, label: "July" }, { value: 8, label: "August" }, { value: 9, label: "September" },
+  { value: 10, label: "October" }, { value: 11, label: "November" }, { value: 12, label: "December" },
+];
+
 export function AttendanceReportGenerator() {
-  const { userData, currentAcademicYear, isInitialized } = useAuthStore();
+  const { userData, currentAcademicYear, madrassa, isInitialized } = useAuthStore();
   const madrassaId = userData?.madrassaId;
 
   const [activeYearId, setActiveYearId] = useState<string | undefined>(currentAcademicYear?.id);
@@ -273,13 +281,146 @@ export function AttendanceReportGenerator() {
     });
   }, [filteredReportData, daysInView]);
 
-  const months = [
-    { value: 1, label: "January" }, { value: 2, label: "February" }, { value: 3, label: "March" },
-    { value: 4, label: "April" }, { value: 5, label: "May" }, { value: 6, label: "June" },
-    { value: 7, label: "July" }, { value: 8, label: "August" }, { value: 9, label: "September" },
-    { value: 10, label: "October" }, { value: 11, label: "November" }, { value: 12, label: "December" }
-  ];
   const years = Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 2 + i);
+
+  const selectedClassName = useMemo(
+    () => classes.find((c) => c.id === selectedClassId)?.name || selectedClassId || "Selected Class",
+    [classes, selectedClassId]
+  );
+
+  const periodLabel = useMemo(() => {
+    if (reportMode === "monthly") {
+      const mLabel = MONTHS.find((m) => m.value === selectedMonth)?.label || String(selectedMonth);
+      return `${mLabel} ${selectedYear}`;
+    }
+    try {
+      return `${format(parseISO(startDate), "dd MMM yyyy")} to ${format(parseISO(endDate), "dd MMM yyyy")}`;
+    } catch {
+      return `${startDate} to ${endDate}`;
+    }
+  }, [reportMode, selectedMonth, selectedYear, startDate, endDate]);
+
+  const exportBaseFilename = useMemo(() => {
+    const classSlug = selectedClassName.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    const periodSlug =
+      reportMode === "monthly"
+        ? `${selectedYear}-${String(selectedMonth).padStart(2, "0")}`
+        : `${startDate}_to_${endDate}`;
+    return `Attendance_Report_${classSlug}_${periodSlug}`;
+  }, [selectedClassName, reportMode, selectedYear, selectedMonth, startDate, endDate]);
+
+  const handleDownloadPdf = async (rowsToExport: AttendanceRow[]) => {
+    if (!rowsToExport || rowsToExport.length === 0 || daysInView.length === 0) {
+      toast.error("No attendance records available to export.");
+      return;
+    }
+
+    try {
+      const thresholdValue = globalThreshold ?? 75;
+      const filterLabelMap: Record<FilterType, string> = {
+        ALL: "All Students",
+        ABOVE_THRESHOLD: `Good (>= ${thresholdValue}%)`,
+        BELOW_THRESHOLD: `Warning (< ${thresholdValue}%)`,
+        CRITICAL: "Critical (< 50%)",
+      };
+
+      const totalPresentSum = rowsToExport.reduce((sum, r) => sum + r.totalPresent, 0);
+      const totalAbsentSum = rowsToExport.reduce((sum, r) => sum + r.totalAbsent, 0);
+      const totalLeaveSum = rowsToExport.reduce((sum, r) => sum + r.totalLeave, 0);
+      const avgPercent = Math.round(
+        rowsToExport.reduce((sum, r) => sum + r.percent, 0) / rowsToExport.length
+      );
+
+      const useCompactDayHeader = reportMode === "monthly" || daysInView.length > 14;
+      const isDenseMatrix = daysInView.length > 10;
+
+      // Fit up to 31 day columns + summary columns within 277mm A4 landscape printable width
+      const fixedSum = 7 + 18 + 8 + 8 + 8 + 11; // #, Reg No, P, A, L, % = 60mm
+      const remainingForNameAndDays = 277 - fixedSum; // 217mm
+      const dayColWidth = isDenseMatrix
+        ? Math.max(5.5, Math.min(10, Math.floor(((remainingForNameAndDays - 38) / daysInView.length) * 10) / 10))
+        : undefined;
+      const nameColWidth = isDenseMatrix && dayColWidth
+        ? Math.max(36, remainingForNameAndDays - dayColWidth * daysInView.length)
+        : 48;
+
+      const pdfColumns: PdfColumn[] = [
+        { header: "#", dataKey: "_index", align: "center", cellWidth: 7 },
+        { header: "Reg No", dataKey: "admissionNo", align: "left", cellWidth: 18 },
+        { header: "Student Name", dataKey: "studentName", align: "left", cellWidth: nameColWidth },
+        { header: "P", dataKey: "totalPresent", align: "center", cellWidth: 8 },
+        { header: "A", dataKey: "totalAbsent", align: "center", cellWidth: 8 },
+        { header: "L", dataKey: "totalLeave", align: "center", cellWidth: 8 },
+        { header: "%", dataKey: "percent", align: "right", cellWidth: 11 },
+        ...daysInView.map((day) => {
+          const dateStr = format(day, "yyyy-MM-dd");
+          return {
+            header: useCompactDayHeader ? format(day, "d") : format(day, "dd/MM"),
+            dataKey: dateStr,
+            align: "center" as const,
+            ...(dayColWidth ? { cellWidth: dayColWidth } : {}),
+          };
+        }),
+      ];
+
+      const pdfRows = rowsToExport.map((row, idx) => [
+        String(idx + 1),
+        row.admissionNo || "-",
+        row.studentName || "-",
+        String(row.totalPresent),
+        String(row.totalAbsent),
+        String(row.totalLeave),
+        `${row.percent}%`,
+        ...daysInView.map((day) => row.days[format(day, "yyyy-MM-dd")] || "-"),
+      ]);
+
+      const footerSummaryRow = [
+        "",
+        "",
+        `Total / Avg (${rowsToExport.length} Students)`,
+        String(totalPresentSum),
+        String(totalAbsentSum),
+        String(totalLeaveSum),
+        `${avgPercent}%`,
+        ...daysInView.map(() => ""),
+      ];
+
+      const savedFilename = await exportService.generateStructuredPdf({
+        title: "Attendance Register Report",
+        subtitle: `${selectedClassName} - ${reportMode === "monthly" ? "Monthly Attendance Sheet" : "Custom Date Range Attendance"}`,
+        filename: exportBaseFilename,
+        madrassa: madrassa || undefined,
+        academicYearName: currentAcademicYear?.name,
+        reportingPeriod: periodLabel,
+        generatedBy: userData?.displayName,
+        orientation: "landscape",
+        dense: isDenseMatrix,
+        metadata: [
+          { label: "Class", value: selectedClassName },
+          { label: "Mode", value: reportMode === "monthly" ? "Month-Wise" : "Custom Range" },
+          { label: "Performance Filter", value: filterLabelMap[filterType] },
+          ...(globalThreshold !== null
+            ? [{ label: "Alert Threshold", value: `${globalThreshold}%` }]
+            : []),
+        ],
+        summary: [
+          { label: "Students Listed", value: String(rowsToExport.length) },
+          { label: "Avg Attendance", value: `${avgPercent}%` },
+          { label: "Total Present Days", value: String(totalPresentSum) },
+          { label: "Absent / Leave Days", value: `${totalAbsentSum} / ${totalLeaveSum}` },
+        ],
+        note: "Legend: P = Present, A = Absent, L = Leave, - = Not Marked / Holiday",
+        columns: pdfColumns,
+        rows: pdfRows,
+        footerSummaryRow,
+      });
+
+      toast.success(`Downloaded ${savedFilename}`);
+    } catch (error: unknown) {
+      console.error("Failed to generate attendance PDF:", error);
+      toast.error(error instanceof Error ? error.message : "Failed to generate PDF report");
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -322,7 +463,7 @@ export function AttendanceReportGenerator() {
                       <SelectValue placeholder="Month" />
                     </SelectTrigger>
                     <SelectContent>
-                      {months.map(m => (
+                      {MONTHS.map(m => (
                         <SelectItem key={m.value} value={m.value.toString()}>{m.label}</SelectItem>
                       ))}
                     </SelectContent>
@@ -431,8 +572,9 @@ export function AttendanceReportGenerator() {
                 data={filteredReportData}
                 searchKey="studentName"
                 searchPlaceholder="Search by student name..."
-                exportFilename={`Attendance_Report_${selectedClassId}_${reportMode}`}
+                exportFilename={exportBaseFilename}
                 exportData={exportData}
+                onDownloadPdf={handleDownloadPdf}
               />
             </div>
           ) : (

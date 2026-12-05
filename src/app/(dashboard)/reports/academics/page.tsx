@@ -66,9 +66,17 @@ export default function AcademicReportsPage() {
 
       {data.classes.length > 0 && (
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <CardTitle>Classes Summary</CardTitle>
-            <ExportButtons data={data.classes} columns={classColumns} filename="academic_classes" title="Classes Report" />
+            <ExportButtons
+              data={data.classes}
+              columns={classColumns}
+              filename="Academic_Classes_Report"
+              title="Classes Summary Report"
+              pdfOptions={{
+                reportingPeriod: currentAcademicYear?.name || undefined,
+              }}
+            />
           </CardHeader>
           <CardContent>
             <ReportTable columns={classColumns} data={data.classes} />
@@ -78,9 +86,17 @@ export default function AcademicReportsPage() {
 
       {data.subjects.length > 0 && (
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <CardTitle>Subjects Summary</CardTitle>
-            <ExportButtons data={data.subjects} columns={subjectColumns} filename="academic_subjects" title="Subjects Report" />
+            <ExportButtons
+              data={data.subjects}
+              columns={subjectColumns}
+              filename="Academic_Subjects_Report"
+              title="Subjects Summary Report"
+              pdfOptions={{
+                reportingPeriod: currentAcademicYear?.name || undefined,
+              }}
+            />
           </CardHeader>
           <CardContent>
             <ReportTable columns={subjectColumns} data={data.subjects} />

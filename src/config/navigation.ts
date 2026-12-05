@@ -1,5 +1,5 @@
 import { Role } from "@/types/enums";
-import { Users, BookOpen, UserCheck, CreditCard, BarChart, Settings, Home, Bell, FileText, ClipboardList, TrendingUp, GraduationCap, Archive, ListTodo, CalendarOff } from "lucide-react";
+import { Users, BookOpen, UserCheck, CreditCard, BarChart, Settings, Home, Bell, FileText, ClipboardList, TrendingUp, GraduationCap, Archive, ListTodo, CalendarOff, CalendarDays, CalendarClock } from "lucide-react";
 
 export const navigationConfig: Partial<Record<Role, { title: string; href: string; icon: React.ElementType }[]>> = {
   SUPER_ADMIN: [
@@ -17,6 +17,8 @@ export const navigationConfig: Partial<Record<Role, { title: string; href: strin
     { title: "Staff", href: "/staff", icon: UserCheck },
     { title: "Finance", href: "/finance", icon: CreditCard },
     { title: "Notices", href: "/notices", icon: Bell },
+    { title: "Calendar", href: "/calendar", icon: CalendarDays },
+    { title: "Timetable", href: "/timetable", icon: CalendarClock },
     { title: "Reports", href: "/reports", icon: BarChart },
     { title: "Alumni Directory", href: "/alumni", icon: GraduationCap },
     { title: "Leave", href: "/leave", icon: CalendarOff },
@@ -33,6 +35,8 @@ export const navigationConfig: Partial<Record<Role, { title: string; href: strin
     { title: "Marks", href: "/marks", icon: ClipboardList },
     { title: "Results", href: "/results", icon: TrendingUp },
     { title: "Notices", href: "/notices", icon: Bell },
+    { title: "Calendar", href: "/calendar", icon: CalendarDays },
+    { title: "Timetable", href: "/timetable", icon: CalendarClock },
     { title: "Promotions", href: "/promotion", icon: Archive },
     { title: "Alumni Directory", href: "/alumni", icon: GraduationCap },
     { title: "Leave", href: "/leave", icon: CalendarOff },
@@ -47,6 +51,8 @@ export const navigationConfig: Partial<Record<Role, { title: string; href: strin
     { title: "Marks", href: "/marks", icon: ClipboardList },
     { title: "Results", href: "/results", icon: TrendingUp },
     { title: "Collect Fees", href: "/finance", icon: CreditCard },
+    { title: "Calendar", href: "/calendar", icon: CalendarDays },
+    { title: "Timetable", href: "/timetable", icon: CalendarClock },
     { title: "Leave", href: "/teacher/leave", icon: CalendarOff },
   ],
   PARENT: [
@@ -57,6 +63,8 @@ export const navigationConfig: Partial<Record<Role, { title: string; href: strin
     { title: "Homework", href: "/parent/homework", icon: FileText },
     { title: "Fees", href: "/parent/fees", icon: CreditCard },
     { title: "Results", href: "/parent/results", icon: TrendingUp },
+    { title: "Calendar", href: "/calendar", icon: CalendarDays },
+    { title: "Timetable", href: "/timetable", icon: CalendarClock },
     { title: "Leave", href: "/parent/leave", icon: CalendarOff },
   ],
   ALUMNI: [

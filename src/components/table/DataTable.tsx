@@ -38,6 +38,8 @@ interface DataTableProps<TData, TValue> {
   onDelete?: (id: string) => Promise<void>;
   exportFilename?: string;
   exportData?: any[]; // The raw data specifically formatted for CSV export
+  onDownloadPdf?: ((filteredRows: TData[]) => Promise<void> | void) | undefined;
+  hidePrint?: boolean | undefined;
 }
 
 export function DataTable<TData, TValue>({
@@ -49,6 +51,8 @@ export function DataTable<TData, TValue>({
   onDelete,
   exportFilename,
   exportData,
+  onDownloadPdf,
+  hidePrint,
 }: DataTableProps<TData, TValue>) {
   const [rowSelection, setRowSelection] = React.useState({});
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
@@ -85,6 +89,8 @@ export function DataTable<TData, TValue>({
         searchPlaceholder={searchPlaceholder} 
         exportFilename={exportFilename}
         exportData={exportData}
+        onDownloadPdf={onDownloadPdf}
+        hidePrint={hidePrint}
       />
       <div className="rounded-md border print:border-none print:shadow-none bg-card text-card-foreground">
         <Table>

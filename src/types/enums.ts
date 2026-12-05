@@ -39,3 +39,12 @@ export type PlatformInvoiceStatus = 'PENDING' | 'PAID' | 'OVERDUE' | 'CANCELLED'
 export type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type LeaveType = 'SICK' | 'PERSONAL' | 'FAMILY' | 'OTHER';
 export type LeaveRequestType = 'STUDENT' | 'STAFF';
+
+export type CalendarEventCategory =
+  | 'MADRASSA_EVENT'
+  | 'ISLAMIC_DAY'
+  | 'HOLIDAY'
+  | 'EXAMINATION'
+  | 'CELEBRATION'
+  | 'MEETING'
+  | 'OTHER';

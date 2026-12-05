@@ -115,5 +115,37 @@ export const noticeService = {
       updatedBy,
       updatedAt: serverTimestamp(),
     });
+  },
+
+  /**
+   * Index-free fetch of currently active (PUBLISHED & non-expired) notices for startup popup.
+   */
+  getActiveNotices: async (madrassaId: string, role?: string): Promise<Notice[]> => {
+    const q = query(
+      collection(db, COLLECTION),
+      where("madrassaId", "==", madrassaId),
+      where("status", "==", "PUBLISHED")
+    );
+    const snapshot = await getDocs(q);
+    const now = Date.now();
+    const isStaffOverseer = role === "MANAGEMENT" || role === "PRINCIPAL" || role === "SUPER_ADMIN";
+
+    const active = snapshot.docs
+      .map((d) => ({ id: d.id, ...d.data() } as Notice))
+      .filter((n) => {
+        const expMs = n.expiryDate?.toDate?.()?.getTime?.();
+        if (expMs !== undefined && expMs < now) return false;
+        if (isStaffOverseer || !role) return true;
+        return !n.targetRoles || n.targetRoles.length === 0 || n.targetRoles.includes(role as any);
+      });
+
+    active.sort((a, b) => {
+      if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+      const tA = a.publishedAt?.toMillis?.() || a.createdAt?.toMillis?.() || 0;
+      const tB = b.publishedAt?.toMillis?.() || b.createdAt?.toMillis?.() || 0;
+      return tB - tA;
+    });
+
+    return active;
   }
 };

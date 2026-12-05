@@ -10,7 +10,7 @@ import { format } from "date-fns";
 import Link from "next/link";
 import {
   CheckCircle2, XCircle, AlertCircle, Clock, CreditCard, BookOpen,
-  CalendarDays, ChevronRight, ChevronDown, Loader2, Bell, ListTodo, Trophy, User, GraduationCap, Home, Sparkles
+  CalendarDays, CalendarClock, ChevronRight, ChevronDown, Loader2, Bell, ListTodo, Trophy, User, GraduationCap, Home, Sparkles, Coffee
 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { attendanceReportService } from "@/features/reports/services/attendanceReportService";
@@ -20,7 +20,14 @@ import { resultService } from "@/features/exams/services/resultService";
 import { examService } from "@/features/exams/services/examService";
 import { classService } from "@/features/academic/services/classService";
 import { noticeService } from "@/features/notifications/services/noticeService";
-import { Result, Exam, Notice, Homework } from "@/types/schema";
+import {
+  formatTime12h,
+  getTodayDayKey,
+  isTimeCurrentlyActive,
+  timetableService,
+} from "@/features/timetable/services/timetableService";
+import { attendanceSettingsService } from "@/features/settings/services/attendanceSettingsService";
+import { Result, Exam, Notice, Homework, TimetableSlot } from "@/types/schema";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -35,6 +42,8 @@ interface DashboardData {
   recentNotices: Notice[];
   className: string;
   todayRoutineSubmitted: boolean;
+  todayTimetable: TimetableSlot[];
+  isTodayHoliday: boolean;
 }
 
 function getTodayStr() {
@@ -235,6 +244,8 @@ export default function ParentDashboard() {
         noticesRes,
         classDoc,
         todayRoutineLog,
+        classTimetable,
+        attendanceSettings,
       ] = await Promise.all([
         attendanceReportService.generateStudentAttendanceReport(madrassaId, studentId, academicYearId),
         getDocs(query(
@@ -254,6 +265,8 @@ export default function ParentDashboard() {
           where("studentId", "==", studentId),
           where("date", "==", today)
         )),
+        timetableService.getClassTimetable(madrassaId, student.classId).catch(() => null),
+        attendanceSettingsService.getAttendanceSettings(madrassaId).catch(() => null),
       ]);
 
       // Today's status
@@ -306,6 +319,11 @@ export default function ParentDashboard() {
         }
       }
 
+      const todayDayKey = getTodayDayKey();
+      const todayTimetable = classTimetable?.days?.[todayDayKey] || [];
+      const weekendDays = attendanceSettings?.weekendDays ?? [0, 6];
+      const isTodayHoliday = weekendDays.includes(new Date().getDay());
+
       setData({
         todayStatus,
         attendanceSummary: { total: totalDays, present: presentDays, absent: absentDays, leave: leaveDays },
@@ -315,6 +333,8 @@ export default function ParentDashboard() {
         recentNotices: noticesRes.notices.slice(0, 3),
         className: classDoc?.name || "",
         todayRoutineSubmitted: todayRoutineLog && !todayRoutineLog.empty ? todayRoutineLog.docs.some(d => d.data().submitted) : false,
+        todayTimetable,
+        isTodayHoliday,
       });
     } catch (e) {
       console.error("Dashboard data error:", e);
@@ -439,6 +459,113 @@ export default function ParentDashboard() {
 
           {/* ── 1. Today's Attendance Hero ── */}
           <AttendanceHeroCard status={data.todayStatus} summary={data.attendanceSummary} />
+
+          {/* ── 1b. Highlighted Today's Timetable Card ── */}
+          <div className="rounded-2xl border-2 border-[#ABC270]/70 bg-gradient-to-br from-[#ABC270]/12 via-card to-[#FEC868]/10 shadow-xs overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#ABC270]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#ABC270]/15">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <div className="w-9 h-9 rounded-xl bg-[#ABC270] text-[#473C33] flex items-center justify-center shrink-0 shadow-xs">
+                  <CalendarClock className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="text-base sm:text-lg font-extrabold text-foreground">
+                      Today&apos;s Timetable
+                    </h2>
+                    <Badge className="bg-[#473C33] text-white dark:bg-[#ABC270] dark:text-[#201A15] border-0 text-[10px] font-bold px-2 py-0.5">
+                      {format(new Date(), "EEEE")}
+                    </Badge>
+                    {data.className && (
+                      <Badge variant="outline" className="text-[11px] font-semibold bg-background">
+                        {data.className}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground font-medium">
+                    {data.todayTimetable.length > 0
+                      ? `${data.todayTimetable.length} scheduled ${data.todayTimetable.length === 1 ? "period" : "periods"} today`
+                      : data.isTodayHoliday
+                        ? "Weekly Holiday"
+                        : "Class schedule for today"}
+                  </p>
+                </div>
+              </div>
+
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                className="h-8 rounded-xl text-xs font-bold bg-background border-[#ABC270]/60 hover:bg-[#ABC270]/20 self-start sm:self-auto"
+              >
+                <Link href="/timetable">
+                  All Days & Download JPG
+                  <ChevronRight className="h-3.5 w-3.5 ml-1" />
+                </Link>
+              </Button>
+            </div>
+
+            <div className="p-4 sm:p-5">
+              {data.todayTimetable.length === 0 ? (
+                <div className="py-6 text-center rounded-xl border border-dashed border-border bg-background/70">
+                  <p className="text-sm font-bold text-foreground">
+                    {data.isTodayHoliday
+                      ? "Weekly Holiday — No Classes Today"
+                      : "No Classes Scheduled Today"}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {data.isTodayHoliday
+                      ? "Enjoy your holiday! View the full weekly schedule anytime."
+                      : "Check the full weekly timetable to view upcoming days."}
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {data.todayTimetable.map((slot, idx) => {
+                    const isLive = isTimeCurrentlyActive(slot.startTime, slot.endTime);
+                    return (
+                      <div
+                        key={slot.id || idx}
+                        className={`rounded-xl border p-3.5 transition-all ${
+                          slot.isBreak
+                            ? "bg-[#FEC868]/15 border-[#FEC868]/60"
+                            : isLive
+                              ? "bg-[#ABC270]/20 border-[#ABC270] ring-2 ring-[#ABC270]/40"
+                              : "bg-card border-border"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <span
+                            className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                              slot.isBreak
+                                ? "bg-[#FEC868]/30 text-[#855B00] dark:text-[#FEC868]"
+                                : "bg-[#ABC270]/20 text-[#5A7224] dark:text-[#ABC270]"
+                            }`}
+                          >
+                            <Clock className="h-3 w-3" />
+                            {formatTime12h(slot.startTime)} – {formatTime12h(slot.endTime)}
+                          </span>
+                          {isLive && (
+                            <Badge className="bg-[#5A7224] text-white border-0 text-[10px] font-bold px-2 py-0">
+                              Live Now
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="font-bold text-sm text-foreground flex items-center gap-1.5">
+                          {slot.isBreak && <Coffee className="h-3.5 w-3.5 text-[#D4971C] shrink-0" />}
+                          <span className="truncate">{slot.subjectName}</span>
+                        </p>
+                        {(slot.teacherName || slot.room) && (
+                          <p className="text-xs text-muted-foreground font-medium mt-1 truncate">
+                            {[slot.teacherName, slot.room].filter(Boolean).join(" · ")}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
 
           {/* ── 2. Two Key Action Cards: Fees & Routine ── */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -657,6 +784,8 @@ export default function ParentDashboard() {
                   { label: "Homework", href: "/parent/homework", icon: <BookOpen className="h-4 w-4" />, color: "text-[#855B00] dark:text-[#FEC868] bg-[#FEC868]/25" },
                   { label: "Exam Results", href: "/parent/results", icon: <Trophy className="h-4 w-4" />, color: "text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/30" },
                   { label: "Daily Routine", href: "/parent/routines", icon: <ListTodo className="h-4 w-4" />, color: "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/30" },
+                  { label: "Timetable", href: "/timetable", icon: <CalendarClock className="h-4 w-4" />, color: "text-[#5A7224] dark:text-[#ABC270] bg-[#ABC270]/20" },
+                  { label: "Calendar", href: "/calendar", icon: <CalendarDays className="h-4 w-4" />, color: "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30" },
                   { label: "Apply Leave", href: "/parent/leave", icon: <CalendarDays className="h-4 w-4" />, color: "text-slate-600 dark:text-slate-400 bg-muted" },
                 ].map(item => (
                   <Link
