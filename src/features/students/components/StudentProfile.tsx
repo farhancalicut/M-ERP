@@ -34,19 +34,21 @@ export function StudentProfile({ student, className, parent }: { student: Studen
           <CardContent className="space-y-4 text-sm">
             <div className="grid grid-cols-2">
               <span className="text-muted-foreground">Gender</span>
-              <span className="font-medium">{student.gender}</span>
+              <span className="font-medium">{student.gender || "Pending (Parent)"}</span>
             </div>
             <div className="grid grid-cols-2">
               <span className="text-muted-foreground">Date of Birth</span>
-              <span className="font-medium">{student.dob.toDate().toLocaleDateString()}</span>
+              <span className="font-medium">
+                {student.dob?.toDate ? student.dob.toDate().toLocaleDateString() : "Pending (Parent)"}
+              </span>
             </div>
             <div className="grid grid-cols-2">
               <span className="text-muted-foreground">Blood Group</span>
-              <span className="font-medium">{student.bloodGroup || 'N/A'}</span>
+              <span className="font-medium">{student.bloodGroup || "N/A"}</span>
             </div>
             <div className="grid grid-cols-2">
               <span className="text-muted-foreground">Address</span>
-              <span className="font-medium">{student.address}</span>
+              <span className="font-medium">{student.address || "Pending (Parent)"}</span>
             </div>
           </CardContent>
         </Card>
@@ -58,7 +60,9 @@ export function StudentProfile({ student, className, parent }: { student: Studen
           <CardContent className="space-y-4 text-sm">
             <div className="grid grid-cols-2">
               <span className="text-muted-foreground">Admission Date</span>
-              <span className="font-medium">{student.admissionDate.toDate().toLocaleDateString()}</span>
+              <span className="font-medium">
+                {student.admissionDate?.toDate ? student.admissionDate.toDate().toLocaleDateString() : "N/A"}
+              </span>
             </div>
             <div className="grid grid-cols-2">
               <span className="text-muted-foreground">Alumni Eligible</span>
@@ -75,11 +79,11 @@ export function StudentProfile({ student, className, parent }: { student: Studen
             <CardContent className="space-y-4 text-sm">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="space-y-1">
-                  <span className="text-muted-foreground block">Father's Name</span>
+                  <span className="text-muted-foreground block">Father&apos;s Name</span>
                   <span className="font-medium">{parent.fatherName || 'N/A'}</span>
                 </div>
                 <div className="space-y-1">
-                  <span className="text-muted-foreground block">Mother's Name</span>
+                  <span className="text-muted-foreground block">Mother&apos;s Name</span>
                   <span className="font-medium">{parent.motherName || 'N/A'}</span>
                 </div>
                 <div className="space-y-1">

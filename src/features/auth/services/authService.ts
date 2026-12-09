@@ -4,7 +4,7 @@ import {
   createUserWithEmailAndPassword,
   deleteUser as deleteFirebaseUser
 } from "firebase/auth";
-import { doc, getDoc, setDoc, deleteDoc, updateDoc, serverTimestamp, Timestamp } from "firebase/firestore";
+import { doc, getDoc, setDoc, deleteDoc, updateDoc, serverTimestamp, Timestamp, writeBatch } from "firebase/firestore";
 import { auth } from "@/lib/firebase/auth";
 import { db } from "@/lib/firebase/firestore";
 import { PendingUser, User } from "@/types/schema";
@@ -72,11 +72,12 @@ export const authService = {
           }
 
           if (isValid) {
-            // They need to activate their account by setting a new password
+            // They need to activate their account by setting a new password (or completing parent onboarding wizard)
             const activationError: any = new Error("Activation Required");
             activationError.code = 'auth/requires-new-password';
-            activationError.email = email;
+            activationError.email = email.trim().toLowerCase();
             activationError.temporaryPassword = password;
+            activationError.pendingUser = pendingData;
             throw activationError;
           }
         }
@@ -227,6 +228,167 @@ export const authService = {
       await deleteDoc(doc(db, "users", firebaseUser.uid)).catch(console.error);
       
       throw new AppError("Failed to complete activation. Please try again.");
+    }
+  },
+
+  async completeParentOnboardingAndActivate(payload: {
+    pendingDocId: string;
+    temporaryPassword: string;
+    personalEmail: string;
+    newPassword: string;
+    fatherName: string;
+    motherName: string;
+    address: string;
+    childrenDetails: {
+      studentId: string;
+      gender: "MALE" | "FEMALE";
+      dob: Date;
+      bloodGroup?: string | undefined;
+      medicalNotes?: string | undefined;
+    }[];
+  }) {
+    const {
+      pendingDocId,
+      temporaryPassword,
+      personalEmail,
+      newPassword,
+      fatherName,
+      motherName,
+      address,
+      childrenDetails,
+    } = payload;
+
+    const pendingRef = doc(db, "pendingUsers", pendingDocId.trim().toLowerCase());
+    const pendingSnap = await getDoc(pendingRef);
+    if (!pendingSnap.exists()) {
+      throw new AppError("Pending parent account not found or already activated.");
+    }
+
+    const pendingData = pendingSnap.data() as PendingUser;
+    let isValid = false;
+    if (pendingData.passwordHash && pendingData.salt) {
+      isValid = await verifyPassword(
+        temporaryPassword,
+        pendingData.passwordHash,
+        pendingData.salt,
+        pendingData.iterations || 100000
+      );
+    } else if ((pendingData as unknown as { tempPassword?: string }).tempPassword) {
+      isValid = (pendingData as unknown as { tempPassword?: string }).tempPassword === temporaryPassword;
+    }
+
+    if (!isValid) {
+      throw new AppError("Temporary credentials expired or invalid. Please log in again.");
+    }
+
+    const cleanEmail = personalEmail.trim().toLowerCase();
+    let userCredential;
+    try {
+      userCredential = await createUserWithEmailAndPassword(auth, cleanEmail, newPassword);
+    } catch (authErr: unknown) {
+      const code = (authErr as { code?: string })?.code;
+      if (code === "auth/email-already-in-use") {
+        throw new AppError("This email address is already registered. Please use another email.");
+      }
+      if (code === "auth/invalid-email") {
+        throw new AppError("Please enter a valid email address.");
+      }
+      if (code === "auth/weak-password") {
+        throw new AppError("Password is too weak. Please use at least 6 characters.");
+      }
+      throw new AppError("Could not create permanent login account. Please check your email and password.");
+    }
+
+    const firebaseUser = userCredential.user;
+    const parentId = pendingData.id || "";
+    const displayName = `${fatherName.trim()} & ${motherName.trim()}`;
+
+    try {
+      const newUser: User = {
+        id: firebaseUser.uid,
+        uid: firebaseUser.uid,
+        displayName,
+        madrassaId: pendingData.madrassaId,
+        email: cleanEmail,
+        role: "PARENT",
+        subscriptionStatus: "ACTIVE",
+        permissions: getDefaultPermissions("PARENT"),
+        status: "ACTIVE",
+        isActive: true,
+        userId: pendingData.userId || pendingDocId,
+        contactNumber: pendingData.mobile || "",
+        address: address.trim(),
+        domainId: parentId,
+        createdBy: pendingData.createdBy || "SYSTEM",
+        updatedBy: firebaseUser.uid,
+        createdAt: serverTimestamp() as unknown as Timestamp,
+        updatedAt: serverTimestamp() as unknown as Timestamp,
+      };
+
+      // 1. Create users/{uid} so userDoc() resolves with role PARENT and domainId
+      await setDoc(doc(db, "users", firebaseUser.uid), {
+        ...newUser,
+        pendingUserId: pendingDocId.trim().toLowerCase(),
+      });
+
+      // 2. Link & complete parent record first (required so parents/{parentId}.userId == uid for student ownership rule)
+      if (parentId) {
+        await updateDoc(doc(db, "parents", parentId), {
+          userId: firebaseUser.uid,
+          email: cleanEmail,
+          fatherName: fatherName.trim(),
+          motherName: motherName.trim(),
+          address: address.trim(),
+          profileCompleted: true,
+          updatedAt: serverTimestamp(),
+          updatedBy: firebaseUser.uid,
+        });
+      }
+
+      // 3. Complete linked student profiles & remove pendingUsers record atomically
+      const batch = writeBatch(db);
+      childrenDetails.forEach((child) => {
+        batch.update(doc(db, "students", child.studentId), {
+          gender: child.gender,
+          dob: Timestamp.fromDate(child.dob),
+          address: address.trim(),
+          ...(child.bloodGroup ? { bloodGroup: child.bloodGroup.trim() } : {}),
+          ...(child.medicalNotes ? { medicalNotes: child.medicalNotes.trim() } : {}),
+          profileCompleted: true,
+          updatedAt: serverTimestamp(),
+          updatedBy: firebaseUser.uid,
+        });
+      });
+      batch.delete(pendingRef);
+      await batch.commit();
+
+      // 4. Hydrate authStore cleanly
+      const [{ useAuthStore }, { academicYearService }, { madrassaService }] = await Promise.all([
+        import("@/stores/authStore"),
+        import("@/features/academic/services/academicYearService"),
+        import("@/features/super-admin/services/madrassaService"),
+      ]);
+      const [currentYearSettings, madrassa] = await Promise.all([
+        academicYearService.getCurrentAcademicYearSettings(pendingData.madrassaId).catch(() => null),
+        madrassaService.getMadrassaById(pendingData.madrassaId).catch(() => null),
+      ]);
+      useAuthStore.getState().setUser(
+        firebaseUser,
+        newUser,
+        currentYearSettings
+          ? { id: (currentYearSettings as { id: string }).id, name: (currentYearSettings as { name: string }).name }
+          : null,
+        madrassa
+      );
+
+      return firebaseUser;
+    } catch (error) {
+      console.error("Parent Onboarding Activation Error:", error);
+      if (auth.currentUser?.uid === firebaseUser.uid) {
+        await deleteFirebaseUser(auth.currentUser).catch(console.error);
+      }
+      await deleteDoc(doc(db, "users", firebaseUser.uid)).catch(console.error);
+      throw new AppError("Failed to save profile and activate account. Please try again.");
     }
   }
 };

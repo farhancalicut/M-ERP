@@ -1,3 +1,4 @@
+import path from "node:path";
 import withPWAInit from "@ducanh2912/next-pwa";
 
 const withPWA = withPWAInit({
@@ -9,15 +10,32 @@ const withPWA = withPWAInit({
   }
 });
 
+const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
   eslint: {
-    ignoreDuringBuilds: true,
-  }
+    ignoreDuringBuilds: false,
+  },
+  // [DEMO] Remove this webpack block to disable demo mode bundling
+  webpack: (config) => {
+    if (isDemoMode) {
+      config.resolve.alias = {
+        ...config.resolve.alias,
+        "firebase/app$": path.resolve(process.cwd(), "src/demo/firebaseAppShim.ts"),
+        "firebase/auth$": path.resolve(process.cwd(), "src/demo/firebaseAuthShim.ts"),
+        "firebase/firestore$": path.resolve(process.cwd(), "src/demo/firebaseFirestoreShim.ts"),
+        "firebase/storage$": path.resolve(process.cwd(), "src/demo/firebaseStorageShim.ts"),
+        "@/lib/cloudinary": path.resolve(process.cwd(), "src/demo/cloudinaryShim.ts"),
+        [path.resolve(process.cwd(), "src/lib/cloudinary")]: path.resolve(process.cwd(), "src/demo/cloudinaryShim.ts"),
+      };
+    }
+    return config;
+  },
 };
 
 export default withPWA(nextConfig);

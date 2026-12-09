@@ -14,6 +14,7 @@ export interface Parent {
   studentIds: string[];
   studentCount: number;
   status: ParentStatus;
+  profileCompleted?: boolean;
   lastActiveStudentId?: string;
   deletedAt?: Timestamp | null;
   deletedBy?: string | null;
@@ -30,8 +31,8 @@ export interface Student {
   classId: string;
   name: string;
   nameSearch: string; // Lowercase name
-  gender: Gender;
-  dob: Timestamp;
+  gender?: Gender | undefined;
+  dob?: Timestamp | undefined;
   admissionDate: Timestamp;
   photoUrl?: string;
   bloodGroup?: string;
@@ -41,6 +42,7 @@ export interface Student {
   address: string;
   guardianRelation: Relationship;
   status: StudentStatus;
+  profileCompleted?: boolean;
   isAlumniEligible: boolean;
   className?: string;
   deletedAt?: Timestamp | null;

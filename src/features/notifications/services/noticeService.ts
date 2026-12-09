@@ -5,18 +5,15 @@ import {
   getDoc,
   query,
   where,
-  orderBy,
-  limit,
-  startAfter,
   addDoc,
   updateDoc,
   serverTimestamp,
   QueryDocumentSnapshot,
-  Timestamp,
   QueryConstraint
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
 import { Notice } from "@/types/schema";
+import { ReceiverType } from "@/types/enums";
 import { notificationService } from "@/features/notifications/services/notificationService";
 
 const COLLECTION = "notices";
@@ -28,32 +25,59 @@ export const noticeService = {
       status?: Notice['status'];
       targetRoles?: string[];
       pinned?: boolean;
+      includeExpired?: boolean;
     },
     pageSize: number = 20,
     lastDoc?: QueryDocumentSnapshot
   ) => {
-    let constraints: QueryConstraint[] = [
-      where("madrassaId", "==", madrassaId),
-      where("expiryDate", ">=", Timestamp.now())
-    ];
-
+    // Keep Firestore query index-free; filter expiry/roles/pinned in memory
+    const constraints: QueryConstraint[] = [where("madrassaId", "==", madrassaId)];
     if (filters?.status) constraints.push(where("status", "==", filters.status));
-    if (filters?.targetRoles && filters.targetRoles.length > 0) {
-      constraints.push(where("targetRoles", "array-contains-any", filters.targetRoles));
-    }
-    if (filters?.pinned !== undefined) constraints.push(where("pinned", "==", filters.pinned));
-
-    constraints.push(orderBy("expiryDate", "asc")); // Need to order by filter field first
-    constraints.push(orderBy("createdAt", "desc"));
-    constraints.push(limit(pageSize));
-    if (lastDoc) constraints.push(startAfter(lastDoc));
 
     const q = query(collection(db, COLLECTION), ...constraints);
     const snapshot = await getDocs(q);
+    const now = Date.now();
+    const requestedRoles = filters?.targetRoles ?? [];
+    const hasOverseerRole = requestedRoles.some(
+      (r) => r === "MANAGEMENT" || r === "PRINCIPAL" || r === "SUPER_ADMIN"
+    );
+
+    const filtered = snapshot.docs
+      .map((d) => ({ id: d.id, ...d.data() } as Notice))
+      .filter((n) => {
+        if (!filters?.includeExpired && filters?.status === "PUBLISHED") {
+          const expMs = n.expiryDate?.toDate?.()?.getTime?.();
+          if (expMs !== undefined && expMs < now) return false;
+        }
+        if (filters?.pinned !== undefined && Boolean(n.pinned) !== filters.pinned) {
+          return false;
+        }
+        if (requestedRoles.length > 0 && !hasOverseerRole) {
+          const noticeRoles = n.targetRoles ?? [];
+          if (
+            noticeRoles.length > 0 &&
+            !noticeRoles.includes("ALL" as Notice["targetRoles"][number]) &&
+            !requestedRoles.some((r) => noticeRoles.includes(r as Notice["targetRoles"][number]))
+          ) {
+            return false;
+          }
+        }
+        return true;
+      });
+
+    filtered.sort((a, b) => {
+      if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+      const tA = a.publishedAt?.toMillis?.() || a.createdAt?.toMillis?.() || 0;
+      const tB = b.publishedAt?.toMillis?.() || b.createdAt?.toMillis?.() || 0;
+      return tB - tA;
+    });
+
+    const sliced = filtered.slice(0, pageSize);
+    void lastDoc;
 
     return {
-      notices: snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Notice)),
-      lastDoc: snapshot.docs.length === pageSize ? snapshot.docs[snapshot.docs.length - 1] : undefined
+      notices: sliced,
+      lastDoc: undefined,
     };
   },
 
@@ -99,11 +123,11 @@ export const noticeService = {
           type: "NOTICE",
           title: notice.title,
           message: notice.description.slice(0, 160),
-          receiverType: role as any,
+          receiverType: role as ReceiverType,
           priority: notice.pinned ? "HIGH" : "MEDIUM",
           status: "ACTIVE",
           readBy: [],
-        } as any);
+        });
       }
     }
   },
@@ -136,7 +160,12 @@ export const noticeService = {
         const expMs = n.expiryDate?.toDate?.()?.getTime?.();
         if (expMs !== undefined && expMs < now) return false;
         if (isStaffOverseer || !role) return true;
-        return !n.targetRoles || n.targetRoles.length === 0 || n.targetRoles.includes(role as any);
+        return (
+          !n.targetRoles ||
+          n.targetRoles.length === 0 ||
+          n.targetRoles.includes("ALL" as Notice["targetRoles"][number]) ||
+          n.targetRoles.includes(role as Notice["targetRoles"][number])
+        );
       });
 
     active.sort((a, b) => {

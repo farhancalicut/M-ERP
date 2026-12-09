@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Upload, Loader2 } from "lucide-react";
+import { uploadAttachmentToCloudinary } from "@/lib/cloudinary";
 
 export interface AttachmentData {
   fileName: string;
@@ -37,45 +38,12 @@ export function FileUpload({ onUpload, maxSizeMB = 5, accept = "*/*", label = "U
     setError("");
     setIsUploading(true);
 
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("upload_preset", process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || "");
-
-    const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-    // Cloudinary treats PDFs uploaded to /image/upload as multi-page image assets by default unless raw or fl_attachment/f_pdf is specified.
-    // Using resource_type 'raw' or 'auto' endpoint:
-    const resourceEndpoint = isPdf ? "raw" : "auto";
-    
     try {
-      const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-      if (!cloudName) throw new Error("Cloudinary not configured");
-
-      const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/${resourceEndpoint}/upload`, {
-        method: "POST",
-        body: formData,
-      });
-
-      const data = await response.json();
-      if (response.ok) {
-        let finalUrl = data.secure_url;
-        // If Cloudinary returned an image URL for a pdf, ensure it downloads cleanly or displays raw
-        if (isPdf && finalUrl.includes("/image/upload/")) {
-          // Cloudinary delivers raw PDFs reliably via raw/upload/ or with fl_attachment
-          finalUrl = finalUrl.replace("/image/upload/", "/image/upload/fl_attachment/");
-        }
-
-        onUpload({
-          fileName: file.name,
-          fileUrl: finalUrl,
-          fileType: file.type || (isPdf ? "application/pdf" : "application/octet-stream"),
-          fileSize: file.size,
-        });
-      } else {
-        setError(data.error?.message || "Upload failed");
-      }
+      const attachment = await uploadAttachmentToCloudinary(file);
+      onUpload(attachment);
     } catch (err) {
       console.error(err);
-      setError("An error occurred during upload.");
+      setError(err instanceof Error ? err.message : "An error occurred during upload.");
     } finally {
       setIsUploading(false);
       // Reset input so the same file can be selected again if needed

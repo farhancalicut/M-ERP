@@ -22,7 +22,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         try {
-          const fetchedUser = await userService.getCurrentUser(firebaseUser.uid);
+          let fetchedUser = await userService.getCurrentUser(firebaseUser.uid);
+
+          // Avoid clearing brand-new accounts while first-login Firestore docs are being written
+          if (!fetchedUser && firebaseUser.metadata?.creationTime) {
+            const createdMs = Date.parse(firebaseUser.metadata.creationTime);
+            if (!Number.isNaN(createdMs) && Date.now() - createdMs < 15000) {
+              await new Promise((r) => setTimeout(r, 900));
+              fetchedUser = await userService.getCurrentUser(firebaseUser.uid);
+            }
+          }
+
+          const latestUserData = useAuthStore.getState().userData;
+          if (!fetchedUser && latestUserData && latestUserData.uid === firebaseUser.uid) {
+            setLoading(false);
+            return;
+          }
           
           if (fetchedUser) {
             // Validate status

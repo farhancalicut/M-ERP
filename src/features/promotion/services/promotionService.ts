@@ -425,6 +425,7 @@ export const promotionService = {
             // Check attendance in new class
             const attQ = query(
               collection(db, "attendance"),
+              where("madrassaId", "==", promotion.madrassaId),
               where("classId", "==", promotion.toClassId),
               where("academicYearId", "==", promotion.academicYearId),
               where("studentIds", "array-contains", s.studentId),
@@ -436,6 +437,7 @@ export const promotionService = {
             // Check marks
             const markQ = query(
               collection(db, "marks"),
+              where("madrassaId", "==", promotion.madrassaId),
               where("classId", "==", promotion.toClassId),
               where("academicYearId", "==", promotion.academicYearId),
               where("studentIds", "array-contains", s.studentId),

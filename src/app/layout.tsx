@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import dynamic from "next/dynamic";
 import { Suspense } from "react";
 import { Poppins, Roboto } from "next/font/google";
 import "./globals.css";
@@ -7,6 +8,12 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { ThemeWrapper } from "@/components/theme/ThemeWrapper";
 import { Toaster } from "sonner";
 import NextTopLoader from 'nextjs-toploader';
+
+// [DEMO] Remove this block to disable demo floating banner
+const IS_DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+const DemoBanner = IS_DEMO_MODE
+  ? dynamic(() => import("@/demo/components/DemoBanner").then((m) => m.DemoBanner), { ssr: false })
+  : null;
 
 // Primary WhatsApp / modern app sans font: Poppins
 const poppins = Poppins({ 
@@ -83,6 +90,8 @@ export default function RootLayout({
             </Suspense>
             <ThemeWrapper>
               {children}
+              {/* [DEMO] Remove DemoBanner to remove demo switcher */}
+              {DemoBanner && <DemoBanner />}
             </ThemeWrapper>
           </Providers>
           <Toaster position="top-right" richColors closeButton />

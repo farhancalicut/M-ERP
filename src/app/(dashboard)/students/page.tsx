@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { Plus, Loader2 } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StudentTable } from "@/features/students/components/StudentTable";
 import { StudentFilters } from "@/features/students/components/StudentFilters";
@@ -70,12 +70,20 @@ export default function StudentsPage() {
             <p className="text-sm text-muted-foreground mt-0.5 font-medium">Manage, search, and view student profiles.</p>
           </div>
           {(userData?.role === 'MANAGEMENT' || userData?.role === 'PRINCIPAL') && (
-            <Button asChild className="self-start sm:self-auto rounded-xl bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-bold shadow-xs h-10 px-5">
-              <Link href="/students/new">
-                <Plus className="mr-2 h-4 w-4 stroke-[2.5]" />
-                New Admission
-              </Link>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+              <Button asChild variant="outline" className="rounded-xl h-10 px-4 font-semibold border-border">
+                <Link href="/students/import">
+                  <Upload className="mr-2 h-4 w-4" />
+                  Quick Add / Import
+                </Link>
+              </Button>
+              <Button asChild className="rounded-xl bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-bold shadow-xs h-10 px-5">
+                <Link href="/students/new">
+                  <Plus className="mr-2 h-4 w-4 stroke-[2.5]" />
+                  New Admission
+                </Link>
+              </Button>
+            </div>
           )}
         </div>
 

@@ -97,7 +97,7 @@ export const homeworkService = {
     lastDoc?: QueryDocumentSnapshot<DocumentData>,
     pageSize = 20
   ) => {
-    let q = query(
+    const q = query(
       collection(db, COLLECTION_NAME),
       where("madrassaId", "==", madrassaId),
       where("academicYearId", "==", academicYearId)

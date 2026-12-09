@@ -56,8 +56,19 @@ export const notificationService = {
       (d) => ({ id: d.id, ...d.data() } as Notification)
     );
 
-    // Local filter for receiver targeting (avoids expensive OR queries)
+    // Local filter for receiver targeting & expiry (avoids expensive OR/range queries)
+    const nowMs = Date.now();
+    const isManagementOnly =
+      roles.length > 0 && roles.every((r) => r === "MANAGEMENT" || r === "SUPER_ADMIN");
+
     const filtered = allDocs.filter((n) => {
+      if (n.expiresAt?.toMillis && n.expiresAt.toMillis() < nowMs) {
+        return false;
+      }
+      // Management does not have personal leave requests in the app
+      if (isManagementOnly && n.title?.startsWith("Your Leave Request")) {
+        return false;
+      }
       if (n.receiverType === "ALL") return true;
       if (roles.includes(n.receiverType)) return true;
       if (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, Edit2, CreditCard, Settings, BookOpen, Palette, Check, RotateCcw } from "lucide-react";
+import { Plus, Edit2, CreditCard, Settings, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -16,8 +16,8 @@ import * as z from "zod";
 import { toast } from "sonner";
 import { PlatformSubscriptionPlan, PlatformBoard } from "@/types/schema";
 import { settingsService } from "@/features/super-admin/services/settingsService";
-import { useThemeStore } from "@/stores/themeStore";
-import { useTheme } from "next-themes";
+import { platformSettingsService } from "@/features/super-admin/services/platformSettingsService";
+import { useAuthStore } from "@/stores/authStore";
 
 const planSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
@@ -36,15 +36,7 @@ type PlanFormValues = z.infer<typeof planSchema>;
 type BoardFormValues = z.infer<typeof boardSchema>;
 
 export default function SettingsPage() {
-  const { theme, setTheme } = useTheme();
-  const { colorTheme, fontFamily, interfaceScale, setColorTheme, setFontFamily, setInterfaceScale } = useThemeStore();
-
-  const handleResetAppearance = () => {
-    setColorTheme('teal');
-    setFontFamily('inter');
-    setInterfaceScale(100);
-    setTheme('light');
-  };
+  const { userData } = useAuthStore();
 
   const [plans, setPlans] = useState<PlatformSubscriptionPlan[]>([]);
   const [boards, setBoards] = useState<PlatformBoard[]>([]);
@@ -61,20 +53,56 @@ export default function SettingsPage() {
   const [isSavingPlan, setIsSavingPlan] = useState(false);
   const [isSavingBoard, setIsSavingBoard] = useState(false);
 
-  // General Settings State Mock
   const [platformName, setPlatformName] = useState("HikmaERP");
   const [supportEmail, setSupportEmail] = useState("support@m-erp.com");
   const [gracePeriod, setGracePeriod] = useState("7");
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [broadcastMsg, setBroadcastMsg] = useState("");
+  const [isLoadingGeneral, setIsLoadingGeneral] = useState(true);
   const [isSavingGeneral, setIsSavingGeneral] = useState(false);
 
-  const handleSaveGeneral = () => {
+  const fetchGeneralSettings = async () => {
+    setIsLoadingGeneral(true);
+    try {
+      const settings = await platformSettingsService.getSettings();
+      setPlatformName(settings.platformName || "HikmaERP");
+      setSupportEmail(settings.supportEmail || "");
+      setGracePeriod(String(settings.gracePeriodDays ?? 7));
+      setMaintenanceMode(Boolean(settings.maintenanceMode));
+      setBroadcastMsg(settings.broadcastMessage || "");
+    } catch {
+      toast.error("Failed to fetch platform settings");
+    } finally {
+      setIsLoadingGeneral(false);
+    }
+  };
+
+  const handleSaveGeneral = async () => {
+    const parsedGrace = Number.parseInt(gracePeriod, 10);
+    if (Number.isNaN(parsedGrace) || parsedGrace < 0) {
+      toast.error("Grace period must be a valid non-negative number");
+      return;
+    }
+
     setIsSavingGeneral(true);
-    setTimeout(() => {
-      setIsSavingGeneral(false);
+    try {
+      const updatedBy = userData?.uid || userData?.id || "SUPER_ADMIN";
+      await platformSettingsService.updateSettings(
+        {
+          platformName: platformName.trim() || "HikmaERP",
+          supportEmail: supportEmail.trim(),
+          gracePeriodDays: parsedGrace,
+          maintenanceMode,
+          broadcastMessage: broadcastMsg.trim(),
+        },
+        updatedBy
+      );
       toast.success("General platform settings saved successfully");
-    }, 800);
+    } catch {
+      toast.error("Failed to save platform settings");
+    } finally {
+      setIsSavingGeneral(false);
+    }
   };
 
   const planForm = useForm<PlanFormValues>({
@@ -112,6 +140,7 @@ export default function SettingsPage() {
   };
 
   useEffect(() => {
+    fetchGeneralSettings();
     fetchPlans();
     fetchBoards();
   }, []);
@@ -208,7 +237,7 @@ export default function SettingsPage() {
                 <h2 className="text-lg font-bold text-[#473C33] dark:text-[#F5F3EF]">System Settings</h2>
                 <p className="text-xs text-muted-foreground mt-0.5">Platform name, support email, and login settings.</p>
               </div>
-              <Button onClick={handleSaveGeneral} disabled={isSavingGeneral} className="bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-semibold rounded-xl h-10 shadow-xs">
+              <Button onClick={handleSaveGeneral} disabled={isLoadingGeneral || isSavingGeneral} className="bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-semibold rounded-xl h-10 shadow-xs">
                 {isSavingGeneral ? "Saving..." : "Save Settings"}
               </Button>
             </div>

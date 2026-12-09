@@ -264,7 +264,7 @@ export function AcademicSettingsForm() {
             <DialogTitle>Finish Current Academic Year</DialogTitle>
             <DialogDescription>
               Are you sure you want to finish the academic year <strong>{finishingYear?.name}</strong>?
-              This will lock the current year's records and prepare the system for the next year.
+              This will lock the current year&apos;s records and prepare the system for the next year.
             </DialogDescription>
           </DialogHeader>
           <div className="py-4 space-y-4">

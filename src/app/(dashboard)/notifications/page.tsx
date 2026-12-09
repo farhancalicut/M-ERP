@@ -167,7 +167,7 @@ export default function NotificationsPage() {
           <div>
             <p className="font-semibold text-muted-foreground">No notifications yet</p>
             <p className="text-sm text-muted-foreground/70 mt-1">
-              You'll see important updates here when they arrive.
+              You&apos;ll see important updates here when they arrive.
             </p>
           </div>
         </div>

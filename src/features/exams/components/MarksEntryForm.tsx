@@ -35,6 +35,12 @@ export function MarksEntryForm({ exam, markDoc, classId, students, assignedSubje
 
   const activeSubjects = exam.classSubjects?.[classId] || exam.subjects || [];
 
+  const { register, control, handleSubmit, watch, setValue, getValues, formState: { isDirty } } = useForm({
+    defaultValues: {
+      marks: markDoc.marks
+    }
+  });
+
   // Guard: no subjects configured for this class
   if (activeSubjects.length === 0) {
     return (
@@ -44,12 +50,6 @@ export function MarksEntryForm({ exam, markDoc, classId, students, assignedSubje
       </div>
     );
   }
-
-  const { register, control, handleSubmit, watch, setValue, getValues, formState: { isDirty } } = useForm({
-    defaultValues: {
-      marks: markDoc.marks
-    }
-  });
 
   const canEditCell = (subjectName: string) => {
     return canEdit;

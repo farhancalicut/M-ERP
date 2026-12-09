@@ -5,48 +5,66 @@ import { Notice } from "@/types/schema";
 import { noticeService } from "../services/noticeService";
 import { NoticeCard } from "./NoticeCard";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Button } from "@/components/ui/button";
-import Link from "next/link";
 
-export function NoticeBoardWidget({ madrassaId, role, classId }: { madrassaId: string, role?: string, classId?: string }) {
+export function NoticeBoardWidget({
+  madrassaId,
+  role,
+  classId,
+}: {
+  madrassaId: string;
+  role?: string;
+  classId?: string;
+}) {
   const [notices, setNotices] = useState<Notice[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
     async function loadNotices() {
+      setLoading(true);
       try {
-        const filters: any = { status: "PUBLISHED" };
-        if (role) {
-           filters.targetRoles = [role];
+        const activeNotices = await noticeService.getActiveNotices(madrassaId, role);
+        const filtered = classId
+          ? activeNotices.filter(
+              (n) => !n.targetClasses || n.targetClasses.length === 0 || n.targetClasses.includes(classId)
+            )
+          : activeNotices;
+        if (!cancelled) {
+          setNotices(filtered.slice(0, 5));
         }
-        // Ideally pass classId to filter, but our current noticeService only filters by roles and pinned status.
-        // If classId is needed, we would add it to noticeService constraints.
-        const res = await noticeService.getNotices(madrassaId, filters, 5);
-        setNotices(res.notices);
       } catch (err) {
-        console.error(err);
+        console.error("Failed to load notice board notices:", err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
     loadNotices();
+    return () => {
+      cancelled = true;
+    };
   }, [madrassaId, role, classId]);
 
   if (loading) {
     return (
       <div className="space-y-4">
-        {[1,2,3].map(i => <Skeleton key={i} className="h-32 w-full" />)}
+        {[1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-32 w-full rounded-2xl" />
+        ))}
       </div>
     );
   }
 
   if (notices.length === 0) {
-    return <p className="text-sm text-gray-500 p-4 border rounded-md">No new notices at this time.</p>;
+    return (
+      <div className="text-center py-8 text-sm text-muted-foreground rounded-xl border border-dashed border-border/80">
+        No active notices at this time.
+      </div>
+    );
   }
 
   return (
     <div className="space-y-4">
-      {notices.map(notice => (
+      {notices.map((notice) => (
         <NoticeCard key={notice.id} notice={notice} />
       ))}
     </div>

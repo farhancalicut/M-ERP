@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { DataTable } from "@/components/table/DataTable";
 import { ColumnDef } from "@tanstack/react-table";
 import { Alumni } from "@/types/schema";
@@ -11,6 +11,7 @@ import { Eye, Loader2 } from "lucide-react";
 import { alumniService } from "../services/alumniService";
 import { toast } from "sonner";
 import { useAuthStore } from "@/stores/authStore";
+import { exportService, PdfColumn } from "@/features/reports/services/exportService";
 
 interface AlumniTableProps {
   data: Alumni[];
@@ -19,7 +20,7 @@ interface AlumniTableProps {
 
 export function AlumniTable({ data, onRefresh }: AlumniTableProps) {
   const router = useRouter();
-  const { userData } = useAuthStore();
+  const { userData, madrassa, currentAcademicYear } = useAuthStore();
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const handleToggleStatus = async (alumni: Alumni) => {
@@ -94,5 +95,54 @@ export function AlumniTable({ data, onRefresh }: AlumniTableProps) {
     }
   ];
 
-  return <DataTable columns={columns} data={data} searchKey="name" searchPlaceholder="Search alumni by name..." />;
+  const exportData = useMemo(
+    () =>
+      data.map((a) => ({
+        "Alumni ID": a.alumniId || "-",
+        Name: a.name || "-",
+        "Completion Year": a.completionYear || "-",
+        Mobile: a.mobile || "-",
+        Email: a.email || "-",
+        Status: a.status || "ACTIVE",
+      })),
+    [data]
+  );
+
+  const handleDownloadPdf = async (rows: Alumni[]) => {
+    if (!rows || rows.length === 0) {
+      toast.error("No alumni records available to download.");
+      return;
+    }
+    try {
+      const pdfColumns: PdfColumn<Alumni>[] = [
+        { header: "Alumni ID", dataKey: "alumniId", formatValue: (a) => a.alumniId || "-" },
+        { header: "Name", dataKey: "name", formatValue: (a) => a.name || "-" },
+        { header: "Completion Year", dataKey: "completionYear", align: "center", formatValue: (a) => a.completionYear || "-" },
+        { header: "Mobile", dataKey: "mobile", formatValue: (a) => a.mobile || "-" },
+        { header: "Email", dataKey: "email", formatValue: (a) => a.email || "-" },
+        { header: "Status", dataKey: "status", align: "center", formatValue: (a) => a.status || "ACTIVE" },
+      ];
+      const saved = await exportService.exportToPdf(rows, pdfColumns, "Alumni Directory", "Alumni_Directory", {
+        subtitle: "Registered alumni members",
+        madrassa: madrassa || undefined,
+        academicYearName: currentAcademicYear?.name,
+        generatedBy: userData?.displayName,
+      });
+      toast.success(`Downloaded ${saved}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to generate PDF");
+    }
+  };
+
+  return (
+    <DataTable
+      columns={columns}
+      data={data}
+      searchKey="name"
+      searchPlaceholder="Search alumni by name..."
+      exportFilename="Alumni_Directory"
+      exportData={exportData}
+      onDownloadPdf={handleDownloadPdf}
+    />
+  );
 }

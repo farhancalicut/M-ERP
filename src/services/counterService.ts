@@ -8,25 +8,41 @@ export const counterService = {
    * Example: STU20260001
    */
   generateNextId: async (madrassaId: string, prefix: string): Promise<string> => {
+    const ids = await counterService.reserveNextIds(madrassaId, prefix, 1);
+    return ids[0]!;
+  },
+
+  /**
+   * Reserves `count` sequential IDs in a single Firestore transaction.
+   * Used by bulk student admission to avoid N individual transactions.
+   */
+  reserveNextIds: async (
+    madrassaId: string,
+    prefix: string,
+    count: number
+  ): Promise<string[]> => {
+    if (count <= 0) return [];
     const year = new Date().getFullYear();
     const counterId = `${madrassaId}_${prefix}_${year}`;
-    const counterRef = doc(db, 'counters', counterId);
+    const counterRef = doc(db, "counters", counterId);
 
-    return await runTransaction(db, async (transaction) => {
+    const startSeq = await runTransaction(db, async (transaction) => {
       const counterDoc = await transaction.get(counterRef);
-      
-      let nextSeq = 1;
+      const currentSeq = counterDoc.exists() ? Number(counterDoc.data().seq || 0) : 0;
+      const newSeq = currentSeq + count;
+
       if (counterDoc.exists()) {
-        nextSeq = (counterDoc.data().seq || 0) + 1;
-        transaction.update(counterRef, { seq: nextSeq, madrassaId });
+        transaction.update(counterRef, { seq: newSeq, madrassaId });
       } else {
-        transaction.set(counterRef, { seq: nextSeq, madrassaId });
+        transaction.set(counterRef, { seq: newSeq, madrassaId });
       }
 
-      // Format sequence to 4 digits: e.g., 0001
-      const paddedSeq = nextSeq.toString().padStart(4, '0');
-      
+      return currentSeq + 1;
+    });
+
+    return Array.from({ length: count }, (_, idx) => {
+      const paddedSeq = (startSeq + idx).toString().padStart(4, "0");
       return `${prefix}${year}${paddedSeq}`;
     });
-  }
+  },
 };

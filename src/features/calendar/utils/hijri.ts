@@ -130,9 +130,9 @@ const islamicFormatter = (() => {
  * Deterministic Kuwaiti/tabular Islamic fallback if an environment lacks islamic-umalqura Intl support.
  */
 function fallbackGregorianToHijri(utcDate: Date): { day: number; month: number; year: number } {
-  let day = utcDate.getUTCDate();
-  let month = utcDate.getUTCMonth();
-  let year = utcDate.getUTCFullYear();
+  const day = utcDate.getUTCDate();
+  const month = utcDate.getUTCMonth();
+  const year = utcDate.getUTCFullYear();
 
   let m = month + 1;
   let y = year;

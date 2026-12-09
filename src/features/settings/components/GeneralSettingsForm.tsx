@@ -165,7 +165,7 @@ export function GeneralSettingsForm() {
       <Card>
         <CardHeader>
           <CardTitle>General Settings</CardTitle>
-          <CardDescription>Update your institution's core details.</CardDescription>
+          <CardDescription>Update your institution&apos;s core details.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="mb-6 pb-6 border-b">

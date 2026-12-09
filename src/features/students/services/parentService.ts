@@ -46,7 +46,12 @@ export const parentService = {
             parentEmail = userDoc.data().email;
           } else {
             // Check pendingUsers where doc ID might be email or they might have an entry
-            const pendingQ = query(collection(db, "pendingUsers"), where("userId", "==", parentData.userId), limit(1));
+            const pendingQ = query(
+              collection(db, "pendingUsers"),
+              where("madrassaId", "==", madrassaId),
+              where("userId", "==", parentData.userId),
+              limit(1)
+            );
             const pendingSnap = await getDocs(pendingQ);
             if (!pendingSnap.empty) {
                parentEmail = pendingSnap.docs[0]!.data().email;

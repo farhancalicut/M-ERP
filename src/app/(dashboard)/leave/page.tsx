@@ -274,7 +274,9 @@ export default function ManagementLeavePage() {
       const [staffRes, studentRes, myRes] = await Promise.all([
         leaveService.getLeaveRequests(userData.madrassaId, { type: "STAFF" }, 100),
         leaveService.getLeaveRequests(userData.madrassaId, { type: "STUDENT" }, 100),
-        leaveService.getLeaveRequests(userData.madrassaId, { type: "STAFF", requesterId: userData.uid }, 50),
+        showMyLeave
+          ? leaveService.getLeaveRequests(userData.madrassaId, { type: "STAFF", requesterId: userData.uid }, 50)
+          : Promise.resolve({ requests: [] as LeaveRequest[], lastDoc: null }),
       ]);
       setStaffRequests(staffRes.requests);
       setStudentRequests(studentRes.requests);

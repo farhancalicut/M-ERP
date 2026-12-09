@@ -32,9 +32,8 @@ export function FeeCategoryClient({ categories, deleteAction, onEdit }: FeeCateg
       await deleteAction(deletingId);
       toast.success("Fee category deleted successfully");
       router.refresh();
-    } catch (error: Error | unknown) {
-      // @ts-ignore
-      toast.error(error.message || "Failed to delete fee category");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Failed to delete fee category");
     } finally {
       setDeletingId(null);
     }

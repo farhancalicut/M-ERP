@@ -219,7 +219,7 @@ export function ParentRoutineForm() {
       {!loading && templates.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
-            No active routines found for this student's class.
+            No active routines found for this student&apos;s class.
           </CardContent>
         </Card>
       ) : (
@@ -266,7 +266,7 @@ export function ParentRoutineForm() {
                       <AlertCircle className="w-5 h-5 mr-2 shrink-0 mt-0.5" />
                       <div>
                         <p className="font-medium">Submission Closed</p>
-                        <p className="text-sm">The cutoff time ({template.cutoffTime}) for today's routine has passed. You can no longer submit.</p>
+                        <p className="text-sm">The cutoff time ({template.cutoffTime}) for today&apos;s routine has passed. You can no longer submit.</p>
                       </div>
                     </div>
                   )}

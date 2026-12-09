@@ -43,6 +43,7 @@ export const dashboardService = {
     ]);
 
     const stats = {
+      madrassaId,
       totalStudents,
       totalParents,
       totalTeachers,

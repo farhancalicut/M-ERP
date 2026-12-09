@@ -3,7 +3,9 @@
 import { useEffect, useState, useCallback } from "react";
 import { useAuthStore } from "@/stores/authStore";
 import { studentService } from "@/features/students/services/studentService";
-import { Student } from "@/features/students/types";
+import { parentService } from "@/features/students/services/parentService";
+import { Student, Parent } from "@/features/students/types";
+import { ParentOnboardingWizard } from "@/features/auth/components/ParentOnboardingWizard";
 import { db } from "@/lib/firebase/firestore";
 import { collection, query, where, getDocs, updateDoc, doc } from "firebase/firestore";
 import { format } from "date-fns";
@@ -179,39 +181,45 @@ export default function ParentDashboard() {
   const { userData, currentAcademicYear } = useAuthStore();
 
   const [children, setChildren] = useState<Student[]>([]);
+  const [parentProfile, setParentProfile] = useState<Parent | null>(null);
   const [selectedChild, setSelectedChild] = useState<Student | null>(null);
   const [loadingChildren, setLoadingChildren] = useState(true);
   const [loadingData, setLoadingData] = useState(false);
   const [data, setData] = useState<DashboardData | null>(null);
 
-  // 1. Load children list
-  useEffect(() => {
-    async function fetchChildren() {
-      if (!userData?.madrassaId || !userData?.id) return;
-      setLoadingChildren(true);
-      try {
-        let parentIdentifier = (userData as any).domainId;
-        if (!parentIdentifier) {
-          const parentQuery = query(collection(db, "parents"), where("email", "==", userData.email));
-          const parentDocs = await getDocs(parentQuery);
-          if (!parentDocs.empty && parentDocs.docs[0]) {
-            parentIdentifier = parentDocs.docs[0].id;
-            updateDoc(doc(db, "users", userData.id), { domainId: parentIdentifier }).catch(() => {});
-          } else {
-            parentIdentifier = userData.id;
-          }
+  const fetchChildrenAndParent = useCallback(async () => {
+    if (!userData?.madrassaId || !userData?.id) return;
+    setLoadingChildren(true);
+    try {
+      let parentIdentifier = (userData as any).domainId;
+      if (!parentIdentifier) {
+        const parentQuery = query(collection(db, "parents"), where("email", "==", userData.email));
+        const parentDocs = await getDocs(parentQuery);
+        if (!parentDocs.empty && parentDocs.docs[0]) {
+          parentIdentifier = parentDocs.docs[0].id;
+          updateDoc(doc(db, "users", userData.id), { domainId: parentIdentifier }).catch(() => {});
+        } else {
+          parentIdentifier = userData.id;
         }
-        const students = await studentService.getStudentsByParent(userData.madrassaId, parentIdentifier);
-        setChildren(students);
-        if (students.length > 0 && students[0]) setSelectedChild(students[0]);
-      } catch (e) {
-        console.error("Failed to load children", e);
-      } finally {
-        setLoadingChildren(false);
       }
+      const [students, fetchedParent] = await Promise.all([
+        studentService.getStudentsByParent(userData.madrassaId, parentIdentifier),
+        parentService.getParent(parentIdentifier).catch(() => null),
+      ]);
+      setChildren(students);
+      setParentProfile(fetchedParent);
+      if (students.length > 0 && students[0]) setSelectedChild(students[0]);
+    } catch (e) {
+      console.error("Failed to load children", e);
+    } finally {
+      setLoadingChildren(false);
     }
-    fetchChildren();
   }, [userData?.madrassaId, userData?.id, userData?.email, (userData as any)?.domainId]);
+
+  // 1. Load children list & parent profile
+  useEffect(() => {
+    fetchChildrenAndParent();
+  }, [fetchChildrenAndParent]);
 
   const loadDashboardData = useCallback(async (student: Student) => {
     if (!userData?.madrassaId) return;
@@ -373,6 +381,24 @@ export default function ParentDashboard() {
         <p className="text-muted-foreground text-sm leading-relaxed">
           We couldn&apos;t find any student records linked to your mobile or email. Please contact the madrassa administration to link your student profile.
         </p>
+      </div>
+    );
+  }
+
+  const needsProfileCompletion =
+    parentProfile?.profileCompleted === false ||
+    children.some((c) => c.profileCompleted === false);
+
+  if (needsProfileCompletion) {
+    return (
+      <div className="py-6 sm:py-10 px-2">
+        <ParentOnboardingWizard
+          mode="existing-auth"
+          existingParent={parentProfile}
+          existingStudents={children}
+          authUid={userData?.uid || userData?.id}
+          onCompleted={fetchChildrenAndParent}
+        />
       </div>
     );
   }

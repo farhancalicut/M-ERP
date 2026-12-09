@@ -228,14 +228,16 @@ export const studentFeeService = {
           assignedFees.push(newFee);
           const summary = studentFeeService.calculateSummary(assignedFees);
           
-          // @ts-ignore
-          batch.update(docRefs[idx], {
-            assignedFees,
-            totalAmount: summary.totalAmount,
-            paidAmount: summary.paidAmount,
-            dueAmount: summary.dueAmount,
-            status: summary.status
-          });
+          const targetDocRef = docRefs[idx];
+          if (targetDocRef) {
+            batch.update(targetDocRef, {
+              assignedFees,
+              totalAmount: summary.totalAmount,
+              paidAmount: summary.paidAmount,
+              dueAmount: summary.dueAmount,
+              status: summary.status
+            });
+          }
         }
       });
       
@@ -321,14 +323,16 @@ export const studentFeeService = {
             assignedFees.push(newFee);
             const summary = studentFeeService.calculateSummary(assignedFees);
             
-            // @ts-ignore
-            batch.update(docRefs[idx], {
-              assignedFees,
-              totalAmount: summary.totalAmount,
-              paidAmount: summary.paidAmount,
-              dueAmount: summary.dueAmount,
-              status: summary.status
-            });
+            const targetDocRef = docRefs[idx];
+            if (targetDocRef) {
+              batch.update(targetDocRef, {
+                assignedFees,
+                totalAmount: summary.totalAmount,
+                paidAmount: summary.paidAmount,
+                dueAmount: summary.dueAmount,
+                status: summary.status
+              });
+            }
             generatedCount++;
           }
         }

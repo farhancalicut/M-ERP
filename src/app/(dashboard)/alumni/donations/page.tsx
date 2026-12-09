@@ -108,7 +108,7 @@ export default function AlumniDonationsPage() {
         {pledges.length === 0 ? (
           <div className="bg-muted/50 rounded-xl p-8 text-center border border-dashed">
             <Heart className="h-8 w-8 text-slate-300 mx-auto mb-3" />
-            <p className="text-muted-foreground text-sm">You haven't submitted any donations yet.</p>
+            <p className="text-muted-foreground text-sm">You haven&apos;t submitted any donations yet.</p>
           </div>
         ) : (
           <div className="bg-card border rounded-xl shadow-sm overflow-hidden">

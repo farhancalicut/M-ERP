@@ -11,8 +11,10 @@ const DEFAULT_SETTINGS: PlatformSettings = {
   supportPhone: "+91 98765 43210",
   defaultPlan: "Basic",
   defaultTrialDays: 14,
+  gracePeriodDays: 7,
   enableSmsNotifications: false,
   maintenanceMode: false,
+  broadcastMessage: "",
 };
 
 export const platformSettingsService = {

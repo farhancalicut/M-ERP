@@ -243,7 +243,7 @@ export const admissionService = {
           }
           const newCounter = currentCounter + 1;
           const paymentNo = `RCT-${String(newCounter).padStart(6, '0')}`;
-          transaction.set(counterRef, { count: newCounter });
+          transaction.set(counterRef, { count: newCounter, madrassaId });
 
           // Record payment directly if they paid immediately
           const paymentRef = doc(collection(db, 'feePayments'));

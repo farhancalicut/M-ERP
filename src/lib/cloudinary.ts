@@ -1,4 +1,4 @@
-export const uploadToCloudinary = async (file: File): Promise<string> => {
+export const uploadToCloudinary = async (file: Blob | File): Promise<string> => {
   const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
   const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
 
@@ -22,4 +22,45 @@ export const uploadToCloudinary = async (file: File): Promise<string> => {
 
   const data = await response.json();
   return data.secure_url;
+};
+
+export const uploadAttachmentToCloudinary = async (
+  file: File
+): Promise<{
+  fileName: string;
+  fileUrl: string;
+  fileType: string;
+  fileSize: number;
+}> => {
+  const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+  if (!cloudName) throw new Error("Cloudinary not configured");
+
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("upload_preset", process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || "");
+
+  const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+  const resourceEndpoint = isPdf ? "raw" : "auto";
+
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/${resourceEndpoint}/upload`, {
+    method: "POST",
+    body: formData,
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error?.message || "Upload failed");
+  }
+
+  let finalUrl: string = data.secure_url;
+  if (isPdf && finalUrl.includes("/image/upload/")) {
+    finalUrl = finalUrl.replace("/image/upload/", "/image/upload/fl_attachment/");
+  }
+
+  return {
+    fileName: file.name,
+    fileUrl: finalUrl,
+    fileType: file.type || (isPdf ? "application/pdf" : "application/octet-stream"),
+    fileSize: file.size,
+  };
 };

@@ -162,6 +162,7 @@ export interface Parent extends BaseEntity {
   email?: string;
   occupation?: string;
   address: string;
+  profileCompleted?: boolean;
 }
 
 export interface UserSettings extends BaseEntity {
@@ -206,8 +207,8 @@ export interface SalaryPayment extends Omit<BaseEntity, 'status'> {
 export interface Student extends Omit<BaseEntity, 'status'> {
   studentId: string;
   name: string;
-  gender: Gender;
-  dob: Timestamp;
+  gender?: Gender | undefined;
+  dob?: Timestamp | undefined;
   photo?: string;
   classId: string;
   parentId: string;
@@ -217,6 +218,7 @@ export interface Student extends Omit<BaseEntity, 'status'> {
   identityMark?: string;
   majorAchievements?: string;
   address: string;
+  profileCompleted?: boolean;
 }
 
 // 11. studentParents
@@ -659,6 +661,7 @@ export interface PendingUser extends BaseEntity {
   address?: string;
   bloodGroup?: string;
   identityMarks?: string;
+  childrenPreview?: { studentId: string; name: string; className?: string }[];
 }
 
 
@@ -775,16 +778,18 @@ export interface PlatformInvoice extends Omit<BaseEntity, 'status'> {
 }
 
 export interface PlatformSettings {
-  id?: string;
+  id?: string | undefined;
   platformName: string;
   supportEmail: string;
   supportPhone: string;
   defaultPlan: string;
   defaultTrialDays: number;
+  gracePeriodDays?: number | undefined;
   enableSmsNotifications: boolean;
   maintenanceMode: boolean;
-  updatedAt?: Timestamp;
-  updatedBy?: string;
+  broadcastMessage?: string | undefined;
+  updatedAt?: Timestamp | undefined;
+  updatedBy?: string | undefined;
 }
 
 export interface PlatformSubscriptionPlan extends BaseEntity {

@@ -26,7 +26,6 @@ export function PasswordForm() {
   const [loading, setLoading] = useState(false);
 
   const form = useForm<PasswordFormData>({
-    // @ts-ignore
     resolver: zodResolver(passwordSchema),
     defaultValues: {
       newPassword: "",

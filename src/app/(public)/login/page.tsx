@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -13,6 +14,17 @@ import Link from "next/link";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import Image from "next/image";
 import { Eye, EyeOff, Lock, User, Sparkles, ArrowRight, ShieldCheck, CheckCircle2 } from "lucide-react";
+import {
+  ParentOnboardingWizard,
+  PendingParentOnboardingInfo,
+} from "@/features/auth/components/ParentOnboardingWizard";
+import { PendingUser } from "@/types/schema";
+
+// [DEMO] Remove this block to disable demo role login panel
+const IS_DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+const DemoRoleLoginPanel = IS_DEMO_MODE
+  ? dynamic(() => import("@/demo/components/DemoRoleLoginPanel").then((m) => m.DemoRoleLoginPanel), { ssr: false })
+  : null;
 
 const loginSchema = z.object({
   email: z.string().min(1, "Please enter your email or User ID"),
@@ -33,6 +45,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [activationData, setActivationData] = useState<{ email: string; tempPassword: string } | null>(null);
+  const [parentOnboarding, setParentOnboarding] = useState<PendingParentOnboardingInfo | null>(null);
   const [activationError, setActivationError] = useState("");
   
   const form = useForm<z.infer<typeof loginSchema>>({
@@ -59,6 +72,20 @@ export default function LoginPage() {
       // AuthProvider handles redirect automatically when state updates
     } catch (err: any) {
       if (err.code === 'auth/requires-new-password') {
+        const pendingUser = err.pendingUser as PendingUser | undefined;
+        if (pendingUser?.role === "PARENT") {
+          setParentOnboarding({
+            pendingDocId: err.email,
+            temporaryPassword: err.temporaryPassword,
+            mobile: pendingUser.mobile,
+            initialFatherName:
+              pendingUser.name && !pendingUser.name.startsWith("Parent (")
+                ? pendingUser.name
+                : "",
+            childrenPreview: pendingUser.childrenPreview || [],
+          });
+          return;
+        }
         setActivationData({ email: err.email, tempPassword: err.temporaryPassword });
         return;
       }
@@ -92,6 +119,22 @@ export default function LoginPage() {
     }
   }
 
+  if (parentOnboarding) {
+    return (
+      <div className="min-h-screen flex flex-col justify-center items-center bg-[#F5F3EF] dark:bg-background p-4 sm:p-6 transition-colors">
+        <div className="fixed top-0 left-1/2 -translate-x-1/2 w-full max-w-lg h-72 bg-[#FEC868]/15 blur-3xl pointer-events-none rounded-full" />
+        <div className="fixed bottom-0 right-1/4 w-80 h-80 bg-[#ABC270]/15 blur-3xl pointer-events-none rounded-full" />
+        <div className="w-full relative z-10 py-6">
+          <ParentOnboardingWizard
+            mode="activation"
+            pendingInfo={parentOnboarding}
+            onCancelActivation={() => setParentOnboarding(null)}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col justify-center items-center bg-[#F5F3EF] dark:bg-background p-4 sm:p-6 transition-colors">
       {/* Decorative Warm Ambient Glows */}
@@ -120,6 +163,9 @@ export default function LoginPage() {
             </p>
           </div>
         </div>
+
+        {/* [DEMO] Remove DemoRoleLoginPanel to remove demo login cards */}
+        {DemoRoleLoginPanel && <DemoRoleLoginPanel />}
 
         {/* Main Sign In Card */}
         <div className="rounded-2xl sm:rounded-3xl border border-[#E3DED4] dark:border-border bg-card shadow-sm p-6 sm:p-8 space-y-6">

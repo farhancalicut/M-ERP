@@ -534,7 +534,7 @@ export function RoutineReports() {
                           </div>
                           {taskLog.note && (
                             <p className="text-xs text-muted-foreground bg-muted/50 p-2 rounded-md italic ml-6 border">
-                              "{taskLog.note}"
+                              &ldquo;{taskLog.note}&rdquo;
                             </p>
                           )}
                         </div>

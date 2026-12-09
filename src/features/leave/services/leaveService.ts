@@ -89,6 +89,9 @@ export const leaveService = {
    * Staff member (Teacher/Principal) submits their own leave request.
    */
   createStaffLeave: async (data: CreateStaffLeaveData): Promise<string> => {
+    if (data.role === "MANAGEMENT" || data.role === "SUPER_ADMIN") {
+      throw new Error("Management accounts cannot submit personal leave requests.");
+    }
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const fromDay = new Date(data.fromDate);
@@ -105,6 +108,7 @@ export const leaveService = {
       type: "STAFF" as LeaveRequestType,
       requesterId: data.userId,
       requesterName: data.staffName,
+      requesterRole: data.role,
       leaveType: data.leaveType,
       fromDate: Timestamp.fromDate(data.fromDate),
       toDate: Timestamp.fromDate(data.toDate),
@@ -252,9 +256,20 @@ export const leaveService = {
         ? `Leave for ${leave.requesterName} has been ${status.toLowerCase()}${reviewerNote ? `. Note: ${reviewerNote}` : ""}.`
         : `Your leave request has been ${status.toLowerCase()}${reviewerNote ? `. Note: ${reviewerNote}` : ""}.`;
 
-      // Notify the parent (for student leave) or the staff member (for their own leave)
+      // Notify the parent (for student leave) or the staff member (for their own leave).
+      // Skip notifying when the requester is the reviewer themselves or Management/Super Admin.
+      const requesterRole = (leave as LeaveRequest & { requesterRole?: string }).requesterRole;
       const receiverUid = leave.type === "STUDENT" ? leave.parentUserId : leave.requesterId;
-      if (receiverUid) {
+      const shouldNotify =
+        Boolean(receiverUid) &&
+        !(
+          leave.type === "STAFF" &&
+          (receiverUid === reviewerUserId ||
+            requesterRole === "MANAGEMENT" ||
+            requesterRole === "SUPER_ADMIN")
+        );
+
+      if (shouldNotify && receiverUid) {
         await notificationService.createNotification({
           madrassaId: leave.madrassaId,
           title: notifTitle,

@@ -218,7 +218,7 @@ export function NotificationDropdown() {
             <div className="py-10 flex flex-col items-center gap-2 text-center px-6">
               <Bell className="h-8 w-8 text-muted-foreground/40" />
               <p className="text-sm font-medium text-muted-foreground">
-                You're all caught up!
+                You&apos;re all caught up!
               </p>
               <p className="text-xs text-muted-foreground/70">
                 No notifications yet.

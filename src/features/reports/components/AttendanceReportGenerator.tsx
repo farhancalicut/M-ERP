@@ -41,7 +41,7 @@ const MONTHS = [
   { value: 10, label: "October" }, { value: 11, label: "November" }, { value: 12, label: "December" },
 ];
 
-export function AttendanceReportGenerator() {
+export function AttendanceReportGenerator({ preloadedClasses }: { preloadedClasses?: Class[] } = {}) {
   const { userData, currentAcademicYear, madrassa, isInitialized } = useAuthStore();
   const madrassaId = userData?.madrassaId;
 
@@ -59,7 +59,7 @@ export function AttendanceReportGenerator() {
     }
   }, [currentAcademicYear, madrassaId]);
 
-  const [classes, setClasses] = useState<Class[]>([]);
+  const [classes, setClasses] = useState<Class[]>(preloadedClasses || []);
   const [selectedClassId, setSelectedClassId] = useState<string>("");
   const [globalThreshold, setGlobalThreshold] = useState<number | null>(null);
   
@@ -74,6 +74,12 @@ export function AttendanceReportGenerator() {
   const [loading, setLoading] = useState(false);
   const [reportData, setReportData] = useState<AttendanceRow[]>([]);
   const [daysInView, setDaysInView] = useState<Date[]>([]);
+
+  useEffect(() => {
+    if (preloadedClasses && preloadedClasses.length > 0) {
+      setClasses(preloadedClasses);
+    }
+  }, [preloadedClasses]);
   
   useEffect(() => {
     if (!isInitialized || !madrassaId) return;
@@ -81,19 +87,21 @@ export function AttendanceReportGenerator() {
     const initData = async () => {
       try {
         const [classRes, settingsRes] = await Promise.all([
-          classService.getClasses(madrassaId, "ALL", undefined, 100),
+          preloadedClasses
+            ? Promise.resolve({ classes: preloadedClasses })
+            : classService.getClasses(madrassaId, "ALL", undefined, 100),
           attendanceSettingsService.getAttendanceSettings(madrassaId)
         ]);
         setClasses(classRes.classes);
         if (settingsRes?.attendanceAlertThreshold) {
           setGlobalThreshold(settingsRes.attendanceAlertThreshold);
         }
-      } catch (error) {
+      } catch {
         toast.error("Failed to load classes or settings");
       }
     };
     initData();
-  }, [madrassaId, isInitialized]);
+  }, [madrassaId, isInitialized, preloadedClasses]);
 
   const generateReport = async () => {
     if (!madrassaId || !selectedClassId) return;
@@ -428,22 +436,22 @@ export function AttendanceReportGenerator() {
         <CardHeader className="bg-muted/30 border-b pb-4">
           <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-4">
             <div>
-              <CardTitle>Attendance Report Generator</CardTitle>
-              <CardDescription>Generate customized attendance matrices and defaulter lists.</CardDescription>
+              <CardTitle>Attendance Report</CardTitle>
+              <CardDescription>Check class attendance and download a PDF or CSV sheet.</CardDescription>
             </div>
             <Tabs value={reportMode} onValueChange={(v) => setReportMode(v as ReportMode)}>
-              <TabsList>
-                <TabsTrigger value="monthly">Month-Wise</TabsTrigger>
-                <TabsTrigger value="custom">Custom Date Range</TabsTrigger>
+              <TabsList className="w-full sm:w-auto">
+                <TabsTrigger value="monthly" className="flex-1 sm:flex-initial">By Month</TabsTrigger>
+                <TabsTrigger value="custom" className="flex-1 sm:flex-initial">Custom Dates</TabsTrigger>
               </TabsList>
             </Tabs>
           </div>
           
-          <div className="flex flex-wrap gap-4 mt-6 items-end">
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-3 sm:gap-4 mt-5 items-end">
             <div className="space-y-1">
-              <label className="text-sm font-medium">Select Class</label>
+              <label className="text-sm font-medium">Class</label>
               <Select value={selectedClassId} onValueChange={setSelectedClassId}>
-                <SelectTrigger className="w-[200px] bg-background">
+                <SelectTrigger className="w-full sm:w-[200px] bg-background">
                   <SelectValue placeholder="Select Class" />
                 </SelectTrigger>
                 <SelectContent>
@@ -459,7 +467,7 @@ export function AttendanceReportGenerator() {
                 <div className="space-y-1">
                   <label className="text-sm font-medium">Month</label>
                   <Select value={selectedMonth.toString()} onValueChange={(v) => setSelectedMonth(parseInt(v))}>
-                    <SelectTrigger className="w-[150px] bg-background">
+                    <SelectTrigger className="w-full sm:w-[150px] bg-background">
                       <SelectValue placeholder="Month" />
                     </SelectTrigger>
                     <SelectContent>
@@ -473,7 +481,7 @@ export function AttendanceReportGenerator() {
                 <div className="space-y-1">
                   <label className="text-sm font-medium">Year</label>
                   <Select value={selectedYear.toString()} onValueChange={(v) => setSelectedYear(parseInt(v))}>
-                    <SelectTrigger className="w-[100px] bg-background">
+                    <SelectTrigger className="w-full sm:w-[100px] bg-background">
                       <SelectValue placeholder="Year" />
                     </SelectTrigger>
                     <SelectContent>
@@ -492,7 +500,7 @@ export function AttendanceReportGenerator() {
                     type="date" 
                     value={startDate} 
                     onChange={(e) => setStartDate(e.target.value)} 
-                    className="w-[150px] bg-background"
+                    className="w-full sm:w-[150px] bg-background"
                   />
                 </div>
                 <div className="space-y-1">
@@ -501,7 +509,7 @@ export function AttendanceReportGenerator() {
                     type="date" 
                     value={endDate} 
                     onChange={(e) => setEndDate(e.target.value)} 
-                    className="w-[150px] bg-background"
+                    className="w-full sm:w-[150px] bg-background"
                   />
                 </div>
               </>
@@ -510,10 +518,10 @@ export function AttendanceReportGenerator() {
             <Button 
               onClick={generateReport} 
               disabled={!selectedClassId || loading}
-              className="mb-[1px]"
+              className="w-full sm:w-auto mb-[1px]"
             >
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CalendarIcon className="mr-2 h-4 w-4" />}
-              Generate Grid
+              Show Report
             </Button>
           </div>
         </CardHeader>
@@ -523,8 +531,8 @@ export function AttendanceReportGenerator() {
             <div className="p-4 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-muted/20 border rounded-lg">
                 <div className="space-y-1 flex-1">
-                  <label className="text-sm font-medium">Quick Filters</label>
-                  <p className="text-xs text-muted-foreground">Filter the report to quickly identify students based on attendance performance.</p>
+                  <label className="text-sm font-medium">Filter Students</label>
+                  <p className="text-xs text-muted-foreground">Filter students by their attendance percentage.</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button 
@@ -547,7 +555,7 @@ export function AttendanceReportGenerator() {
                     onClick={() => setFilterType("BELOW_THRESHOLD")}
                     className={filterType === "BELOW_THRESHOLD" ? "bg-amber-600 hover:bg-amber-700 text-white border-transparent" : "text-amber-700 border-amber-200 hover:bg-amber-50"}
                   >
-                    Warning ({`< ${globalThreshold ?? 75}%`})
+                    Low ({`< ${globalThreshold ?? 75}%`})
                   </Button>
                   <Button 
                     variant={filterType === "CRITICAL" ? "default" : "outline"}
@@ -555,15 +563,15 @@ export function AttendanceReportGenerator() {
                     onClick={() => setFilterType("CRITICAL")}
                     className={filterType === "CRITICAL" ? "bg-red-600 hover:bg-red-700 text-white border-transparent" : "text-red-700 border-red-200 hover:bg-red-50"}
                   >
-                    Critical ({`< 50%`})
+                    Very Low ({`< 50%`})
                   </Button>
                 </div>
               </div>
 
               {globalThreshold !== null && (
                 <div className="bg-amber-50/50 dark:bg-amber-900/20 border border-amber-200/50 dark:border-amber-800/30 rounded-md p-3 flex items-center text-amber-800 dark:text-amber-300 text-sm mt-2">
-                  <AlertTriangle className="h-4 w-4 mr-2 text-amber-600 dark:text-amber-400" />
-                  Global Attendance Alert Threshold is set to <strong className="mx-1">{globalThreshold}%</strong> in Settings. Students below this threshold are highlighted.
+                  <AlertTriangle className="h-4 w-4 mr-2 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <span>Minimum attendance target is <strong className="mx-1">{globalThreshold}%</strong>. Students below this are highlighted.</span>
                 </div>
               )}
 
@@ -578,9 +586,9 @@ export function AttendanceReportGenerator() {
               />
             </div>
           ) : (
-            <div className="h-64 flex flex-col items-center justify-center text-muted-foreground bg-muted/30 rounded-lg border-dashed border-2 m-4">
+            <div className="h-64 flex flex-col items-center justify-center text-muted-foreground bg-muted/30 rounded-lg border-dashed border-2 m-4 p-4 text-center">
               <Search className="h-8 w-8 mb-4 opacity-20" />
-              <p>Select your criteria and click Generate to view the report.</p>
+              <p className="text-sm">Choose a class and date, then click Show Report.</p>
             </div>
           )}
         </CardContent>

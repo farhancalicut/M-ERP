@@ -96,8 +96,8 @@ export const paymentService = {
       
       const pDate = paymentDate ? Timestamp.fromDate(paymentDate) : (serverTimestamp() as unknown as Timestamp);
       
+      const feeNameVal = targetFee ? targetFee.feeName : (feeCategoryId === "DONATION" ? "Donation" : undefined);
       // Create payment document
-      // @ts-ignore
       createdPayment = {
         id: paymentRef.id,
         paymentNo,
@@ -108,9 +108,9 @@ export const paymentService = {
         academicYearId,
         feeCategoryId,
         assignedFeeId,
-        feeName: targetFee ? targetFee.feeName : (feeCategoryId === "DONATION" ? "Donation" : undefined),
-        month: targetFee?.month,
-        year: targetFee?.year,
+        ...(feeNameVal !== undefined ? { feeName: feeNameVal } : {}),
+        ...(targetFee?.month !== undefined ? { month: targetFee.month } : {}),
+        ...(targetFee?.year !== undefined ? { year: targetFee.year } : {}),
         amount,
         paymentDate: pDate,
         paymentMethod,
@@ -121,7 +121,7 @@ export const paymentService = {
         createdAt: serverTimestamp() as unknown as Timestamp,
       };
 
-      transaction.set(counterRef, { count: newCounter });
+      transaction.set(counterRef, { count: newCounter, madrassaId });
       transaction.set(paymentRef, createdPayment);
 
       // Instantly verify and update ledger for everyone
@@ -350,29 +350,25 @@ export const paymentService = {
           .filter(f => f.feeCategoryId === payment.feeCategoryId && f.paidAmount >= payment.amount)
           .sort((a, b) => b.assignedAt.toMillis() - a.assignedAt.toMillis());
           
-        if (possibleFees.length > 0) {
-          // @ts-ignore
-          targetFeeIndex = assignedFees.findIndex(f => f.id === possibleFees[0].id);
+        const firstPossible = possibleFees[0];
+        if (firstPossible) {
+          targetFeeIndex = assignedFees.findIndex(f => f.id === firstPossible.id);
         }
       }
-        
-      if (targetFeeIndex === -1) {
+
+      const targetToRollback = targetFeeIndex !== -1 ? assignedFees[targetFeeIndex] : undefined;
+      if (!targetToRollback) {
         throw new Error("Could not find matching assigned fee to rollback.");
       }
-      
+
       // Rollback
-      // @ts-ignore
-      assignedFees[targetFeeIndex].paidAmount -= payment.amount;
-      // @ts-ignore
-      assignedFees[targetFeeIndex].dueAmount += payment.amount;
-      
-      // @ts-ignore
-      if (assignedFees[targetFeeIndex].paidAmount === 0) {
-        // @ts-ignore
-        assignedFees[targetFeeIndex].status = 'PENDING';
+      targetToRollback.paidAmount -= payment.amount;
+      targetToRollback.dueAmount += payment.amount;
+
+      if (targetToRollback.paidAmount === 0) {
+        targetToRollback.status = 'PENDING';
       } else {
-        // @ts-ignore
-        assignedFees[targetFeeIndex].status = 'PARTIAL';
+        targetToRollback.status = 'PARTIAL';
       }
       
       const summary = studentFeeService.calculateSummary(assignedFees);
@@ -536,19 +532,14 @@ export const paymentService = {
       const assignedFees = studentFee.assignedFees || [];
       const targetFeeIndex = assignedFees.findIndex(f => f.id === payment.assignedFeeId);
       
-      if (targetFeeIndex === -1) throw new Error("Assigned fee not found.");
-      
-      const targetFee = assignedFees[targetFeeIndex];
-      
+      const targetFee = targetFeeIndex !== -1 ? assignedFees[targetFeeIndex] : undefined;
+      if (!targetFee) throw new Error("Assigned fee not found.");
+
       // Update assigned fee balances
-      // @ts-ignore
       targetFee.paidAmount += payment.amount;
-      // @ts-ignore
       targetFee.dueAmount -= payment.amount;
-      // @ts-ignore
       targetFee.status = targetFee.dueAmount === 0 ? 'PAID' : 'PARTIAL';
-      
-      // @ts-ignore
+
       assignedFees[targetFeeIndex] = targetFee;
       
       const summary = studentFeeService.calculateSummary(assignedFees);
@@ -629,7 +620,7 @@ export const paymentService = {
   getDashboardAnalytics: async (madrassaId: string, academicYearId: string, classId?: string | "ALL") => {
     // We fetch all student fees for the academic year and class
     const studentFeesRef = collection(db, "studentFees");
-    let constraints: QueryConstraint[] = [];
+    const constraints: QueryConstraint[] = [];
     
     // In our schema, studentFees ID is `${studentId}_${academicYearId}` 
     // Wait, studentFees don't have madrassaId explicitly in the root? Let's check.

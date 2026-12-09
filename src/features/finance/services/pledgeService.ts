@@ -1,7 +1,6 @@
 import { collection, doc, getDocs, getDoc, query, where, orderBy, setDoc, updateDoc, serverTimestamp, Timestamp, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
 import { DonationPledge } from "@/types/schema";
-import { donationService } from "./donationService";
 import { alumniService } from "@/features/promotion/services/alumniService";
 
 const COLLECTION = "donationPledges";
@@ -62,9 +61,12 @@ export const pledgeService = {
 
     if (pledge.status !== "PENDING") throw new Error("Pledge is already processed");
 
-    // Fetch Alumni details for the donation record
-    const alumni = await alumniService.getAlumniProfile(pledge.alumniId);
-    if (!alumni) throw new Error("Alumni not found");
+    const targetMadrassaId = pledge.madrassaId || madrassaId;
+
+    // Resolve alumni details cleanly whether pledge.alumniId is Auth UID, userId, or alumni doc ID
+    const alumni = await alumniService.resolveAlumniByIdentifier(targetMadrassaId, pledge.alumniId);
+    const donorName = alumni?.name || "Alumni Donor";
+    const donorContact = alumni?.mobile || "";
 
     const batch = writeBatch(db);
 
@@ -79,9 +81,9 @@ export const pledgeService = {
     const donationRef = doc(collection(db, "donations"));
     batch.set(donationRef, {
       id: donationRef.id,
-      madrassaId,
-      donorName: alumni.name,
-      donorContact: alumni.mobile || "",
+      madrassaId: targetMadrassaId,
+      donorName,
+      donorContact,
       purpose: pledge.purpose || "Alumni Donation",
       amount: pledge.amount,
       paymentMethod: pledge.paymentMethod,
@@ -95,7 +97,7 @@ export const pledgeService = {
     const paymentRef = doc(collection(db, "feePayments"));
     batch.set(paymentRef, {
       id: paymentRef.id,
-      madrassaId,
+      madrassaId: targetMadrassaId,
       paymentNo: `DON-${donationRef.id.slice(-6).toUpperCase()}`,
       receiptNo: `DON-${donationRef.id.slice(-6).toUpperCase()}`,
       amount: pledge.amount,

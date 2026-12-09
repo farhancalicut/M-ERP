@@ -16,7 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { formatCurrency } from "@/utils/format";
 
-export function FeesReportGenerator() {
+export function FeesReportGenerator({ preloadedClasses }: { preloadedClasses?: Class[] } = {}) {
   const { userData, currentAcademicYear, isInitialized } = useAuthStore();
   const madrassaId = userData?.madrassaId;
 
@@ -27,7 +27,7 @@ export function FeesReportGenerator() {
   const [selectedMethod, setSelectedMethod] = useState<string>("ALL");
   const [selectedStatus, setSelectedStatus] = useState<string>("ACTIVE");
 
-  const [classes, setClasses] = useState<Class[]>([]);
+  const [classes, setClasses] = useState<Class[]>(preloadedClasses || []);
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<EnrichedFeePayment[]>([]);
   
@@ -39,11 +39,17 @@ export function FeesReportGenerator() {
   });
 
   useEffect(() => {
-    if (!isInitialized || !madrassaId) return;
+    if (preloadedClasses && preloadedClasses.length > 0) {
+      setClasses(preloadedClasses);
+    }
+  }, [preloadedClasses]);
+
+  useEffect(() => {
+    if (!isInitialized || !madrassaId || preloadedClasses) return;
     classService.getClasses(madrassaId, "ALL", undefined, 100)
       .then(res => setClasses(res.classes))
       .catch(() => toast.error("Failed to load classes"));
-  }, [madrassaId, isInitialized]);
+  }, [madrassaId, isInitialized, preloadedClasses]);
 
   const generateReport = async () => {
     if (!madrassaId || !currentAcademicYear?.id) {
@@ -141,7 +147,7 @@ export function FeesReportGenerator() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Fee Report Filters</CardTitle>
+          <CardTitle>Fee Payments Report</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
@@ -213,7 +219,7 @@ export function FeesReportGenerator() {
             <div className="flex flex-col justify-end">
               <Button onClick={generateReport} disabled={loading || !startDate || !endDate} className="w-full">
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Generate
+                Show Report
               </Button>
             </div>
           </div>
@@ -224,41 +230,41 @@ export function FeesReportGenerator() {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Collected</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Paid</CardTitle>
             <DollarSign className="h-4 w-4 text-emerald-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{formatCurrency(metrics.totalCollected)}</div>
-            <p className="text-xs text-muted-foreground mt-1">Based on applied filters</p>
+            <p className="text-xs text-muted-foreground mt-1">For selected dates</p>
           </CardContent>
         </Card>
         
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Transactions</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Payments</CardTitle>
             <Activity className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{metrics.totalTransactions}</div>
-            <p className="text-xs text-muted-foreground mt-1">Number of payment records</p>
+            <p className="text-xs text-muted-foreground mt-1">Payment entries found</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Failed / Rejected</CardTitle>
+            <CardTitle className="text-sm font-medium">Cancelled / Failed</CardTitle>
             <AlertCircle className="h-4 w-4 text-red-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{metrics.failedTransactions}</div>
-            <p className="text-xs text-muted-foreground mt-1">Transactions not successful</p>
+            <p className="text-xs text-muted-foreground mt-1">Void or rejected payments</p>
           </CardContent>
         </Card>
       </div>
 
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <CardTitle>Report Results</CardTitle>
+          <CardTitle>Payments List</CardTitle>
           <ExportButtons
             data={data}
             columns={columns}

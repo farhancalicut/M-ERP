@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
+import { uploadToCloudinary } from "@/lib/cloudinary";
 import {
   Dialog,
   DialogContent,
@@ -65,28 +66,8 @@ export function CloudinaryUpload({ onUpload, defaultImage, className }: Cloudina
   }, [defaultImage]);
 
   // Direct upload to Cloudinary (blob or file)
-  const uploadToCloudinary = async (fileOrBlob: Blob | File): Promise<string | null> => {
-    const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-    const preset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
-    if (!cloudName || !preset) {
-      throw new Error("Cloudinary configuration missing");
-    }
-
-    const formData = new FormData();
-    formData.append("file", fileOrBlob);
-    formData.append("upload_preset", preset);
-
-    const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
-      method: "POST",
-      body: formData,
-    });
-
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.error?.message || "Upload failed");
-    }
-
-    return data.secure_url;
+  const uploadToCloudinaryFile = async (fileOrBlob: Blob | File): Promise<string | null> => {
+    return await uploadToCloudinary(fileOrBlob);
   };
 
   // Handle file selection from local device
@@ -292,7 +273,7 @@ export function CloudinaryUpload({ onUpload, defaultImage, className }: Cloudina
 
       if (!blob) throw new Error("Canvas export failed");
 
-      const uploadedUrl = await uploadToCloudinary(blob);
+      const uploadedUrl = await uploadToCloudinaryFile(blob);
       if (uploadedUrl) {
         setPreview(uploadedUrl);
         onUpload(uploadedUrl);
@@ -312,7 +293,7 @@ export function CloudinaryUpload({ onUpload, defaultImage, className }: Cloudina
     setIsUploading(true);
     setError("");
     try {
-      const uploadedUrl = await uploadToCloudinary(selectedRawFile);
+      const uploadedUrl = await uploadToCloudinaryFile(selectedRawFile);
       if (uploadedUrl) {
         setPreview(uploadedUrl);
         onUpload(uploadedUrl);

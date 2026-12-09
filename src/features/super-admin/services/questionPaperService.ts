@@ -7,7 +7,7 @@ export const questionPaperService = {
     try {
       const qpRef = collection(db, "questionPapers");
       
-      let constraints: any[] = [];
+      const constraints: any[] = [];
       if (boardId) constraints.push(where("boardId", "==", boardId));
       if (globalClassId) constraints.push(where("globalClassId", "==", globalClassId));
       

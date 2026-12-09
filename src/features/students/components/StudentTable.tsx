@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ColumnDef } from "@tanstack/react-table";
 import { Student } from "../types";
@@ -8,9 +8,12 @@ import { Class } from "@/types/schema";
 import { DataTable } from "@/components/table/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, Edit, Eye, Trash } from "lucide-react";
+import { MoreHorizontal, Edit, Eye, Trash, Download, FileText, Loader2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { toast } from "sonner";
+import { useAuthStore } from "@/stores/authStore";
+import { exportService, formatReportValue, PdfColumn } from "@/features/reports/services/exportService";
 
 export const getStudentColumns = (classMap: Record<string, string> = {}, onDelete?: (id: string) => void): ColumnDef<Student>[] => [
   {
@@ -33,7 +36,16 @@ export const getStudentColumns = (classMap: Record<string, string> = {}, onDelet
   {
     accessorKey: "name",
     header: "Name",
-    cell: ({ row }) => <span className="font-bold text-foreground text-sm">{row.original.name}</span>
+    cell: ({ row }) => (
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="font-bold text-foreground text-sm">{row.original.name}</span>
+        {row.original.profileCompleted === false && (
+          <Badge variant="outline" className="text-[10px] font-medium text-amber-700 border-amber-300 bg-amber-50 dark:text-amber-300 dark:bg-amber-950/30">
+            Profile Pending
+          </Badge>
+        )}
+      </div>
+    )
   },
   {
     accessorKey: "classId",
@@ -107,6 +119,9 @@ export const getStudentColumns = (classMap: Record<string, string> = {}, onDelet
 ];
 
 export function StudentTable({ data, classes = [], onDelete }: { data: Student[], classes?: Class[], onDelete?: (id: string) => void }) {
+  const { madrassa, currentAcademicYear, userData } = useAuthStore();
+  const [mobilePdfLoading, setMobilePdfLoading] = useState(false);
+
   const classMap = useMemo(() => {
     return classes.reduce((acc, c) => ({ ...acc, [c.id!]: c.name }), {} as Record<string, string>);
   }, [classes]);
@@ -118,14 +133,78 @@ export function StudentTable({ data, classes = [], onDelete }: { data: Student[]
       'Register Number': s.admissionNo || '',
       'Name': s.name || '',
       'Gender': s.gender || '',
-      'Date of Birth': s.dob || '',
+      'Date of Birth': formatReportValue(s.dob),
       'Class': s.classId ? (classMap[s.classId] || s.classId) : '',
       'Status': s.status || 'ACTIVE'
     }));
   }, [data, classMap]);
 
+  const handleDownloadPdf = async (rows: Student[]) => {
+    if (!rows || rows.length === 0) {
+      toast.error("No student records available to download.");
+      return;
+    }
+    try {
+      const pdfColumns: PdfColumn<Student>[] = [
+        { header: "Adm No", dataKey: "admissionNo", formatValue: (s) => s.admissionNo || "-" },
+        { header: "Student Name", dataKey: "name", formatValue: (s) => s.name || "-" },
+        { header: "Gender", dataKey: "gender", formatValue: (s) => s.gender || "-" },
+        { header: "Date of Birth", dataKey: "dob", formatValue: (s) => formatReportValue(s.dob) },
+        { header: "Class", dataKey: "classId", formatValue: (s) => (s.classId ? classMap[s.classId] || s.classId : "-") },
+        { header: "Status", dataKey: "status", align: "center", formatValue: (s) => s.status || "ACTIVE" },
+      ];
+      const saved = await exportService.exportToPdf(rows, pdfColumns, "Students Directory", "Students_Directory", {
+        subtitle: "Registered student roster",
+        madrassa: madrassa || undefined,
+        academicYearName: currentAcademicYear?.name,
+        generatedBy: userData?.displayName,
+      });
+      toast.success(`Downloaded ${saved}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to generate PDF");
+    }
+  };
+
+  const handleMobileCsv = async () => {
+    if (exportData.length === 0) return;
+    const { exportUtils } = await import("@/lib/exportUtils");
+    await exportUtils.exportToCSV(exportData, "Students_Report");
+  };
+
+  const handleMobilePdf = async () => {
+    try {
+      setMobilePdfLoading(true);
+      await handleDownloadPdf(data);
+    } finally {
+      setMobilePdfLoading(false);
+    }
+  };
+
   return (
     <div>
+      {/* Mobile Export Bar + Cards */}
+      {data.length > 0 && (
+        <div className="flex sm:hidden justify-end gap-2 mb-3">
+          <Button variant="outline" size="sm" className="h-8 text-xs" onClick={handleMobileCsv}>
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            Export
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 text-xs"
+            disabled={mobilePdfLoading}
+            onClick={handleMobilePdf}
+          >
+            {mobilePdfLoading ? (
+              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <FileText className="mr-1.5 h-3.5 w-3.5" />
+            )}
+            Download PDF
+          </Button>
+        </div>
+      )}
       {/* Mobile Student Cards (visible on smaller screens) */}
       <div className="grid grid-cols-1 gap-3 sm:hidden mb-4">
         {data.length === 0 ? (
@@ -196,6 +275,7 @@ export function StudentTable({ data, classes = [], onDelete }: { data: Student[]
           data={data}
           exportFilename="Students_Report"
           exportData={exportData}
+          onDownloadPdf={handleDownloadPdf}
         />
       </div>
     </div>

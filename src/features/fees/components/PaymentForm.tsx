@@ -74,9 +74,8 @@ export function PaymentForm({
       toast.success("Payment collected successfully");
       router.push(`/fees/students/${studentId}`);
       router.refresh();
-    } catch (error: Error | unknown) {
-      // @ts-ignore
-      toast.error(error.message || "Failed to collect payment");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Failed to collect payment");
     } finally {
       setIsLoading(false);
     }

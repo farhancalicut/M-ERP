@@ -1,11 +1,52 @@
-import { doc, getDoc, updateDoc, serverTimestamp } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  serverTimestamp,
+  updateDoc,
+  where,
+  writeBatch,
+} from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
-import { Madrassa, User } from "@/types/schema";
+import { Madrassa } from "@/types/schema";
+
+const BATCH_LIMIT = 450;
+
+async function cascadeSubscriptionStatus(
+  madrassaId: string,
+  userId: string,
+  subscriptionStatus: "ACTIVE" | "LOCKED"
+): Promise<void> {
+  const madrassaRef = doc(db, "madrassas", madrassaId);
+  await updateDoc(madrassaRef, {
+    subscriptionStatus,
+    updatedAt: serverTimestamp(),
+  });
+
+  const usersSnap = await getDocs(
+    query(collection(db, "users"), where("madrassaId", "==", madrassaId))
+  );
+
+  const refs = usersSnap.docs.map((d) => d.ref);
+  if (userId && !usersSnap.docs.some((d) => d.id === userId)) {
+    refs.push(doc(db, "users", userId));
+  }
+
+  for (let i = 0; i < refs.length; i += BATCH_LIMIT) {
+    const batch = writeBatch(db);
+    refs.slice(i, i + BATCH_LIMIT).forEach((ref) => {
+      batch.update(ref, {
+        subscriptionStatus,
+        updatedAt: serverTimestamp(),
+      });
+    });
+    await batch.commit();
+  }
+}
 
 export const subscriptionService = {
-  // We'll treat subscription data as part of the Madrassa doc
-  // but status lock is also mirrored to Users.
-  
   async getSubscription(madrassaId: string): Promise<Pick<Madrassa, "subscriptionPlan"> | null> {
     const docRef = doc(db, "madrassas", madrassaId);
     const snap = await getDoc(docRef);
@@ -23,49 +64,11 @@ export const subscriptionService = {
     });
   },
 
-  // According to the prompt, we use `users.subscriptionStatus` to block them.
-  // We lock madrassa by updating all users? 
-  // No, the prompt says "This uses: users.subscriptionStatus to avoid extra reads in security rules"
-  // However, updating all users when locking/unlocking a madrassa is exactly what's needed.
-  // But without a cloud function, the client has to iterate through users and update them? 
-  // Wait, if management can lock the madrassa, they can do a batch update for users or a query update.
-  // Since we're trying to avoid Cloud Functions, we might just have to do it client-side.
-  // Let's implement lock/unlock here.
   async lockMadrassa(madrassaId: string, userId: string): Promise<void> {
-    // Note: Doing client-side batch updates of hundreds of users can be slow.
-    // In a real app without CF, we'd batch update.
-    // However, the dashboard layout can just check the user's document for subscriptionStatus.
-    // For this mock implementation, we assume we update the madrassa itself and 
-    // maybe update the current user only or simulate the batch.
-    // We'll update the user directly if it's just a single user toggle,
-    // but the prompt implies it's per madrassa.
-    // We will update the Madrassa lock status and maybe the user's status.
-    const docRef = doc(db, "madrassas", madrassaId);
-    await updateDoc(docRef, {
-      subscriptionStatus: "LOCKED",
-      updatedAt: serverTimestamp()
-    });
-    
-    // Also lock the current user for immediate testing
-    const userRef = doc(db, "users", userId);
-    await updateDoc(userRef, {
-      subscriptionStatus: "LOCKED",
-      updatedAt: serverTimestamp()
-    });
+    await cascadeSubscriptionStatus(madrassaId, userId, "LOCKED");
   },
 
   async unlockMadrassa(madrassaId: string, userId: string): Promise<void> {
-    const docRef = doc(db, "madrassas", madrassaId);
-    await updateDoc(docRef, {
-      subscriptionStatus: "ACTIVE",
-      updatedAt: serverTimestamp()
-    });
-
-    // Also unlock the current user for immediate testing
-    const userRef = doc(db, "users", userId);
-    await updateDoc(userRef, {
-      subscriptionStatus: "ACTIVE",
-      updatedAt: serverTimestamp()
-    });
+    await cascadeSubscriptionStatus(madrassaId, userId, "ACTIVE");
   }
 };

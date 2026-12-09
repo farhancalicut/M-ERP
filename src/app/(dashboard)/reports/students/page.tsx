@@ -9,7 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { classService } from "@/features/academic/services/classService";
-import { Class, User } from "@/types/schema";
+import { Class } from "@/types/schema";
+import { Student } from "@/features/students/types";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 
@@ -18,7 +19,7 @@ export default function StudentReportsPage() {
   const madrassaId = userData?.madrassaId;
   const [classes, setClasses] = useState<Class[]>([]);
   const [loading, setLoading] = useState(false);
-  const [data, setData] = useState<User[]>([]);
+  const [data, setData] = useState<Student[]>([]);
 
   // Filters
   const [classId, setClassId] = useState<string>("all");
@@ -49,8 +50,8 @@ export default function StudentReportsPage() {
   };
 
   const columns = [
+    { header: "Adm No", dataKey: "admissionNo" },
     { header: "Name", dataKey: "name" },
-    { header: "Email", dataKey: "email" },
     { header: "Gender", dataKey: "gender" },
     { header: "Status", dataKey: "status" },
   ];

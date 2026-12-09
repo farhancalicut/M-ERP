@@ -30,7 +30,6 @@ export function PromotionSettingsForm() {
   const isSetupIncomplete = madrassa?.isSetupComplete === false;
 
   const form = useForm<PromotionSettingsFormData>({
-    // @ts-ignore
     resolver: zodResolver(promotionSettingsSchema),
     defaultValues: {
       autoSuggestPromotion: true,

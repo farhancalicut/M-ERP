@@ -165,7 +165,7 @@ export function FeeCategoryForm({
                       <Tooltip>
                         <TooltipTrigger type="button"><InfoIcon className="h-4 w-4 text-muted-foreground" /></TooltipTrigger>
                         <TooltipContent>
-                          <p className="w-64 text-sm">Allows you to charge a different amount based on the student's current class.</p>
+                          <p className="w-64 text-sm">Allows you to charge a different amount based on the student&apos;s current class.</p>
                         </TooltipContent>
                       </Tooltip>
                     </div>

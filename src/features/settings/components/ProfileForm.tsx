@@ -33,7 +33,6 @@ export function ProfileForm({ onSuccess }: { onSuccess?: () => void }) {
   const isSetupIncomplete = madrassa?.isSetupComplete === false;
 
   const form = useForm<ProfileFormData>({
-    // @ts-ignore
     resolver: zodResolver(profileSchema),
     defaultValues: {
       displayName: userData?.displayName || "",

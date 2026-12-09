@@ -68,8 +68,7 @@ export function FeeCategoryTable({ data, onDelete, onEdit }: FeeCategoryTablePro
         const status = row.getValue("status") as string;
         return (
           <Badge
-            // @ts-ignore
-            variant={status === "ACTIVE" ? "success" : status === "ARCHIVED" ? "destructive" : "secondary"}
+            variant={status === "ACTIVE" ? "default" : status === "ARCHIVED" ? "destructive" : "secondary"}
           >
             {status}
           </Badge>

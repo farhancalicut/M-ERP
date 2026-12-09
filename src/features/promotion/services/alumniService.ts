@@ -79,6 +79,71 @@ export const alumniService = {
     return { id: snap.id, ...snap.data() } as Alumni;
   },
 
+  /**
+   * Resolves an alumni donor's name and contact across `alumni` (by userId or doc ID)
+   * and `users` (by Firebase Auth UID), avoiding failures when pledges store UIDs.
+   */
+  resolveAlumniByIdentifier: async (
+    madrassaId: string,
+    identifier: string
+  ): Promise<{ name: string; mobile?: string | undefined } | null> => {
+    if (!identifier) return null;
+
+    try {
+      const byUserIdQ = query(
+        collection(db, COLLECTION),
+        where("madrassaId", "==", madrassaId),
+        where("userId", "==", identifier),
+        limit(1)
+      );
+      const byUserIdSnap = await getDocs(byUserIdQ);
+      if (!byUserIdSnap.empty && byUserIdSnap.docs[0]) {
+        const data = byUserIdSnap.docs[0].data() as Alumni;
+        return { name: data.name || "Alumni Donor", mobile: data.mobile };
+      }
+    } catch {
+      // fall through
+    }
+
+    try {
+      const byDoc = await alumniService.getAlumniProfile(identifier);
+      if (byDoc) {
+        return { name: byDoc.name || "Alumni Donor", mobile: byDoc.mobile };
+      }
+    } catch {
+      // fall through
+    }
+
+    try {
+      const userSnap = await getDoc(doc(db, "users", identifier));
+      if (userSnap.exists()) {
+        const uData = userSnap.data() as {
+          displayName?: string;
+          contactNumber?: string;
+          domainId?: string;
+        };
+        if (uData.domainId) {
+          try {
+            const domainAlumni = await alumniService.getAlumniProfile(uData.domainId);
+            if (domainAlumni) {
+              return { name: domainAlumni.name || "Alumni Donor", mobile: domainAlumni.mobile };
+            }
+          } catch {
+            // fall back to user profile fields
+          }
+        }
+        return {
+          name: uData.displayName || "Alumni Donor",
+          mobile: uData.contactNumber || "",
+        };
+      }
+    } catch {
+      // fall through
+    }
+
+    return null;
+  },
+
   updateAlumniStatus: async (id: string, status: Status, updatedBy: string): Promise<void> => {
     const docRef = doc(db, COLLECTION, id);
     await updateDoc(docRef, {

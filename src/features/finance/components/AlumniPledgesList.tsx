@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "sonner";
 import { Loader2, CheckCircle2, XCircle } from "lucide-react";
@@ -15,34 +15,46 @@ export function AlumniPledgesList() {
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     if (!madrassaId) return;
     try {
       setLoading(true);
-      const data = await pledgeService.getPendingPledges(madrassaId);
-      
-      // Fetch alumni names for each pledge
-      const enhancedData = await Promise.all(data.map(async (pledge) => {
-        try {
-          const alumni = await alumniService.getAlumniProfile(pledge.alumniId);
-          return { ...pledge, alumniName: alumni?.name || "Unknown Alumni" };
-        } catch (e) {
-          return { ...pledge, alumniName: "Unknown Alumni" };
-        }
-      }));
-      
+      const [data, alumniRes] = await Promise.all([
+        pledgeService.getPendingPledges(madrassaId),
+        alumniService.getAlumniList(madrassaId, undefined, 200).catch(() => ({ alumni: [] })),
+      ]);
+
+      const alumniList = alumniRes.alumni || [];
+      const enhancedData = await Promise.all(
+        data.map(async (pledge) => {
+          const matched = alumniList.find(
+            (a) =>
+              a.id === pledge.alumniId ||
+              a.userId === pledge.alumniId ||
+              a.alumniId === pledge.alumniId
+          );
+          if (matched) {
+            return { ...pledge, alumniName: matched.name || "Unknown Alumni" };
+          }
+          const resolved = await alumniService
+            .resolveAlumniByIdentifier(madrassaId, pledge.alumniId)
+            .catch(() => null);
+          return { ...pledge, alumniName: resolved?.name || "Unknown Alumni" };
+        })
+      );
+
       setPledges(enhancedData);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Pledges Error:", err);
-      toast.error(err?.message || "Failed to load pledges");
+      toast.error(err instanceof Error ? err.message : "Failed to load pledges");
     } finally {
       setLoading(false);
     }
-  };
+  }, [madrassaId]);
 
   useEffect(() => {
     loadData();
-  }, [madrassaId]);
+  }, [loadData]);
 
   const handleApprove = async (pledgeId: string) => {
     if (!madrassaId || !userData?.uid) return;
@@ -52,6 +64,7 @@ export function AlumniPledgesList() {
       toast.success("Donation approved and added to finance records.");
       loadData();
     } catch (err) {
+      console.error("Approve Pledge Error:", err);
       toast.error(err instanceof Error ? err.message : "Failed to approve pledge");
     } finally {
       setProcessingId(null);
