@@ -30,9 +30,20 @@ export default function FinanceDashboardPage() {
   useEffect(() => {
     if (!userData?.madrassaId) return;
     academicYearService.getAcademicYears(userData.madrassaId, "ALL", undefined, 50).then(response => {
-      setAcademicYears(response.years.map((ay: any) => ({ id: ay.id, name: ay.name })));
+      const years = response.years.map((ay: any) => ({
+        id: ay.id as string,
+        name: ay.name as string,
+        status: ay.status as string | undefined,
+      }));
+      setAcademicYears(years.map(({ id, name }) => ({ id, name })));
+      if (!useAuthStore.getState().currentAcademicYear && years.length > 0) {
+        const active = years.find((y) => y.status === "ACTIVE") || years[0];
+        if (active) {
+          setCurrentAcademicYear({ id: active.id, name: active.name });
+        }
+      }
     }).finally(() => setIsLoadingYears(false));
-  }, [userData?.madrassaId]);
+  }, [userData?.madrassaId, setCurrentAcademicYear]);
 
   const handleYearChange = (yearId: string) => {
     const selected = academicYears.find(y => y.id === yearId);

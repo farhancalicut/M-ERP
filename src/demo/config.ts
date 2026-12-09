@@ -1,12 +1,12 @@
 export const IS_DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 
-export const DEMO_STORAGE_KEY = "hikma_erp_demo_db_v1";
+export const DEMO_STORAGE_KEY = "hikma_erp_demo_db_v3";
 export const DEMO_AUTH_KEY = "hikma_erp_demo_auth_uid_v1";
 
 export interface DemoPersona {
   uid: string;
   email: string;
-  role: "MANAGEMENT" | "PRINCIPAL" | "TEACHER" | "PARENT" | "ALUMNI" | "SUPER_ADMIN";
+  role: "MANAGEMENT" | "PRINCIPAL" | "TEACHER" | "PARENT" | "ALUMNI";
   label: string;
   subtitle: string;
   displayName: string;
@@ -52,13 +52,5 @@ export const DEMO_PERSONAS: DemoPersona[] = [
     label: "Alumni",
     subtitle: "Alumni portal, news & donation pledges",
     displayName: "Salman Farisi",
-  },
-  {
-    uid: "demo-super-1",
-    email: "superadmin@hikma-demo.local",
-    role: "SUPER_ADMIN",
-    label: "Super Admin",
-    subtitle: "Multi-tenant SaaS platform console",
-    displayName: "Platform Admin",
   },
 ];

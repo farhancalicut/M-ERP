@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Sparkles, RotateCcw, Loader2, Shield, UserCheck, BookOpen, Users, GraduationCap, Settings2 } from "lucide-react";
+import { Sparkles, RotateCcw, Loader2, Shield, UserCheck, BookOpen, Users, GraduationCap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { authService } from "@/features/auth/services/authService";
 import { DEMO_PERSONAS, DemoPersona } from "../config";
@@ -14,7 +14,6 @@ const ROLE_ICONS: Record<DemoPersona["role"], React.ReactNode> = {
   TEACHER: <BookOpen className="h-4 w-4 text-[#473C33] dark:text-[#ABC270]" />,
   PARENT: <Users className="h-4 w-4 text-[#473C33] dark:text-[#ABC270]" />,
   ALUMNI: <GraduationCap className="h-4 w-4 text-[#473C33] dark:text-[#ABC270]" />,
-  SUPER_ADMIN: <Settings2 className="h-4 w-4 text-[#473C33] dark:text-[#ABC270]" />,
 };
 
 export function DemoRoleLoginPanel() {

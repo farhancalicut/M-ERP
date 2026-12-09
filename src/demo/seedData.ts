@@ -70,6 +70,12 @@ export function createSeedCollections(): DemoCollectionsMap {
         updatedBy: "demo-mgmt-1",
         updatedAt: tsDaysAgo(10),
       },
+      currentAcademicYear: {
+        id: YEAR_ID,
+        name: "2026-2027",
+        startDate: tsDaysAgo(150),
+        endDate: tsDaysFromNow(215),
+      },
     },
 
     users: {
@@ -197,20 +203,6 @@ export function createSeedCollections(): DemoCollectionsMap {
         contactNumber: "+91 98450 99887",
         createdAt: tsDaysAgo(300),
         updatedAt: tsDaysAgo(4),
-      },
-      "demo-super-1": {
-        id: "demo-super-1",
-        uid: "demo-super-1",
-        email: "superadmin@hikma-demo.local",
-        displayName: "Platform Admin",
-        role: "SUPER_ADMIN",
-        madrassaId: "",
-        isActive: true,
-        status: "ACTIVE",
-        subscriptionStatus: "ACTIVE",
-        permissions: getDefaultPermissions("SUPER_ADMIN"),
-        createdAt: tsDaysAgo(365),
-        updatedAt: tsDaysAgo(1),
       },
     },
 
