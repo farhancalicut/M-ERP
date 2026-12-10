@@ -1,9 +1,10 @@
 {
-  "name": "HikmaERP: An Integrated ERP Solution for Educational Institutions",
-  "short_name": "HikmaERP",
-  "description": "HikmaERP: An Integrated ERP Solution for Educational Institutions.",
-  "theme_color": "#109384",
-  "background_color": "#F6F4F1",
+  "id": "/",
+  "name": "Hikma ERP",
+  "short_name": "Hikma ERP",
+  "description": "Hikma ERP: An Integrated ERP Solution for Educational Institutions.",
+  "theme_color": "#FFFFFF",
+  "background_color": "#FFFFFF",
   "display": "standalone",
   "orientation": "portrait",
   "scope": "/",
@@ -13,18 +14,31 @@
       "src": "/icon-192x192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/icon-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "/apple-touch-icon.png",
       "sizes": "180x180",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }

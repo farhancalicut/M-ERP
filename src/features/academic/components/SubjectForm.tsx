@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,7 @@ import { FormField } from "@/components/forms/FormField";
 import { FormError } from "@/components/forms/FormError";
 import { subjectSchema, SubjectFormData } from "../schemas/academicSchemas";
 import { Class } from "@/types/schema";
-import { Check } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Label } from "@/components/ui/label";
 
@@ -20,93 +21,124 @@ interface SubjectFormProps {
   error?: string | undefined;
 }
 
-export function SubjectForm({ onSubmit, classes, defaultValues, isSubmitting, error }: SubjectFormProps) {
-  const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<any>({
+export function SubjectForm({
+  onSubmit,
+  classes,
+  defaultValues,
+  isSubmitting,
+  error,
+}: SubjectFormProps) {
+  const isEditing = Boolean(defaultValues?.name);
+  const allClassIds = classes.map((c) => c.id!).filter(Boolean);
+
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<any>({
     resolver: zodResolver(subjectSchema),
     defaultValues: {
       name: defaultValues?.name || "",
-      classIds: defaultValues?.classIds || [],
+      classIds: isEditing ? defaultValues?.classIds || [] : allClassIds,
       defaultTotalMarks: defaultValues?.defaultTotalMarks ?? 100,
-      defaultPassMarks: defaultValues?.defaultPassMarks ?? 40,
-    }
+      defaultPassMarks: defaultValues?.defaultPassMarks ?? 35,
+    },
   });
 
-  const selectedClassIds = watch("classIds") || [];
+  // Pre-select all active classes for new subjects if classes finish loading asynchronously
+  useEffect(() => {
+    if (!isEditing && allClassIds.length > 0) {
+      const current = watch("classIds") as string[] | undefined;
+      if (!current || current.length === 0) {
+        setValue("classIds", allClassIds);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [classes.length, isEditing]);
+
+  const selectedClassIds: string[] = watch("classIds") || [];
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 pt-1">
       {error !== undefined && <FormError message={error} />}
 
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="md:col-span-2">
-            <FormField label="Subject Name" required error={errors.name?.message as string | undefined}>
-              <Input {...register("name")} placeholder="e.g. Mathematics" className="text-lg py-6" />
-            </FormField>
-          </div>
+      <input type="hidden" {...register("defaultTotalMarks", { valueAsNumber: true })} />
+      <input type="hidden" {...register("defaultPassMarks", { valueAsNumber: true })} />
 
-          <FormField label="Default Total Marks" required error={errors.defaultTotalMarks?.message as string | undefined}>
-            <Input type="number" {...register("defaultTotalMarks", { valueAsNumber: true })} />
-          </FormField>
+      <div className="space-y-4">
+        <FormField
+          label="Subject Name"
+          required
+          error={errors.name?.message as string | undefined}
+        >
+          <Input
+            {...register("name")}
+            placeholder="e.g. Quran, Fiqh, Aqeedah, Arabic"
+            className="rounded-xl h-11 text-base"
+          />
+        </FormField>
 
-          <FormField label="Default Pass Marks" required error={errors.defaultPassMarks?.message as string | undefined}>
-            <Input type="number" {...register("defaultPassMarks", { valueAsNumber: true })} />
-          </FormField>
-        </div>
-
-        <div className="space-y-3">
+        <div className="space-y-2.5 pt-1">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <Label>Assigned Classes <span className="text-red-500">*</span></Label>
-              <p className="text-xs text-muted-foreground">Select classes that this subject applies to.</p>
+              <Label>Applies to Classes</Label>
+              <p className="text-xs text-muted-foreground">
+                Keeps Homework, Timetable, and Marks dropdowns organized per class.
+              </p>
             </div>
-            {classes.length > 0 && (() => {
-              const allSelected = classes.length > 0 && classes.every(c => c.id && selectedClassIds.includes(c.id));
-              const handleToggleAll = () => {
-                if (allSelected) {
-                  setValue("classIds", []);
-                } else {
-                  setValue("classIds", classes.map(c => c.id!).filter(Boolean));
-                }
-              };
-              return (
-                <div
-                  onClick={handleToggleAll}
-                  className={cn(
-                    "inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-sm font-medium cursor-pointer transition-colors select-none self-start sm:self-auto",
-                    allSelected
-                      ? "bg-primary/10 border-primary text-primary hover:bg-primary/20"
-                      : "bg-muted/50 border-input text-muted-foreground hover:bg-muted hover:text-foreground"
-                  )}
-                >
-                  <div className={cn(
-                    "w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0",
-                    allSelected ? "bg-primary border-primary text-primary-foreground" : "border-slate-300 dark:border-slate-700"
-                  )}>
-                    {allSelected && <Check className="w-3 h-3" />}
-                  </div>
-                  <span>Mark All</span>
-                  <span className="text-xs text-muted-foreground font-normal">
-                    ({selectedClassIds.length}/{classes.length})
-                  </span>
-                </div>
-              );
-            })()}
+            {classes.length > 0 &&
+              (() => {
+                const allSelected = classes.every(
+                  (c) => c.id && selectedClassIds.includes(c.id)
+                );
+                const handleToggleAll = () => {
+                  setValue("classIds", allSelected ? [] : allClassIds);
+                };
+                return (
+                  <button
+                    type="button"
+                    onClick={handleToggleAll}
+                    className={cn(
+                      "inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors select-none self-start sm:self-auto",
+                      allSelected
+                        ? "bg-[#ABC270]/20 border-[#ABC270] text-[#473C33] dark:text-[#ABC270]"
+                        : "bg-muted/50 border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "w-4 h-4 rounded border flex items-center justify-center shrink-0",
+                        allSelected
+                          ? "bg-[#ABC270] border-[#ABC270] text-[#473C33]"
+                          : "border-slate-300 dark:border-slate-700"
+                      )}
+                    >
+                      {allSelected && <Check className="w-3 h-3" />}
+                    </span>
+                    <span>All Classes ({selectedClassIds.length}/{classes.length})</span>
+                  </button>
+                );
+              })()}
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 p-4 border rounded-xl bg-slate-50 dark:bg-slate-900/50 max-h-60 overflow-y-auto">
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 p-3.5 border border-border rounded-xl bg-muted/25 max-h-56 overflow-y-auto">
             {classes.length === 0 ? (
-              <p className="text-sm text-muted-foreground col-span-full">No classes available.</p>
+              <p className="text-sm text-muted-foreground col-span-full">
+                No active classes found. Add classes first in Class Config.
+              </p>
             ) : (
-              classes.map(cls => {
+              classes.map((cls) => {
                 const isSelected = selectedClassIds.includes(cls.id!);
                 return (
-                  <label 
-                    key={cls.id} 
+                  <label
+                    key={cls.id}
                     className={cn(
-                      "flex items-center space-x-3 p-3 rounded-lg border cursor-pointer transition-all",
-                      isSelected 
-                        ? "border-primary bg-primary/5 ring-1 ring-primary" 
-                        : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:border-slate-300 dark:hover:border-slate-700"
+                      "flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all",
+                      isSelected
+                        ? "border-[#ABC270] bg-[#ABC270]/12"
+                        : "border-border bg-card hover:border-border/80"
                     )}
                   >
                     <input
@@ -117,28 +149,44 @@ export function SubjectForm({ onSubmit, classes, defaultValues, isSubmitting, er
                         if (e.target.checked) {
                           setValue("classIds", [...selectedClassIds, cls.id!]);
                         } else {
-                          setValue("classIds", selectedClassIds.filter((id: string) => id !== cls.id));
+                          setValue(
+                            "classIds",
+                            selectedClassIds.filter((id: string) => id !== cls.id)
+                          );
                         }
                       }}
                     />
-                    <div className={cn(
-                      "w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0",
-                      isSelected ? "bg-primary border-primary text-primary-foreground" : "border-slate-300 dark:border-slate-700"
-                    )}>
+                    <div
+                      className={cn(
+                        "w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0",
+                        isSelected
+                          ? "bg-[#ABC270] border-[#ABC270] text-[#473C33]"
+                          : "border-slate-300 dark:border-slate-700"
+                      )}
+                    >
                       {isSelected && <Check className="w-3 h-3" />}
                     </div>
-                    <span className="text-sm font-medium leading-none">{cls.name}</span>
+                    <span className="text-xs sm:text-sm font-medium leading-none truncate">
+                      {cls.name}
+                    </span>
                   </label>
                 );
               })
             )}
           </div>
-          {errors.classIds?.message && <p className="text-sm text-red-500">{errors.classIds.message as string}</p>}
+          {errors.classIds?.message && (
+            <p className="text-xs text-red-500">{errors.classIds.message as string}</p>
+          )}
         </div>
       </div>
 
-      <div className="flex justify-end gap-4 pt-4 border-t">
-        <Button type="submit" disabled={isSubmitting} className="min-w-[120px]">
+      <div className="flex justify-end gap-3 pt-3 border-t border-border/60">
+        <Button
+          type="submit"
+          disabled={isSubmitting}
+          className="w-full sm:w-auto min-w-[140px] bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-bold rounded-xl"
+        >
+          {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {isSubmitting ? "Saving..." : "Save Subject"}
         </Button>
       </div>

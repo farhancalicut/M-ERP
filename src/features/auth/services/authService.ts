@@ -1,6 +1,6 @@
-import { 
-  signInWithEmailAndPassword, 
-  signOut, 
+import {
+  signInWithEmailAndPassword,
+  signOut,
   createUserWithEmailAndPassword,
   deleteUser as deleteFirebaseUser
 } from "firebase/auth";
@@ -29,11 +29,11 @@ function clearStartupPopupFlags() {
 export const authService = {
   async login({ email, password }: { email?: string; password?: string }) {
     if (!email || !password) throw new AppError("Email and password are required");
-    
+
     try {
       const userCred = await signInWithEmailAndPassword(auth, email, password);
       clearStartupPopupFlags();
-      
+
       // Self-heal missing userId for existing activated accounts
       try {
         const userDocRef = doc(db, "users", userCred.user.uid);
@@ -47,14 +47,14 @@ export const authService = {
       } catch (e) {
         console.error("Failed to self-heal userId:", e);
       }
-      
+
       return userCred;
     } catch (error: any) {
       if (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential' || error.code === 'auth/invalid-login-credentials' || error.code === 'auth/invalid-email') {
         // Check if they are a pending user
         const pendingRef = doc(db, "pendingUsers", email.toLowerCase());
         const pendingSnap = await getDoc(pendingRef);
-        
+
         if (pendingSnap.exists()) {
           const pendingData = pendingSnap.data() as PendingUser;
           let isValid = false;
@@ -62,9 +62,9 @@ export const authService = {
           // Verify their temporary password
           if (pendingData.passwordHash && pendingData.salt) {
             isValid = await verifyPassword(
-              password, 
-              pendingData.passwordHash, 
-              pendingData.salt, 
+              password,
+              pendingData.passwordHash,
+              pendingData.salt,
               pendingData.iterations!
             );
           } else if ((pendingData as any).tempPassword) {
@@ -82,7 +82,7 @@ export const authService = {
           }
         }
       }
-      
+
       throw new AppError("Invalid credentials or account inactive.");
     }
   },
@@ -96,15 +96,15 @@ export const authService = {
     if (!email || !temporaryPassword || !newPassword) {
       throw new AppError("All fields are required");
     }
-    
+
     // 1. Verify pending user
     const pendingRef = doc(db, "pendingUsers", email.toLowerCase());
     const pendingSnap = await getDoc(pendingRef);
-    
+
     if (!pendingSnap.exists()) {
       throw new AppError("Pending user not found or already activated");
     }
-    
+
     const pendingData = pendingSnap.data() as PendingUser;
 
     let isValid = false;
@@ -112,9 +112,9 @@ export const authService = {
     // Support both hashed and legacy plaintext temporary passwords
     if (pendingData.passwordHash && pendingData.salt) {
       isValid = await verifyPassword(
-        temporaryPassword, 
-        pendingData.passwordHash, 
-        pendingData.salt, 
+        temporaryPassword,
+        pendingData.passwordHash,
+        pendingData.salt,
         pendingData.iterations!
       );
     } else if ((pendingData as any).tempPassword) {
@@ -139,7 +139,7 @@ export const authService = {
         madrassaId: pendingData.madrassaId,
         email: firebaseEmail,
         role: pendingData.role,
-        subscriptionStatus: 'ACTIVE', 
+        subscriptionStatus: 'ACTIVE',
         permissions: getDefaultPermissions(pendingData.role),
         status: 'ACTIVE',
         isActive: true,
@@ -154,8 +154,9 @@ export const authService = {
         address: pendingData.address || "",
         bloodGroup: pendingData.bloodGroup || "",
         identityMarks: pendingData.identityMarks || "",
+        ...(pendingData.role === "MANAGEMENT" ? { needsWelcomeCongrats: true } : {}),
       };
-      
+
       // Remove any keys that are still undefined just in case
       Object.keys(newUser).forEach(key => {
         if ((newUser as any)[key] === undefined) {
@@ -170,7 +171,7 @@ export const authService = {
           pendingUserId: email.toLowerCase(),
           domainId: pendingData.id || ""
         });
-        
+
         // Link the newly created auth uid back to the domain document
         if (pendingData.id) {
           if (pendingData.role === "PARENT") {
@@ -195,7 +196,7 @@ export const authService = {
         console.error("Failed at deleteDoc(pendingUsers):", err);
         throw err;
       }
-      
+
       // 4.5 If a baseSalary was provided during staff creation, configure the salary structure now
       if (pendingData.baseSalary !== undefined) {
         try {
@@ -212,10 +213,19 @@ export const authService = {
         }
       }
 
-      // 5. Update authStore so AuthProvider doesn't need to re-fetch
+      // 5. Fetch madrassa and update authStore so ProtectedRoute & welcome popup have full context immediately
       const { useAuthStore } = await import("@/stores/authStore");
-      useAuthStore.getState().setUser(firebaseUser, newUser, null);
-      
+      let fetchedMadrassa = null;
+      if (newUser.role !== "SUPER_ADMIN" && pendingData.madrassaId) {
+        try {
+          const { madrassaService } = await import("@/features/super-admin/services/madrassaService");
+          fetchedMadrassa = await madrassaService.getMadrassaById(pendingData.madrassaId);
+        } catch {
+          // Non-fatal
+        }
+      }
+      useAuthStore.getState().setUser(firebaseUser, newUser, null, fetchedMadrassa);
+
       return firebaseUser;
     } catch (error: any) {
       console.error("Activation Error:", error);
@@ -223,10 +233,10 @@ export const authService = {
       if (auth.currentUser?.uid === firebaseUser.uid) {
         await deleteFirebaseUser(auth.currentUser).catch(console.error);
       }
-      
+
       // Attempt to clean up the users document in case the failure was on pending user deletion
       await deleteDoc(doc(db, "users", firebaseUser.uid)).catch(console.error);
-      
+
       throw new AppError("Failed to complete activation. Please try again.");
     }
   },

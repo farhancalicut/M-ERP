@@ -66,6 +66,7 @@ export interface User extends BaseEntity {
   bloodGroup?: string | undefined;
   identityMarks?: string | undefined;
   domainId?: string; // Phase 17: ID of the linked domain document (e.g. PAR0001 or EMP0001)
+  needsWelcomeCongrats?: boolean;
 }
 
 // 3. academicYears

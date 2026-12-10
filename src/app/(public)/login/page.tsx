@@ -32,7 +32,7 @@ const loginSchema = z.object({
 });
 
 const activationSchema = z.object({
-  personalEmail: z.string().email("Please enter a valid personal email address"),
+  personalEmail: z.string().email("Please enter a valid App Login Email ID"),
   newPassword: z.string().min(6, "New password must be at least 6 characters long"),
   confirmPassword: z.string(),
 }).refine((data) => data.newPassword === data.confirmPassword, {
@@ -86,6 +86,18 @@ export default function LoginPage() {
           });
           return;
         }
+        const rawPrefillEmail =
+          pendingUser?.email || (typeof err.email === "string" ? err.email : "");
+        const prefillEmail =
+          rawPrefillEmail.includes("@") && !rawPrefillEmail.endsWith(".local")
+            ? rawPrefillEmail
+            : "";
+        activationForm.reset({
+          personalEmail: prefillEmail,
+          newPassword: "",
+          confirmPassword: "",
+        });
+        setActivationError("");
         setActivationData({ email: err.email, tempPassword: err.temporaryPassword });
         return;
       }
@@ -288,7 +300,7 @@ export default function LoginPage() {
               Activate Your Account
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground font-medium">
-              You logged in with a temporary password. Please set your personal email and a permanent password to finish activating your account.
+              You logged in with a temporary password. Confirm or update your App Login Email ID and set a permanent password to finish activating your account.
             </DialogDescription>
           </DialogHeader>
 
@@ -299,7 +311,7 @@ export default function LoginPage() {
                 name="personalEmail"
                 render={({ field }) => (
                   <FormItem className="space-y-1.5">
-                    <FormLabel className="text-xs font-bold text-foreground">Personal Email Address</FormLabel>
+                    <FormLabel className="text-xs font-bold text-foreground">App Login Email ID</FormLabel>
                     <FormControl>
                       <Input
                         type="email"

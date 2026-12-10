@@ -26,6 +26,7 @@ export function AcademicSettingsForm() {
   const [newYearStartDate, setNewYearStartDate] = useState("");
   const [newYearEndDate, setNewYearEndDate] = useState("");
   const [isSubmittingYear, setIsSubmittingYear] = useState(false);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   // Finish Year Dialog State
   const [finishingYear, setFinishingYear] = useState<AcademicYear | null>(null);
@@ -91,6 +92,7 @@ export function AcademicSettingsForm() {
       setNewYearName("");
       setNewYearStartDate("");
       setNewYearEndDate("");
+      setIsCreateOpen(false);
       toast.success("Academic year added");
     } catch (error: any) {
       toast.error(error.message || "Failed to add academic year");
@@ -170,93 +172,162 @@ export function AcademicSettingsForm() {
     <div className="space-y-6">
       {/* Academic Years Section */}
       <Card>
-        <CardHeader>
-          <CardTitle>Academic Years</CardTitle>
-          <CardDescription>Manage academic years for your institution.</CardDescription>
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <CardTitle>Academic Years</CardTitle>
+            <CardDescription>Manage academic years for your institution.</CardDescription>
+          </div>
+          <Button
+            type="button"
+            onClick={() => setIsCreateOpen(true)}
+            className="w-full sm:w-auto bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-bold rounded-xl"
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            Create Academic Year
+          </Button>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleAddYear} className="flex flex-col gap-4 mb-6 md:flex-row md:items-end">
-            <div className="space-y-1">
-              <Label>Year Name</Label>
-              <Input 
-                placeholder="e.g. 2024-2025" 
-                value={newYearName}
-                onChange={(e) => setNewYearName(e.target.value)}
-                className="w-full md:w-48"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label>Start Date</Label>
-              <Input 
-                type="date"
-                value={newYearStartDate}
-                onChange={(e) => setNewYearStartDate(e.target.value)}
-                className="w-full md:w-40"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label>End Date</Label>
-              <Input 
-                type="date"
-                value={newYearEndDate}
-                onChange={(e) => setNewYearEndDate(e.target.value)}
-                className="w-full md:w-40"
-              />
-            </div>
-            <Button type="submit" disabled={isSubmittingYear || !newYearName.trim() || !newYearStartDate || !newYearEndDate} className="w-full md:w-auto">
-              {isSubmittingYear ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
-              Add Year
-            </Button>
-          </form>
-
-          <div className="border rounded-md overflow-x-auto">
+          <div className="border rounded-xl overflow-x-auto">
             <table className="w-full text-sm min-w-[480px]">
               <thead className="bg-muted">
                 <tr>
-                  <th className="px-4 py-2 text-left font-medium">Name</th>
-                  <th className="px-4 py-2 text-left font-medium">Status</th>
-                  <th className="px-4 py-2 text-right font-medium">Actions</th>
+                  <th className="px-4 py-2.5 text-left font-medium">Name</th>
+                  <th className="px-4 py-2.5 text-left font-medium">Period</th>
+                  <th className="px-4 py-2.5 text-left font-medium">Status</th>
+                  <th className="px-4 py-2.5 text-right font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {years.length === 0 ? (
                   <tr>
-                    <td colSpan={3} className="px-4 py-8 text-center text-muted-foreground">No academic years found.</td>
+                    <td colSpan={4} className="px-4 py-10 text-center text-muted-foreground">
+                      No academic years found. Click &ldquo;Create Academic Year&rdquo; to add one.
+                    </td>
                   </tr>
                 ) : (
-                  years.map((year) => (
-                    <tr key={year.id} className="border-t">
-                      <td className="px-4 py-3 font-medium flex items-center gap-2">
-                        {year.name}
-                        {year.status === "ACTIVE" && <CheckCircle2 className="h-4 w-4 text-green-500" />}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                          year.status === 'ACTIVE' ? 'bg-green-100 text-green-800' : 
-                          year.status === 'COMPLETED' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-800'
-                        }`}>
-                          {year.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right space-x-2">
-                        {year.status === "ACTIVE" && (
-                          <Button variant="outline" size="sm" onClick={() => handleFinishYearClick(year)}>
-                            <CheckSquare className="mr-2 h-4 w-4 text-blue-500" />
-                            Finish Current Year
+                  years.map((year) => {
+                    const startText = year.startDate && typeof (year.startDate as any).toDate === "function"
+                      ? (year.startDate as any).toDate().toLocaleDateString()
+                      : "";
+                    const endText = year.endDate && typeof (year.endDate as any).toDate === "function"
+                      ? (year.endDate as any).toDate().toLocaleDateString()
+                      : "";
+
+                    return (
+                      <tr key={year.id} className="border-t">
+                        <td className="px-4 py-3 font-medium">
+                          <div className="flex items-center gap-2">
+                            <span>{year.name}</span>
+                            {year.status === "ACTIVE" && <CheckCircle2 className="h-4 w-4 text-green-500 shrink-0" />}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-muted-foreground">
+                          {startText && endText ? `${startText} — ${endText}` : "-"}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            year.status === 'ACTIVE' ? 'bg-green-100 text-green-800 dark:bg-green-950/50 dark:text-green-300' : 
+                            year.status === 'COMPLETED' ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300' : 'bg-gray-100 text-gray-800 dark:bg-muted dark:text-muted-foreground'
+                          }`}>
+                            {year.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                          {year.status === "ACTIVE" && (
+                            <Button variant="outline" size="sm" onClick={() => handleFinishYearClick(year)}>
+                              <CheckSquare className="mr-2 h-4 w-4 text-blue-500" />
+                              Finish Current Year
+                            </Button>
+                          )}
+                          <Button variant="ghost" size="sm" onClick={() => deleteYear(year)}>
+                            <Trash2 className="h-4 w-4 text-red-500" />
                           </Button>
-                        )}
-                        <Button variant="ghost" size="sm" onClick={() => deleteYear(year)}>
-                          <Trash2 className="h-4 w-4 text-red-500" />
-                        </Button>
-                      </td>
-                    </tr>
-                  ))
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
         </CardContent>
       </Card>
+
+      {/* Create Academic Year Dialog */}
+      <Dialog
+        open={isCreateOpen}
+        onOpenChange={(open) => {
+          if (!isSubmittingYear) {
+            setIsCreateOpen(open);
+            if (!open) {
+              setNewYearName("");
+              setNewYearStartDate("");
+              setNewYearEndDate("");
+            }
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Create Academic Year</DialogTitle>
+            <DialogDescription>
+              Add a new academic year with its start and end dates.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleAddYear} className="space-y-4 pt-1">
+            <div className="space-y-1.5">
+              <Label htmlFor="academic-year-name">Year Name *</Label>
+              <Input
+                id="academic-year-name"
+                placeholder="e.g. 2026-2027"
+                value={newYearName}
+                onChange={(e) => setNewYearName(e.target.value)}
+                required
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="academic-year-start">Start Date *</Label>
+                <Input
+                  id="academic-year-start"
+                  type="date"
+                  value={newYearStartDate}
+                  onChange={(e) => setNewYearStartDate(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="academic-year-end">End Date *</Label>
+                <Input
+                  id="academic-year-end"
+                  type="date"
+                  value={newYearEndDate}
+                  onChange={(e) => setNewYearEndDate(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+            <DialogFooter className="gap-2 sm:gap-0 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsCreateOpen(false)}
+                disabled={isSubmittingYear}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSubmittingYear || !newYearName.trim() || !newYearStartDate || !newYearEndDate}
+                className="bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-bold"
+              >
+                {isSubmittingYear ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
+                Create Year
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!finishingYear} onOpenChange={(open) => !open && setFinishingYear(null)}>
         <DialogContent>

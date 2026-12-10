@@ -11,9 +11,15 @@ import {
   KeyRound,
   Mail,
   Loader2,
+  Phone,
+  Search,
+  Download,
+  FileText,
+  BookOpen,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { DataTable } from "@/components/table/DataTable";
 import { ColumnDef } from "@tanstack/react-table";
 import { Class, SalaryStructure } from "@/types/schema";
@@ -43,6 +49,8 @@ export default function StaffPage() {
   const [revealedTempPasswords, setRevealedTempPasswords] = useState<Record<string, string>>({});
   const [busyRowId, setBusyRowId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [mobileSearch, setMobileSearch] = useState("");
+  const [mobilePdfLoading, setMobilePdfLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const { userData, madrassa, currentAcademicYear } = useAuthStore();
 
@@ -77,6 +85,11 @@ export default function StaffPage() {
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userData?.madrassaId]);
+
+  const classMap = useMemo(
+    () => new Map(classes.map((c) => [c.id as string, c.name])),
+    [classes]
+  );
 
   const handleCopy = async (key: string, text: string, label = "Value") => {
     if (!text) return;
@@ -116,6 +129,49 @@ export default function StaffPage() {
     }
   };
 
+  const renderAssignedClassBadges = (user: StaffAccountRecord) => {
+    if (user.role !== "TEACHER" && user.role !== "PRINCIPAL") {
+      return <span className="text-muted-foreground">-</span>;
+    }
+
+    if (!user.assignedClassIds || user.assignedClassIds.length === 0) {
+      if (user.isPending) {
+        return <span className="text-xs text-muted-foreground italic">Pending setup</span>;
+      }
+      return (
+        <Link href="/settings/classes">
+          <Button
+            variant="link"
+            className="p-0 h-auto text-xs text-amber-600 dark:text-amber-400 font-semibold"
+          >
+            Assign Class
+          </Button>
+        </Link>
+      );
+    }
+
+    const visibleIds = user.assignedClassIds.slice(0, 2);
+    const remaining = user.assignedClassIds.length - visibleIds.length;
+    return (
+      <div className="flex flex-wrap items-center gap-1">
+        {visibleIds.map((id) => (
+          <Badge
+            key={id}
+            variant="secondary"
+            className="text-[11px] font-medium px-2 py-0.5 rounded-lg"
+          >
+            {classMap.get(id) || "Unknown"}
+          </Badge>
+        ))}
+        {remaining > 0 && (
+          <Badge variant="outline" className="text-[11px] text-muted-foreground rounded-lg">
+            +{remaining}
+          </Badge>
+        )}
+      </div>
+    );
+  };
+
   const columns: ColumnDef<StaffAccountRecord>[] = [
     {
       accessorKey: "displayName",
@@ -123,13 +179,20 @@ export default function StaffPage() {
       cell: ({ row }) => {
         const s = row.original;
         return (
-          <div className="space-y-0.5">
-            <span className="font-medium block">{s.displayName}</span>
-            {s.isPending && (
-              <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] px-1.5 py-0">
-                Pending Login
-              </Badge>
-            )}
+          <div className="flex items-center gap-2.5 min-w-[160px]">
+            <div className="h-8 w-8 rounded-xl bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] font-bold text-xs flex items-center justify-center shrink-0">
+              {s.displayName.substring(0, 2).toUpperCase()}
+            </div>
+            <div className="space-y-0.5 min-w-0">
+              <span className="font-semibold text-foreground block whitespace-nowrap">
+                {s.displayName}
+              </span>
+              {s.isPending && (
+                <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] px-1.5 py-0">
+                  Pending Login
+                </Badge>
+              )}
+            </div>
           </div>
         );
       },
@@ -142,7 +205,7 @@ export default function StaffPage() {
         if (!s.email) return <span className="text-muted-foreground">-</span>;
         return (
           <div className="flex items-center gap-1.5 max-w-[220px]">
-            <span className="font-mono text-xs bg-muted/60 border border-border/60 rounded-md px-2 py-1 truncate">
+            <span className="font-mono text-xs bg-muted/60 border border-border/60 rounded-lg px-2 py-1 truncate">
               {s.email}
             </span>
             <Button
@@ -175,7 +238,7 @@ export default function StaffPage() {
           if (tempPass) {
             return (
               <div className="flex items-center gap-1.5">
-                <span className="font-mono text-xs font-bold bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border border-[#ABC270]/40 rounded-md px-2 py-1">
+                <span className="font-mono text-xs font-bold bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border border-[#ABC270]/40 rounded-lg px-2 py-1">
                   {tempPass}
                 </span>
                 <Button
@@ -209,7 +272,7 @@ export default function StaffPage() {
               size="sm"
               disabled={isBusy}
               onClick={() => handleGenerateTempPassword(s)}
-              className="h-7 px-2.5 rounded-lg text-xs font-semibold"
+              className="h-7 px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap"
               title="Generate & display a new temporary password for first login"
             >
               {isBusy ? (
@@ -229,7 +292,7 @@ export default function StaffPage() {
             size="sm"
             disabled={isBusy || !s.email}
             onClick={() => handleSendResetEmail(s)}
-            className="h-7 px-2.5 rounded-lg text-xs font-semibold"
+            className="h-7 px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap"
             title="Account is already activated. Click to email a password reset link."
           >
             {isBusy ? (
@@ -245,43 +308,34 @@ export default function StaffPage() {
     {
       accessorKey: "contactNumber",
       header: "Phone",
+      cell: ({ row }) => (
+        <span className="font-mono text-xs text-muted-foreground whitespace-nowrap">
+          {row.original.contactNumber || "-"}
+        </span>
+      ),
     },
     {
       accessorKey: "role",
       header: "Role",
-      cell: ({ row }) => (
-        <Badge variant="secondary" className="font-semibold">
-          {row.original.role}
-        </Badge>
-      ),
+      cell: ({ row }) => {
+        const isPrincipal = row.original.role === "PRINCIPAL";
+        return (
+          <Badge
+            className={`text-[11px] font-semibold border-0 ${
+              isPrincipal
+                ? "bg-[#FEC868]/30 text-[#473C33] dark:text-[#FEC868]"
+                : "bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270]"
+            }`}
+          >
+            {row.original.role}
+          </Badge>
+        );
+      },
     },
     {
       id: "classes",
       header: "Assigned Classes",
-      cell: ({ row }) => {
-        const user = row.original;
-        if (user.role !== "TEACHER" && user.role !== "PRINCIPAL") {
-          return <span className="text-muted-foreground">-</span>;
-        }
-
-        if (!user.assignedClassIds || user.assignedClassIds.length === 0) {
-          if (user.isPending) return <span className="text-xs text-muted-foreground">Pending setup</span>;
-          return (
-            <Link href="/settings/classes">
-              <Button
-                variant="link"
-                className="p-0 h-auto text-amber-600 dark:text-amber-400 font-medium"
-              >
-                Assign Class
-              </Button>
-            </Link>
-          );
-        }
-        const classNames = user.assignedClassIds
-          .map((id) => classes.find((c) => c.id === id)?.name || "Unknown")
-          .join(", ");
-        return <span className="text-sm">{classNames}</span>;
-      },
+      cell: ({ row }) => renderAssignedClassBadges(row.original),
     },
     {
       id: "salary",
@@ -307,7 +361,11 @@ export default function StaffPage() {
             />
           );
         }
-        return <span className="text-sm font-medium">₹{sal.baseSalary.toLocaleString("en-IN")}</span>;
+        return (
+          <span className="text-sm font-semibold whitespace-nowrap">
+            ₹{sal.baseSalary.toLocaleString("en-IN")}
+          </span>
+        );
       },
     },
     {
@@ -321,12 +379,12 @@ export default function StaffPage() {
           <div className="flex justify-end">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-8 w-8 p-0">
+                <Button variant="ghost" className="h-8 w-8 p-0 rounded-xl">
                   <span className="sr-only">Open menu</span>
                   <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent align="end" className="rounded-xl">
                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <Link href={`/staff/${staff.id}`}>
@@ -358,9 +416,10 @@ export default function StaffPage() {
   ];
 
   const getStaffAssignedClassNames = (staff: StaffAccountRecord) => {
-    if ((staff.role !== "TEACHER" && staff.role !== "PRINCIPAL") || !staff.assignedClassIds?.length) return "-";
+    if ((staff.role !== "TEACHER" && staff.role !== "PRINCIPAL") || !staff.assignedClassIds?.length)
+      return "-";
     return staff.assignedClassIds
-      .map((id) => classes.find((c) => c.id === id)?.name || id)
+      .map((id) => classMap.get(id) || id)
       .join(", ");
   };
 
@@ -381,7 +440,19 @@ export default function StaffPage() {
       Status: s.status || "ACTIVE",
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, classes, salaries]);
+  }, [data, classMap, salaries]);
+
+  const filteredMobileData = useMemo(() => {
+    const q = mobileSearch.trim().toLowerCase();
+    if (!q) return data;
+    return data.filter(
+      (s) =>
+        s.displayName.toLowerCase().includes(q) ||
+        s.email.toLowerCase().includes(q) ||
+        s.role.toLowerCase().includes(q) ||
+        (s.contactNumber || "").toLowerCase().includes(q)
+    );
+  }, [data, mobileSearch]);
 
   const handleDownloadPdf = async (rows: StaffAccountRecord[]) => {
     if (!rows || rows.length === 0) {
@@ -416,6 +487,21 @@ export default function StaffPage() {
     }
   };
 
+  const handleMobileCsv = async () => {
+    if (exportData.length === 0) return;
+    const { exportUtils } = await import("@/lib/exportUtils");
+    await exportUtils.exportToCSV(exportData, "Staff_Directory");
+  };
+
+  const handleMobilePdf = async () => {
+    try {
+      setMobilePdfLoading(true);
+      await handleDownloadPdf(filteredMobileData);
+    } finally {
+      setMobilePdfLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-6 pb-10 max-w-7xl mx-auto">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -427,29 +513,285 @@ export default function StaffPage() {
             View and manage teachers, staff, and their login credentials.
           </p>
         </div>
-        <Link href="/staff/new">
-          <Button className="font-semibold bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] rounded-xl h-10 shadow-xs">
-            <Plus className="mr-2 h-4 w-4" />
+        <Link href="/staff/new" className="w-full sm:w-auto">
+          <Button className="w-full sm:w-auto font-bold bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] rounded-xl h-10 px-5 shadow-xs">
+            <Plus className="mr-2 h-4 w-4 stroke-[2.5]" />
             Add Staff Member
           </Button>
         </Link>
       </div>
 
-      <div className="bg-card text-card-foreground rounded-xl border shadow-sm p-4">
-        {loading ? (
+      {loading ? (
+        <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xs p-4">
           <PageSkeleton variant="list" />
-        ) : (
-          <DataTable
-            columns={columns}
-            data={data}
-            searchKey="displayName"
-            searchPlaceholder="Search staff by name..."
-            exportFilename="Staff_Directory"
-            exportData={exportData}
-            onDownloadPdf={handleDownloadPdf}
-          />
-        )}
-      </div>
+        </div>
+      ) : (
+        <>
+          {/* Mobile Staff Cards */}
+          <div className="space-y-3 sm:hidden">
+            <div className="space-y-2.5">
+              <div className="relative">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search staff by name, email, or phone..."
+                  value={mobileSearch}
+                  onChange={(e) => setMobileSearch(e.target.value)}
+                  className="pl-10 h-10 rounded-xl bg-card border-border text-sm"
+                />
+              </div>
+
+              {data.length > 0 && (
+                <div className="flex items-center justify-end gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 rounded-xl text-xs font-semibold"
+                    onClick={handleMobileCsv}
+                  >
+                    <Download className="mr-1.5 h-3.5 w-3.5" />
+                    Export
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 rounded-xl text-xs font-semibold"
+                    disabled={mobilePdfLoading}
+                    onClick={handleMobilePdf}
+                  >
+                    {mobilePdfLoading ? (
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <FileText className="mr-1.5 h-3.5 w-3.5" />
+                    )}
+                    Download PDF
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {filteredMobileData.length === 0 ? (
+              <div className="py-12 px-4 text-center text-muted-foreground bg-card rounded-2xl border border-dashed border-border">
+                <p className="font-bold text-base text-foreground">No staff members found</p>
+                <p className="text-xs mt-1">Try adjusting your search or add a new staff member.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3">
+                {filteredMobileData.map((staff) => {
+                  const isPrincipal = staff.role === "PRINCIPAL";
+                  const isBusy = busyRowId === staff.id;
+                  const tempPass = revealedTempPasswords[staff.id];
+                  const sal = salaries[staff.id];
+
+                  return (
+                    <div
+                      key={staff.id}
+                      className="p-4 rounded-2xl border border-border bg-card shadow-2xs space-y-3"
+                    >
+                      {/* Top Header */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="h-10 w-10 rounded-xl bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] font-bold text-sm flex items-center justify-center shrink-0">
+                            {staff.displayName.substring(0, 2).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="font-bold text-base text-foreground truncate">
+                              {staff.displayName}
+                            </h3>
+                            <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                              <Badge
+                                className={`text-[10px] font-bold border-0 px-2 py-0.5 ${
+                                  isPrincipal
+                                    ? "bg-[#FEC868]/30 text-[#473C33] dark:text-[#FEC868]"
+                                    : "bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270]"
+                                }`}
+                              >
+                                {staff.role}
+                              </Badge>
+                              {staff.isPending && (
+                                <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] px-2 py-0.5">
+                                  Pending Login
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {!staff.isPending && (
+                          <div className="text-right shrink-0">
+                            <span className="block text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">
+                              Salary
+                            </span>
+                            {sal?.baseSalary ? (
+                              <span className="text-sm font-bold text-foreground">
+                                ₹{sal.baseSalary.toLocaleString("en-IN")}
+                              </span>
+                            ) : (
+                              <ConfigureSalaryModal
+                                madrassaId={userData!.madrassaId}
+                                userId={staff.id}
+                                userName={staff.displayName}
+                              />
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Phone */}
+                      {staff.contactNumber && staff.contactNumber !== "-" && (
+                        <div className="flex items-center gap-2 text-xs font-mono font-medium text-foreground bg-muted/30 px-3 py-1.5 rounded-xl border border-border/60">
+                          <Phone className="h-3.5 w-3.5 text-[#ABC270] shrink-0" />
+                          <span>{staff.contactNumber}</span>
+                        </div>
+                      )}
+
+                      {/* Credentials Box */}
+                      <div className="rounded-xl bg-muted/40 border border-border/50 p-3 space-y-2 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-muted-foreground shrink-0">Login Email:</span>
+                          <div className="flex items-center gap-1 min-w-0">
+                            <span className="font-mono truncate font-medium">
+                              {staff.email || "-"}
+                            </span>
+                            {staff.email && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleCopy(`m-email-${staff.id}`, staff.email, "Login Email")
+                                }
+                                className="p-1 rounded hover:bg-muted shrink-0"
+                                title="Copy Login Email"
+                              >
+                                {copiedKey === `m-email-${staff.id}` ? (
+                                  <Check className="h-3.5 w-3.5 text-[#5A7224] dark:text-[#ABC270]" />
+                                ) : (
+                                  <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+                                )}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-muted-foreground shrink-0">Password:</span>
+                          {staff.isPending ? (
+                            tempPass ? (
+                              <div className="flex items-center gap-1">
+                                <span className="font-mono font-bold text-[#5A7224] dark:text-[#ABC270]">
+                                  {tempPass}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleCopy(
+                                      `m-creds-${staff.id}`,
+                                      `Email: ${staff.email}\nTemp Password: ${tempPass}`,
+                                      "Login & Password"
+                                    )
+                                  }
+                                  className="p-1 rounded hover:bg-muted"
+                                  title="Copy Email & Temp Password"
+                                >
+                                  {copiedKey === `m-creds-${staff.id}` ? (
+                                    <Check className="h-3.5 w-3.5 text-[#5A7224] dark:text-[#ABC270]" />
+                                  ) : (
+                                    <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+                                  )}
+                                </button>
+                              </div>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={isBusy}
+                                onClick={() => handleGenerateTempPassword(staff)}
+                                className="h-7 px-2.5 rounded-lg text-[11px] font-semibold"
+                              >
+                                {isBusy ? (
+                                  <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                ) : (
+                                  <KeyRound className="h-3 w-3 mr-1 text-amber-600" />
+                                )}
+                                New Temp Pass
+                              </Button>
+                            )
+                          ) : (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isBusy || !staff.email}
+                              onClick={() => handleSendResetEmail(staff)}
+                              className="h-7 px-2.5 rounded-lg text-[11px] font-semibold"
+                            >
+                              {isBusy ? (
+                                <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                              ) : (
+                                <Mail className="h-3 w-3 mr-1 text-blue-600" />
+                              )}
+                              Send Reset Link
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Assigned Classes & Actions */}
+                      <div className="pt-2 border-t border-border/60 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-muted-foreground font-medium flex items-center gap-1 shrink-0">
+                            <BookOpen className="h-3 w-3" /> Classes:
+                          </span>
+                          <div className="flex justify-end">
+                            {renderAssignedClassBadges(staff)}
+                          </div>
+                        </div>
+
+                        {!staff.isPending && (
+                          <div className="flex items-center gap-2 pt-1">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              asChild
+                              className="flex-1 h-8 rounded-xl text-xs font-semibold"
+                            >
+                              <Link href={`/staff/${staff.id}`}>
+                                <Eye className="w-3.5 h-3.5 mr-1.5" /> View
+                              </Link>
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              asChild
+                              className="flex-1 h-8 rounded-xl text-xs font-semibold"
+                            >
+                              <Link href={`/staff/${staff.id}/edit`}>
+                                <Edit className="w-3.5 h-3.5 mr-1.5" /> Edit
+                              </Link>
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden sm:block bg-card text-card-foreground rounded-2xl border border-border shadow-xs p-4">
+            <DataTable
+              columns={columns}
+              data={data}
+              searchKey="displayName"
+              searchPlaceholder="Search staff by name..."
+              exportFilename="Staff_Directory"
+              exportData={exportData}
+              onDownloadPdf={handleDownloadPdf}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 }

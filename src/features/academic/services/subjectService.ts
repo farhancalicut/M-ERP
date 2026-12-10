@@ -11,7 +11,8 @@ import {
   serverTimestamp,
   QueryDocumentSnapshot,
   Timestamp,
-  QueryConstraint
+  QueryConstraint,
+  deleteDoc
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
 import { Subject } from "@/types/schema";
@@ -199,6 +200,13 @@ export const subjectService = {
       });
     });
 
+    import("@/features/reports/services/dashboardService").then(({ dashboardService }) => {
+      dashboardService.updateStatCounter(madrassaId, "totalSubjects", -1).catch(console.error);
+    });
+  },
+
+  deleteSubject: async (id: string, madrassaId: string): Promise<void> => {
+    await deleteDoc(doc(db, COLLECTION, id));
     import("@/features/reports/services/dashboardService").then(({ dashboardService }) => {
       dashboardService.updateStatCounter(madrassaId, "totalSubjects", -1).catch(console.error);
     });

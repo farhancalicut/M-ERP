@@ -154,13 +154,16 @@ export default function NewMadrassaPage() {
 
   const copyCredentials = () => {
     if (!credentials) return;
-    const text = `Welcome to M-ERP!
+    const text = `Welcome to HikmaERP!
+App Link: https://hikmaerp.vercel.app
+Madrassa Name: ${form.getValues().name}
 Madrassa Code: ${credentials.madrassaCode}
 Manager Email: ${credentials.managerEmail}
 Temporary Password: ${credentials.tempPassword}
 
-Please activate your account by logging in with your Email and Temporary Password.`;
+Open https://hikmaerp.vercel.app and log in with your Email and Temporary Password to activate your account.`;
     navigator.clipboard.writeText(text);
+    toast.success("Credentials & app link copied!");
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -211,6 +214,7 @@ Please activate your account by logging in with your Email and Temporary Passwor
               </p>
             )}
             <div className="border-t border-border/50 my-2 pt-2"></div>
+            <p><span className="text-muted-foreground">App Link:</span> <span className="font-semibold text-[#5A7224] dark:text-[#ABC270]">https://hikmaerp.vercel.app</span></p>
             <p><span className="text-muted-foreground">Manager Email:</span> {credentials.managerEmail}</p>
             <p><span className="text-muted-foreground">Temp Password:</span> <span className="font-bold">{credentials.tempPassword}</span></p>
           </div>
