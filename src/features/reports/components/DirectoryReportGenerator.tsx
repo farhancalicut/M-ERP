@@ -147,7 +147,7 @@ export function DirectoryReportGenerator({
             email: u.email || "-",
             phone: u.contactNumber || "-",
             classes:
-              u.role === "TEACHER" && u.assignedClassIds?.length
+              (u.role === "TEACHER" || u.role === "PRINCIPAL") && u.assignedClassIds?.length
                 ? u.assignedClassIds.map((id) => classMap.get(id) || id).join(", ")
                 : "-",
             status: u.status || "ACTIVE",

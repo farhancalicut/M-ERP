@@ -45,7 +45,14 @@ export function ClassForm({ onSubmit, defaultValues, isSubmitting, error }: Clas
       if (userData?.madrassaId) {
         try {
           const staff = await staffService.getStaffMembers(userData.madrassaId);
-          setTeachers(staff.filter(s => s.role === "TEACHER" || s.role === "PRINCIPAL"));
+          setTeachers(
+            staff
+              .filter(s => (s.role === "TEACHER" || s.role === "PRINCIPAL") && s.isActive !== false)
+              .sort((a, b) => {
+                if (a.role !== b.role) return a.role === "PRINCIPAL" ? -1 : 1;
+                return (a.displayName || "").localeCompare(b.displayName || "");
+              })
+          );
         } catch (error) {
           console.error("Failed to load teachers:", error);
         }
@@ -114,10 +121,15 @@ export function ClassForm({ onSubmit, defaultValues, isSubmitting, error }: Clas
                     <SelectValue placeholder="Select a teacher" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">-- No Teacher Assigned --</SelectItem>
-                    {teachers.map(t => (
-                      <SelectItem key={t.id} value={t.id as string}>{t.displayName}</SelectItem>
-                    ))}
+                    <SelectItem value="none">-- No Class Teacher Assigned --</SelectItem>
+                    {teachers.map(t => {
+                      const tId = (t.uid || t.id) as string;
+                      return (
+                        <SelectItem key={tId} value={tId}>
+                          {t.displayName} ({t.role === "PRINCIPAL" ? "Principal" : "Teacher"})
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               )}

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { ParentTable } from "@/features/students/components/ParentTable";
-import { parentService } from "@/features/students/services/parentService";
+import { parentService, ParentCredentialSummary } from "@/features/students/services/parentService";
 import { studentService } from "@/features/students/services/studentService";
 import { Parent, Student } from "@/features/students/types";
 import { useAuthStore } from "@/stores/authStore";
@@ -16,6 +16,7 @@ export default function ParentsPage() {
   const { userData } = useAuthStore();
   const [parents, setParents] = useState<Parent[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
+  const [credMap, setCredMap] = useState<Record<string, ParentCredentialSummary>>({});
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   
@@ -31,12 +32,16 @@ export default function ParentsPage() {
         p.studentIds?.forEach(id => allStudentIds.add(id));
       });
       
-      if (allStudentIds.size > 0) {
-        const studentsData = await studentService.getStudentsByIds(userData.madrassaId, Array.from(allStudentIds));
-        setStudents(studentsData);
-      } else {
-        setStudents([]);
-      }
+      const [studentsData, creds] = await Promise.all([
+        allStudentIds.size > 0
+          ? studentService.getStudentsByIds(userData.madrassaId, Array.from(allStudentIds))
+          : Promise.resolve([]),
+        result.parents.length > 0
+          ? parentService.getParentCredentialsMap(userData.madrassaId, result.parents).catch(() => ({}))
+          : Promise.resolve({}),
+      ]);
+      setStudents(studentsData);
+      setCredMap(creds);
     } catch (err) {
       console.error(err);
     } finally {
@@ -90,7 +95,7 @@ export default function ParentsPage() {
             <PageSkeleton variant="list" />
           </div>
         ) : (
-          <ParentTable data={parents} students={students} onDelete={handleDelete} />
+          <ParentTable data={parents} students={students} credMap={credMap} onDelete={handleDelete} />
         )}
       </div>
     </RoleGuard>

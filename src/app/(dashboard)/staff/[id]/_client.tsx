@@ -149,7 +149,7 @@ export default function StaffDetailsPage({ params }: { params: { id: string } })
               <p className="text-sm text-muted-foreground">Specialization</p>
               <p className="font-medium mt-1">{staff.specialization || "Not provided"}</p>
             </div>
-            {staff.role === "TEACHER" && (
+            {(staff.role === "TEACHER" || staff.role === "PRINCIPAL") && (
               <div className="col-span-1 sm:col-span-3 border-t pt-4 mt-2">
                 <p className="text-sm text-muted-foreground">Assigned Classes</p>
                 <div className="flex flex-wrap gap-2 mt-2">

@@ -8,9 +8,39 @@ import {
   limit,
   updateDoc,
   serverTimestamp,
+  Timestamp,
 } from "firebase/firestore";
+import { sendPasswordResetEmail } from "firebase/auth";
 import { db } from "@/lib/firebase/firestore";
+import { auth } from "@/lib/firebase/auth";
 import { Parent } from "../types";
+import { PendingUser, User } from "@/types/schema";
+import { hashPassword } from "@/features/auth/utils/crypto";
+
+export interface ParentCredentialSummary {
+  loginId: string;
+  email: string;
+  isPending: boolean;
+  docId: string;
+}
+
+function generateParentTempPassword(length = 8): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+  let result = "";
+  const cryptoObj = typeof globalThis !== "undefined" ? globalThis.crypto : undefined;
+  if (cryptoObj && cryptoObj.getRandomValues) {
+    const arr = new Uint32Array(length);
+    cryptoObj.getRandomValues(arr);
+    for (let i = 0; i < length; i++) {
+      result += chars[arr[i]! % chars.length]!;
+    }
+  } else {
+    for (let i = 0; i < length; i++) {
+      result += chars[Math.floor(Math.random() * chars.length)]!;
+    }
+  }
+  return result;
+}
 
 const COLLECTION = "parents";
 
@@ -148,5 +178,114 @@ export const parentService = {
       deletedBy,
       updatedAt: serverTimestamp()
     });
-  }
+  },
+
+  getParentCredentialsMap: async (
+    madrassaId: string,
+    parents: Parent[]
+  ): Promise<Record<string, ParentCredentialSummary>> => {
+    const [usersSnap, pendingSnap] = await Promise.all([
+      getDocs(
+        query(
+          collection(db, "users"),
+          where("madrassaId", "==", madrassaId),
+          where("role", "==", "PARENT")
+        )
+      ),
+      getDocs(
+        query(
+          collection(db, "pendingUsers"),
+          where("madrassaId", "==", madrassaId),
+          where("role", "==", "PARENT")
+        )
+      ),
+    ]);
+
+    const userByDomainId = new Map<string, User>();
+    const userByUid = new Map<string, User>();
+    const userByEmail = new Map<string, User>();
+
+    usersSnap.docs.forEach((d) => {
+      const u = { id: d.id, uid: d.id, ...d.data() } as User;
+      if (u.domainId) userByDomainId.set(u.domainId, u);
+      if (u.uid) userByUid.set(u.uid, u);
+      if (u.email) userByEmail.set(u.email.trim().toLowerCase(), u);
+    });
+
+    const pendingByDocId = new Map<string, { id: string; data: PendingUser }>();
+    const pendingByUserId = new Map<string, { id: string; data: PendingUser }>();
+    const pendingByMobile = new Map<string, { id: string; data: PendingUser }>();
+    const pendingByEmail = new Map<string, { id: string; data: PendingUser }>();
+
+    pendingSnap.docs.forEach((d) => {
+      const p = d.data() as PendingUser;
+      const entry = { id: d.id, data: p };
+      pendingByDocId.set(d.id, entry);
+      if (p.id) pendingByDocId.set(p.id, entry);
+      if (p.userId) pendingByUserId.set(p.userId, entry);
+      if (p.mobile) pendingByMobile.set(p.mobile.trim(), entry);
+      if (p.email) pendingByEmail.set(p.email.trim().toLowerCase(), entry);
+    });
+
+    const result: Record<string, ParentCredentialSummary> = {};
+
+    parents.forEach((parent) => {
+      const activeUser =
+        userByDomainId.get(parent.parentId) ||
+        (parent.userId ? userByUid.get(parent.userId) : undefined) ||
+        (parent.email ? userByEmail.get(parent.email.trim().toLowerCase()) : undefined);
+
+      if (activeUser) {
+        result[parent.parentId] = {
+          loginId: activeUser.email || parent.email || activeUser.userId || "",
+          email: activeUser.email || parent.email || "",
+          isPending: false,
+          docId: activeUser.uid || activeUser.id || "",
+        };
+        return;
+      }
+
+      const pendingEntry =
+        (parent.userId ? pendingByDocId.get(parent.userId) : undefined) ||
+        pendingByDocId.get(parent.parentId) ||
+        (parent.userId ? pendingByUserId.get(parent.userId) : undefined) ||
+        pendingByUserId.get(parent.parentId) ||
+        (parent.mobile ? pendingByMobile.get(parent.mobile.trim()) : undefined) ||
+        (parent.email ? pendingByEmail.get(parent.email.trim().toLowerCase()) : undefined);
+
+      if (pendingEntry) {
+        result[parent.parentId] = {
+          loginId: pendingEntry.id,
+          email: pendingEntry.data.email || pendingEntry.id,
+          isPending: true,
+          docId: pendingEntry.id,
+        };
+      }
+    });
+
+    return result;
+  },
+
+  regeneratePendingParentPassword: async (
+    pendingDocId: string,
+    updatedByUid: string
+  ): Promise<string> => {
+    const newTempPassword = generateParentTempPassword(8);
+    const { hash, salt, iterations } = await hashPassword(newTempPassword);
+    await updateDoc(doc(db, "pendingUsers", pendingDocId), {
+      passwordHash: hash,
+      salt,
+      iterations,
+      updatedAt: Timestamp.now(),
+      updatedBy: updatedByUid,
+    });
+    return newTempPassword;
+  },
+
+  sendParentPasswordReset: async (email: string): Promise<void> => {
+    if (!email || !email.includes("@")) {
+      throw new Error("A valid parent email address is required to send a reset link.");
+    }
+    await sendPasswordResetEmail(auth, email.trim());
+  },
 };

@@ -1,10 +1,20 @@
 import { db } from "@/lib/firebase/firestore";
+import { auth } from "@/lib/firebase/auth";
 import { collection, doc, setDoc, getDocs, getDoc, updateDoc, Timestamp, query, orderBy, where, runTransaction, writeBatch, getCountFromServer, limit } from "firebase/firestore";
-import { Madrassa, SubscriptionStatus, AuditLog, PaymentMethod, PlatformInvoice } from "@/types/schema";
+import { sendPasswordResetEmail } from "firebase/auth";
+import { Madrassa, SubscriptionStatus, AuditLog, PaymentMethod, PlatformInvoice, PendingUser, User } from "@/types/schema";
 import { hashPassword } from "@/features/auth/utils/crypto";
 import { uploadToCloudinary } from "@/lib/cloudinary";
 
 import { PlatformSubscriptionPlan } from "@/types/schema";
+
+export interface ManagerCredentialSummary {
+  madrassaId: string;
+  loginEmail: string;
+  managerName: string;
+  isPending: boolean;
+  docId: string;
+}
 
 interface OnboardMadrassaData {
   name: string;
@@ -384,5 +394,86 @@ export const madrassaService = {
       console.error("Error fetching subscription plans:", error);
       throw error;
     }
+  },
+
+  async getManagementCredentialsMap(): Promise<Record<string, ManagerCredentialSummary>> {
+    const [usersSnap, pendingSnap] = await Promise.all([
+      getDocs(query(collection(db, "users"), where("role", "==", "MANAGEMENT"))),
+      getDocs(query(collection(db, "pendingUsers"), where("role", "==", "MANAGEMENT"))),
+    ]);
+
+    const result: Record<string, ManagerCredentialSummary> = {};
+
+    // First map pending accounts
+    pendingSnap.docs.forEach((d) => {
+      const p = d.data() as PendingUser;
+      if (!p.madrassaId) return;
+      result[p.madrassaId] = {
+        madrassaId: p.madrassaId,
+        loginEmail: p.email || p.userId || d.id,
+        managerName:
+          p.name ||
+          `${(p as unknown as { firstName?: string }).firstName || ""} ${
+            (p as unknown as { lastName?: string }).lastName || ""
+          }`.trim() ||
+          "Manager",
+        isPending: true,
+        docId: d.id,
+      };
+    });
+
+    // Activated users take precedence if present
+    usersSnap.docs.forEach((d) => {
+      const u = { id: d.id, uid: d.id, ...d.data() } as User;
+      if (!u.madrassaId) return;
+      result[u.madrassaId] = {
+        madrassaId: u.madrassaId,
+        loginEmail: u.email || u.userId || "",
+        managerName: u.displayName || "Manager",
+        isPending: false,
+        docId: d.id,
+      };
+    });
+
+    return result;
+  },
+
+  async regeneratePendingManagerPassword(
+    pendingDocId: string,
+    updatedByUid: string
+  ): Promise<string> {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+    let tempPassword = "";
+    const cryptoObj = typeof globalThis !== "undefined" ? globalThis.crypto : undefined;
+    if (cryptoObj && cryptoObj.getRandomValues) {
+      const arr = new Uint32Array(8);
+      cryptoObj.getRandomValues(arr);
+      for (let i = 0; i < 8; i++) {
+        tempPassword += chars[arr[i]! % chars.length]!;
+      }
+    } else {
+      for (let i = 0; i < 8; i++) {
+        tempPassword += chars[Math.floor(Math.random() * chars.length)]!;
+      }
+    }
+
+    const { hash, salt, iterations } = await hashPassword(tempPassword);
+    const docRef = doc(db, "pendingUsers", pendingDocId);
+    await updateDoc(docRef, {
+      passwordHash: hash,
+      salt,
+      iterations,
+      updatedAt: Timestamp.now(),
+      updatedBy: updatedByUid,
+    });
+
+    return tempPassword;
+  },
+
+  async sendManagerPasswordReset(email: string): Promise<void> {
+    if (!email || !email.includes("@")) {
+      throw new Error("A valid email address is required to send a reset email.");
+    }
+    await sendPasswordResetEmail(auth, email.trim());
   }
 };

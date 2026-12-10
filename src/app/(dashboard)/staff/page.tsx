@@ -1,13 +1,23 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Plus, MoreHorizontal, Edit, Eye } from "lucide-react";
+import {
+  Plus,
+  MoreHorizontal,
+  Edit,
+  Eye,
+  Copy,
+  Check,
+  KeyRound,
+  Mail,
+  Loader2,
+} from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/table/DataTable";
 import { ColumnDef } from "@tanstack/react-table";
-import { Class, SalaryStructure, User } from "@/types/schema";
-import { staffService } from "@/features/staff/services/staffService";
+import { Class, SalaryStructure } from "@/types/schema";
+import { StaffAccountRecord, staffService } from "@/features/staff/services/staffService";
 import { useAuthStore } from "@/stores/authStore";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -27,9 +37,12 @@ import { classService } from "@/features/academic/services/classService";
 import { salaryService } from "@/features/finance/services/salaryService";
 
 export default function StaffPage() {
-  const [data, setData] = useState<User[]>([]);
+  const [data, setData] = useState<StaffAccountRecord[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
   const [salaries, setSalaries] = useState<Record<string, SalaryStructure>>({});
+  const [revealedTempPasswords, setRevealedTempPasswords] = useState<Record<string, string>>({});
+  const [busyRowId, setBusyRowId] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const { userData, madrassa, currentAcademicYear } = useAuthStore();
 
@@ -41,7 +54,7 @@ export default function StaffPage() {
     try {
       setLoading(true);
       const [res, clsResponse, sals] = await Promise.all([
-        staffService.getStaffMembers(userData.madrassaId),
+        staffService.getAllStaffAccounts(userData.madrassaId),
         classService.getClasses(userData.madrassaId),
         salaryService.getAllSalaryStructures(userData.madrassaId),
       ]);
@@ -65,15 +78,169 @@ export default function StaffPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userData?.madrassaId]);
 
-  const columns: ColumnDef<User>[] = [
+  const handleCopy = async (key: string, text: string, label = "Value") => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      toast.success(`${label} copied: ${text}`);
+      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2000);
+    } catch {
+      toast.error("Failed to copy to clipboard");
+    }
+  };
+
+  const handleGenerateTempPassword = async (staff: StaffAccountRecord) => {
+    const actorUid = userData?.uid || userData?.id || "MANAGEMENT";
+    setBusyRowId(staff.id);
+    try {
+      const tempPass = await staffService.regeneratePendingStaffPassword(staff.id, actorUid);
+      setRevealedTempPasswords((prev) => ({ ...prev, [staff.id]: tempPass }));
+      toast.success("New temporary password generated. Click Copy to share it.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to generate password");
+    } finally {
+      setBusyRowId(null);
+    }
+  };
+
+  const handleSendResetEmail = async (staff: StaffAccountRecord) => {
+    setBusyRowId(staff.id);
+    try {
+      await staffService.sendStaffPasswordReset(staff.email);
+      toast.success(`Password reset email sent to ${staff.email}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to send reset email");
+    } finally {
+      setBusyRowId(null);
+    }
+  };
+
+  const columns: ColumnDef<StaffAccountRecord>[] = [
     {
       accessorKey: "displayName",
       header: "Name",
-      cell: ({ row }) => <span className="font-medium">{row.original.displayName}</span>,
+      cell: ({ row }) => {
+        const s = row.original;
+        return (
+          <div className="space-y-0.5">
+            <span className="font-medium block">{s.displayName}</span>
+            {s.isPending && (
+              <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] px-1.5 py-0">
+                Pending Login
+              </Badge>
+            )}
+          </div>
+        );
+      },
     },
     {
       accessorKey: "email",
-      header: "Email",
+      header: "Login Email",
+      cell: ({ row }) => {
+        const s = row.original;
+        if (!s.email) return <span className="text-muted-foreground">-</span>;
+        return (
+          <div className="flex items-center gap-1.5 max-w-[220px]">
+            <span className="font-mono text-xs bg-muted/60 border border-border/60 rounded-md px-2 py-1 truncate">
+              {s.email}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+              onClick={() => handleCopy(`email-${s.id}`, s.email, "Login Email")}
+              title="Copy Login Email"
+            >
+              {copiedKey === `email-${s.id}` ? (
+                <Check className="h-3.5 w-3.5 text-[#5A7224] dark:text-[#ABC270]" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
+            </Button>
+          </div>
+        );
+      },
+    },
+    {
+      id: "passwordAccess",
+      header: "Password / Access",
+      cell: ({ row }) => {
+        const s = row.original;
+        const isBusy = busyRowId === s.id;
+        const tempPass = revealedTempPasswords[s.id];
+
+        if (s.isPending) {
+          if (tempPass) {
+            return (
+              <div className="flex items-center gap-1.5">
+                <span className="font-mono text-xs font-bold bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border border-[#ABC270]/40 rounded-md px-2 py-1">
+                  {tempPass}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 shrink-0"
+                  onClick={() =>
+                    handleCopy(
+                      `creds-${s.id}`,
+                      `Email: ${s.email}\nTemp Password: ${tempPass}`,
+                      "Login & Password"
+                    )
+                  }
+                  title="Copy Email & Temp Password"
+                >
+                  {copiedKey === `creds-${s.id}` ? (
+                    <Check className="h-3.5 w-3.5 text-[#5A7224] dark:text-[#ABC270]" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              </div>
+            );
+          }
+
+          return (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isBusy}
+              onClick={() => handleGenerateTempPassword(s)}
+              className="h-7 px-2.5 rounded-lg text-xs font-semibold"
+              title="Generate & display a new temporary password for first login"
+            >
+              {isBusy ? (
+                <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
+              ) : (
+                <KeyRound className="h-3.5 w-3.5 mr-1 text-amber-600" />
+              )}
+              New Temp Pass
+            </Button>
+          );
+        }
+
+        return (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isBusy || !s.email}
+            onClick={() => handleSendResetEmail(s)}
+            className="h-7 px-2.5 rounded-lg text-xs font-semibold"
+            title="Account is already activated. Click to email a password reset link."
+          >
+            {isBusy ? (
+              <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
+            ) : (
+              <Mail className="h-3.5 w-3.5 mr-1 text-blue-600" />
+            )}
+            Send Reset Link
+          </Button>
+        );
+      },
     },
     {
       accessorKey: "contactNumber",
@@ -93,9 +260,12 @@ export default function StaffPage() {
       header: "Assigned Classes",
       cell: ({ row }) => {
         const user = row.original;
-        if (user.role !== "TEACHER") return <span className="text-muted-foreground">-</span>;
+        if (user.role !== "TEACHER" && user.role !== "PRINCIPAL") {
+          return <span className="text-muted-foreground">-</span>;
+        }
 
         if (!user.assignedClassIds || user.assignedClassIds.length === 0) {
+          if (user.isPending) return <span className="text-xs text-muted-foreground">Pending setup</span>;
           return (
             <Link href="/settings/classes">
               <Button
@@ -118,8 +288,10 @@ export default function StaffPage() {
       header: "Salary",
       cell: ({ row }) => {
         const user = row.original;
-        const uId = user.uid || (user as unknown as { id?: string }).id || "";
-        const sal = salaries[uId];
+        if (user.isPending) {
+          return <span className="text-xs text-muted-foreground">After login</span>;
+        }
+        const sal = salaries[user.id];
 
         if (
           !sal ||
@@ -130,7 +302,7 @@ export default function StaffPage() {
           return (
             <ConfigureSalaryModal
               madrassaId={userData!.madrassaId}
-              userId={uId}
+              userId={user.id}
               userName={user.displayName}
             />
           );
@@ -142,7 +314,9 @@ export default function StaffPage() {
       id: "actions",
       cell: ({ row }) => {
         const staff = row.original;
-        const sId = staff.uid || (staff as unknown as { id?: string }).id || "";
+        if (staff.isPending) {
+          return null;
+        }
         return (
           <div className="flex justify-end">
             <DropdownMenu>
@@ -155,13 +329,13 @@ export default function StaffPage() {
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <Link href={`/staff/${sId}`}>
+                <Link href={`/staff/${staff.id}`}>
                   <DropdownMenuItem className="cursor-pointer">
                     <Eye className="mr-2 h-4 w-4" />
                     <span>View Details</span>
                   </DropdownMenuItem>
                 </Link>
-                <Link href={`/staff/${sId}/edit`}>
+                <Link href={`/staff/${staff.id}/edit`}>
                   <DropdownMenuItem className="cursor-pointer">
                     <Edit className="mr-2 h-4 w-4" />
                     <span>Edit Staff</span>
@@ -170,7 +344,7 @@ export default function StaffPage() {
                 {userData?.madrassaId && (
                   <ConfigureSalaryModal
                     madrassaId={userData.madrassaId}
-                    userId={sId}
+                    userId={staff.id}
                     userName={staff.displayName}
                     asDropdownItem
                   />
@@ -183,16 +357,16 @@ export default function StaffPage() {
     },
   ];
 
-  const getStaffAssignedClassNames = (staff: User) => {
-    if (staff.role !== "TEACHER" || !staff.assignedClassIds?.length) return "-";
+  const getStaffAssignedClassNames = (staff: StaffAccountRecord) => {
+    if ((staff.role !== "TEACHER" && staff.role !== "PRINCIPAL") || !staff.assignedClassIds?.length) return "-";
     return staff.assignedClassIds
       .map((id) => classes.find((c) => c.id === id)?.name || id)
       .join(", ");
   };
 
-  const getStaffSalaryText = (staff: User) => {
-    const uId = staff.uid || (staff as unknown as { id?: string }).id || "";
-    const sal = salaries[uId];
+  const getStaffSalaryText = (staff: StaffAccountRecord) => {
+    if (staff.isPending) return "Pending Login";
+    const sal = salaries[staff.id];
     return sal?.baseSalary ? formatCurrency(sal.baseSalary) : "Not Configured";
   };
 
@@ -209,13 +383,13 @@ export default function StaffPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, classes, salaries]);
 
-  const handleDownloadPdf = async (rows: User[]) => {
+  const handleDownloadPdf = async (rows: StaffAccountRecord[]) => {
     if (!rows || rows.length === 0) {
       toast.error("No staff records available to download.");
       return;
     }
     try {
-      const pdfColumns: PdfColumn<User>[] = [
+      const pdfColumns: PdfColumn<StaffAccountRecord>[] = [
         { header: "Name", dataKey: "displayName", formatValue: (s) => s.displayName || "-" },
         { header: "Email", dataKey: "email", formatValue: (s) => s.email || "-" },
         { header: "Phone", dataKey: "contactNumber", formatValue: (s) => s.contactNumber || "-" },
@@ -250,7 +424,7 @@ export default function StaffPage() {
             Staff
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">
-            View and manage teachers and school staff.
+            View and manage teachers, staff, and their login credentials.
           </p>
         </div>
         <Link href="/staff/new">

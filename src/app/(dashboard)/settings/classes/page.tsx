@@ -59,7 +59,8 @@ export default function ClassesPage() {
         
         const teacherMap: Record<string, User> = {};
         staff.forEach(s => {
-          teacherMap[s.id as string] = s;
+          const sId = s.uid || s.id;
+          if (sId) teacherMap[sId] = s;
         });
         setTeachers(teacherMap);
         
@@ -202,8 +203,18 @@ export default function ClassesPage() {
       header: "Class Teacher",
       cell: ({ row }) => {
         const teacherId = row.original.classTeacherId;
-        if (!teacherId || !teachers[teacherId]) return <span className="text-muted-foreground italic">None</span>;
-        return <span>{teachers[teacherId].displayName}</span>;
+        const allocated = teacherId ? teachers[teacherId] : undefined;
+        if (!allocated) return <span className="text-muted-foreground italic">None</span>;
+        return (
+          <div className="flex items-center gap-1.5">
+            <span>{allocated.displayName}</span>
+            {allocated.role === "PRINCIPAL" && (
+              <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-semibold">
+                Principal
+              </Badge>
+            )}
+          </div>
+        );
       }
     },
     {

@@ -24,13 +24,13 @@ interface StudentAdmissionWizardProps {
   error?: { title: string; description: string; actionHint?: string } | string | undefined;
 }
 
-const steps = [
-  { id: 0, title: "Student Details" },
-  { id: 1, title: "Guardian Details" },
-  { id: 2, title: "Academic Info" },
-  { id: 3, title: "Payment" },
-  { id: 4, title: "Finalize" }
-];
+const ALL_STEPS = [
+  { id: "student", title: "Student Details" },
+  { id: "guardian", title: "Guardian Details" },
+  { id: "academic", title: "Academic Info" },
+  { id: "payment", title: "Payment" },
+  { id: "finalize", title: "Finalize" },
+] as const;
 
 export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: StudentAdmissionWizardProps) {
   const [currentStep, setCurrentStep] = useState(0);
@@ -61,21 +61,29 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
     mode: "onChange"
   });
 
+  // Dynamic steps: skip Payment step if no active Admission Fee category is configured
+  const hasAdmissionFee = Boolean(admissionCategory);
+  const activeSteps = isFeesLoaded && !hasAdmissionFee
+    ? ALL_STEPS.filter((s) => s.id !== "payment")
+    : [...ALL_STEPS];
+  const safeStepIndex = Math.min(currentStep, activeSteps.length - 1);
+  const currentStepId = activeSteps[safeStepIndex]?.id ?? "student";
+
   const nextStep = async () => {
     let fieldsToValidate: any[] = [];
-    if (currentStep === 0) {
+    if (currentStepId === "student") {
       fieldsToValidate = ['name', 'gender', 'dob', 'bloodGroup', 'medicalNotes', 'identityMark', 'majorAchievements', 'photoUrl'];
-    } else if (currentStep === 1) {
+    } else if (currentStepId === "guardian") {
       fieldsToValidate = ['fatherName', 'motherName', 'guardianRelation', 'parentMobile', 'parentEmail', 'address'];
-    } else if (currentStep === 2) {
+    } else if (currentStepId === "academic") {
       fieldsToValidate = ['classId', 'admissionDate'];
-    } else if (currentStep === 3) {
+    } else if (currentStepId === "payment") {
       fieldsToValidate = ['admissionFeeAmount', 'admissionFeePaymentMethod'];
     }
 
     const isStepValid = await trigger(fieldsToValidate as any);
     
-    if (isStepValid && currentStep === 1 && !isParentLocked && userData?.madrassaId) {
+    if (isStepValid && currentStepId === "guardian" && !isParentLocked && userData?.madrassaId) {
       // User is manually entering guardian details. Check if mobile or email exists.
       const mobile = getValues("parentMobile");
       const email = getValues("parentEmail");
@@ -101,7 +109,7 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
     }
 
     if (isStepValid) {
-      setCurrentStep(s => Math.min(s + 1, steps.length - 1));
+      setCurrentStep(s => Math.min(s + 1, activeSteps.length - 1));
     }
   };
 
@@ -166,6 +174,11 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
         if (admissionCat) {
           setAdmissionCategory(admissionCat);
           setValue("admissionFeeCategoryId", admissionCat.id);
+        } else {
+          setAdmissionCategory(null);
+          setValue("admissionFeeCategoryId", "");
+          setValue("admissionFeeAmount", 0);
+          setValue("admissionFeePaymentMethod", "PENDING");
         }
         setIsFeesLoaded(true);
       });
@@ -244,36 +257,36 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
   return (
     <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
       {/* Wizard Header */}
-      <div className="p-6 border-b border-border/60 bg-muted/20">
-        <div className="flex items-center justify-between mb-5">
+      <div className="p-4 sm:p-6 border-b border-border/60 bg-muted/20">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-[#ABC270]">Step {currentStep + 1} of {steps.length}</span>
-            <h2 className="text-xl sm:text-2xl font-bold text-foreground mt-0.5">{steps[currentStep]?.title}</h2>
+            <span className="text-xs font-bold uppercase tracking-wider text-[#ABC270]">Step {safeStepIndex + 1} of {activeSteps.length}</span>
+            <h2 className="text-xl sm:text-2xl font-bold text-foreground mt-0.5">{activeSteps[safeStepIndex]?.title}</h2>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <Button variant="ghost" size="sm" type="button" className="text-xs text-muted-foreground hover:text-destructive rounded-xl h-9" onClick={() => {
               if (confirm("Are you sure you want to clear the form?")) {
                 localStorage.removeItem("student_admission_draft");
                 window.location.reload();
               }
             }}>Clear Draft</Button>
-            <span className="text-xs font-bold px-3 py-1 bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] rounded-full">
-              {Math.round(((currentStep) / (steps.length - 1)) * 100)}% Completed
+            <span className="text-xs font-bold px-3 py-1 bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] rounded-full whitespace-nowrap">
+              {Math.round((safeStepIndex / Math.max(activeSteps.length - 1, 1)) * 100)}% Completed
             </span>
           </div>
         </div>
         
         {/* Progress Bar */}
-        <div className="flex items-center justify-between gap-2">
-          {steps.map((step, idx) => (
-            <div key={step.id} className="flex-1">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+          {activeSteps.map((step, idx) => (
+            <div key={step.id} className="flex-1 min-w-0">
               <div 
                 className={`h-2.5 w-full rounded-full transition-all duration-300 ${
-                  currentStep >= step.id ? 'bg-[#ABC270]' : 'bg-muted'
+                  safeStepIndex >= idx ? 'bg-[#ABC270]' : 'bg-muted'
                 }`}
               />
-              <span className={`text-[11px] mt-2 block text-center font-semibold transition-colors ${
-                currentStep >= step.id ? 'text-foreground' : 'text-muted-foreground/60'
+              <span className={`hidden sm:block text-[11px] mt-2 text-center font-semibold truncate transition-colors ${
+                safeStepIndex >= idx ? 'text-foreground' : 'text-muted-foreground/60'
               }`}>
                 {step.title}
               </span>
@@ -282,7 +295,7 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
         </div>
       </div>
 
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         {error && (
           <div className="mb-6 p-4 bg-red-50/90 dark:bg-red-950/40 text-red-700 dark:text-red-300 rounded-2xl text-sm border border-red-200 dark:border-red-900/50 shadow-xs flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
@@ -314,28 +327,19 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
             </div>
           </div>
         )}
-        
-        {isFeesLoaded && !admissionCategory && (
-          <div className="mb-6 p-4 bg-orange-50 text-orange-800 rounded-lg text-sm font-medium border border-orange-200 flex items-center">
-            <AlertCircle className="w-5 h-5 mr-2 shrink-0" />
-            <div>
-              <strong>Admission Fee is not configured.</strong> Please go to the Fees Management page and set the Admission Fee before continuing. Your current progress will be saved.
-            </div>
-          </div>
-        )}
 
         <form 
           onSubmit={(e) => e.preventDefault()}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.target as any).tagName !== 'TEXTAREA') {
               e.preventDefault();
-              if (currentStep < steps.length - 1) nextStep();
+              if (safeStepIndex < activeSteps.length - 1) nextStep();
             }
           }}
           className="flex-1 overflow-y-auto relative"
         >
           {/* STEP 1: Student Details */}
-          <div className={currentStep === 0 ? "block" : "hidden"}>
+          <div className={currentStepId === "student" ? "block" : "hidden"}>
             <div className="space-y-6">
               <div className="flex justify-center mb-6">
                 <CloudinaryUpload onUpload={(url) => setValue("photoUrl", url)} />
@@ -393,7 +397,7 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
           </div>
 
           {/* STEP 2: Guardian Details */}
-          <div className={currentStep === 1 ? "block" : "hidden"}>
+          <div className={currentStepId === "guardian" ? "block" : "hidden"}>
             <div className="space-y-6">
               
               {/* Search Existing Guardian Block */}
@@ -432,21 +436,21 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
                   )}
 
                   {foundParent && (
-                    <div className="mt-4 p-4 bg-teal-50 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-900 rounded-lg flex items-center justify-between">
-                      <div className="flex items-center gap-4">
-                        <div className="h-10 w-10 bg-teal-100 dark:bg-teal-900 text-teal-600 dark:text-teal-400 rounded-full flex items-center justify-center">
+                    <div className="mt-4 p-4 bg-teal-50 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-900 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
+                        <div className="h-10 w-10 shrink-0 bg-teal-100 dark:bg-teal-900 text-teal-600 dark:text-teal-400 rounded-full flex items-center justify-center">
                           <User className="h-5 w-5" />
                         </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h4 className="font-bold text-teal-900 dark:text-teal-100">{foundParent.fatherName || foundParent.motherName}</h4>
-                            <span className="text-[10px] font-bold bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full uppercase">Existing</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h4 className="font-bold text-teal-900 dark:text-teal-100 break-words">{foundParent.fatherName || foundParent.motherName}</h4>
+                            <span className="text-[10px] font-bold bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full uppercase shrink-0">Existing</span>
                           </div>
-                          <p className="text-sm text-teal-700 dark:text-teal-300">Phone: {foundParent.mobile} • Relation: Existing Parent</p>
-                          <p className="text-xs text-teal-600/80 dark:text-teal-400/80 mt-1">{foundParent.address}</p>
+                          <p className="text-sm text-teal-700 dark:text-teal-300 break-words">Phone: {foundParent.mobile} • Relation: Existing Parent</p>
+                          <p className="text-xs text-teal-600/80 dark:text-teal-400/80 mt-1 break-words">{foundParent.address}</p>
                         </div>
                       </div>
-                      <Button type="button" onClick={useFoundGuardian} className="bg-teal-600 hover:bg-teal-700 text-white">
+                      <Button type="button" onClick={useFoundGuardian} className="w-full sm:w-auto shrink-0 bg-teal-600 hover:bg-teal-700 text-white">
                         <CheckCircle2 className="mr-2 h-4 w-4" />
                         Use this guardian
                       </Button>
@@ -467,15 +471,15 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
               )}
 
               {isParentLocked && (
-                <div className="p-4 bg-teal-50 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-900 rounded-lg flex items-center justify-between mb-8">
-                   <div>
+                <div className="p-4 bg-teal-50 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-900 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-8">
+                   <div className="min-w-0">
                      <p className="font-semibold text-teal-900 dark:text-teal-100 flex items-center">
-                       <CheckCircle2 className="mr-2 h-4 w-4 text-teal-600" />
+                       <CheckCircle2 className="mr-2 h-4 w-4 text-teal-600 shrink-0" />
                        Using Existing Guardian Profile
                      </p>
                      <p className="text-xs text-teal-700 dark:text-teal-300 mt-1">Fields are locked. Edits can be made in the Parents management page.</p>
                    </div>
-                   <Button type="button" variant="outline" size="sm" onClick={clearGuardianSearch} className="border-teal-200 text-teal-700 hover:bg-teal-100">
+                   <Button type="button" variant="outline" size="sm" onClick={clearGuardianSearch} className="w-full sm:w-auto shrink-0 border-teal-200 text-teal-700 hover:bg-teal-100">
                      Change Guardian / Search Another
                    </Button>
                 </div>
@@ -532,7 +536,7 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
           </div>
 
           {/* STEP 3: Academic Information */}
-          <div className={currentStep === 2 ? "block" : "hidden"}>
+          <div className={currentStepId === "academic" ? "block" : "hidden"}>
              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <FormField label="Class Admission" required error={errors.classId?.message}>
                   <Select value={watch("classId")} onValueChange={(val) => setValue("classId", val, { shouldValidate: true })} disabled={isLoadingClasses}>
@@ -556,8 +560,8 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
           {/* Hidden Fields */}
           <input type="hidden" {...register("admissionFeeCategoryId")} />
 
-          {/* STEP 4: Payment */}
-          <div className={currentStep === 3 ? "block" : "hidden"}>
+          {/* STEP 4: Payment (only when active Admission Fee category exists) */}
+          <div className={currentStepId === "payment" ? "block" : "hidden"}>
             <div className="bg-slate-50 dark:bg-slate-900 rounded-xl p-6 border border-slate-200 dark:border-slate-800">
               <h4 className="text-sm font-semibold text-primary mb-5">Admission Fee Payment</h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -584,7 +588,7 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
           </div>
 
           {/* STEP 5: Finalize */}
-          <div className={currentStep === 4 ? "block" : "hidden"}>
+          <div className={currentStepId === "finalize" ? "block" : "hidden"}>
             <div className="space-y-6">
               <div className="bg-slate-50 dark:bg-slate-900 rounded-xl p-6 border border-slate-200 dark:border-slate-800">
                 <h3 className="text-lg font-bold mb-4 border-b pb-2">Review Admission Details</h3>
@@ -618,33 +622,35 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
                     </dl>
                   </div>
                   
-                  {/* Payment Details Overview */}
-                  <div className="md:col-span-2 pt-4 border-t border-slate-200 dark:border-slate-800">
-                    <h4 className="text-sm font-semibold text-primary mb-3">Admission Fee Payment</h4>
-                    <dl className="space-y-2 text-sm max-w-sm">
-                      <div className="flex justify-between"><dt className="text-muted-foreground">Amount:</dt><dd className="font-medium">₹{values.admissionFeeAmount || '0'}</dd></div>
-                      <div className="flex justify-between"><dt className="text-muted-foreground">Status / Method:</dt><dd className="font-medium">{values.admissionFeePaymentMethod || 'PENDING'}</dd></div>
-                    </dl>
-                  </div>
+                  {/* Payment Details Overview (only when admission fee applies) */}
+                  {hasAdmissionFee && Number(values.admissionFeeAmount || 0) > 0 && (
+                    <div className="md:col-span-2 pt-4 border-t border-slate-200 dark:border-slate-800">
+                      <h4 className="text-sm font-semibold text-primary mb-3">Admission Fee Payment</h4>
+                      <dl className="space-y-2 text-sm max-w-sm">
+                        <div className="flex justify-between"><dt className="text-muted-foreground">Amount:</dt><dd className="font-medium">₹{values.admissionFeeAmount || '0'}</dd></div>
+                        <div className="flex justify-between"><dt className="text-muted-foreground">Status / Method:</dt><dd className="font-medium">{values.admissionFeePaymentMethod || 'PENDING'}</dd></div>
+                      </dl>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
           </div>
 
           {/* Navigation Buttons */}
-          <div className="flex items-center justify-between mt-8 pt-6 border-t">
+          <div className="flex flex-wrap items-center justify-between gap-3 mt-8 pt-6 border-t">
             <Button
               type="button"
               variant="outline"
               onClick={prevStep}
-              disabled={currentStep === 0 || isSubmitting}
+              disabled={safeStepIndex === 0 || isSubmitting}
             >
               <ChevronLeft className="mr-2 h-4 w-4" />
               Previous Step
             </Button>
             
-            {currentStep < steps.length - 1 ? (
-              <Button type="button" onClick={nextStep} disabled={currentStep === 3 && !admissionCategory}>
+            {safeStepIndex < activeSteps.length - 1 ? (
+              <Button type="button" onClick={nextStep}>
                 Next Step
                 <ChevronRight className="ml-2 h-4 w-4" />
               </Button>

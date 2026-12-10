@@ -5,29 +5,204 @@ import { Parent, Student } from "../types";
 import { DataTable } from "@/components/table/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, Edit, Trash, Phone, User, Download, FileText, Loader2 } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  MoreHorizontal,
+  Edit,
+  Trash,
+  Phone,
+  User,
+  Download,
+  FileText,
+  Loader2,
+  Copy,
+  Check,
+  KeyRound,
+  Mail,
+} from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/stores/authStore";
 import { exportService, PdfColumn } from "@/features/reports/services/exportService";
+import {
+  ParentCredentialSummary,
+  parentService,
+} from "@/features/students/services/parentService";
 
-export const getParentColumns = (studentMap: Record<string, Student> = {}, onDelete?: (id: string) => void): ColumnDef<Parent>[] => [
+interface GetParentColumnsOptions {
+  studentMap: Record<string, Student>;
+  credMap: Record<string, ParentCredentialSummary>;
+  revealedTempPasswords: Record<string, string>;
+  copiedKey: string | null;
+  busyRowId: string | null;
+  onCopy: (key: string, text: string, label?: string) => void;
+  onGenerateTempPassword: (parentId: string, cred: ParentCredentialSummary) => void;
+  onSendResetEmail: (parentId: string, email: string) => void;
+  onDelete?: ((id: string) => void) | undefined;
+}
+
+export const getParentColumns = ({
+  studentMap,
+  credMap,
+  revealedTempPasswords,
+  copiedKey,
+  busyRowId,
+  onCopy,
+  onGenerateTempPassword,
+  onSendResetEmail,
+  onDelete,
+}: GetParentColumnsOptions): ColumnDef<Parent>[] => [
   {
     accessorKey: "fatherName",
     header: "Father's Name",
-    cell: ({ row }) => <span className="font-bold text-foreground text-sm">{row.original.fatherName || 'N/A'}</span>
+    cell: ({ row }) => {
+      const p = row.original;
+      const cred = credMap[p.parentId];
+      return (
+        <div className="space-y-0.5">
+          <span className="font-bold text-foreground text-sm block">
+            {p.fatherName || "N/A"}
+          </span>
+          {cred?.isPending && (
+            <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] px-1.5 py-0">
+              Pending Login
+            </Badge>
+          )}
+        </div>
+      );
+    },
   },
   {
-    accessorKey: "motherName",
-    header: "Mother's Name",
-    cell: ({ row }) => <span className="text-muted-foreground text-sm font-medium">{row.original.motherName || 'N/A'}</span>
+    id: "loginId",
+    header: "Login ID / Email",
+    cell: ({ row }) => {
+      const p = row.original;
+      const cred = credMap[p.parentId];
+      const loginId = cred?.loginId || p.email || "";
+      if (!loginId) {
+        return <span className="text-xs text-muted-foreground">Not linked</span>;
+      }
+      return (
+        <div className="flex items-center gap-1.5 max-w-[220px]">
+          <span className="font-mono text-xs bg-muted/60 border border-border/60 rounded-md px-2 py-1 truncate">
+            {loginId}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+            onClick={() => onCopy(`email-${p.parentId}`, loginId, "Login ID")}
+            title="Copy Login ID"
+          >
+            {copiedKey === `email-${p.parentId}` ? (
+              <Check className="h-3.5 w-3.5 text-[#5A7224] dark:text-[#ABC270]" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
+          </Button>
+        </div>
+      );
+    },
+  },
+  {
+    id: "passwordAccess",
+    header: "Password / Access",
+    cell: ({ row }) => {
+      const p = row.original;
+      const cred = credMap[p.parentId];
+      if (!cred) {
+        return <span className="text-xs text-muted-foreground">-</span>;
+      }
+
+      const isBusy = busyRowId === p.parentId;
+      const tempPass = revealedTempPasswords[p.parentId];
+
+      if (cred.isPending) {
+        if (tempPass) {
+          return (
+            <div className="flex items-center gap-1.5">
+              <span className="font-mono text-xs font-bold bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border border-[#ABC270]/40 rounded-md px-2 py-1">
+                {tempPass}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 shrink-0"
+                onClick={() =>
+                  onCopy(
+                    `creds-${p.parentId}`,
+                    `Login ID: ${cred.loginId}\nTemp Password: ${tempPass}`,
+                    "Login & Password"
+                  )
+                }
+                title="Copy Login ID & Temp Password"
+              >
+                {copiedKey === `creds-${p.parentId}` ? (
+                  <Check className="h-3.5 w-3.5 text-[#5A7224] dark:text-[#ABC270]" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+              </Button>
+            </div>
+          );
+        }
+
+        return (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isBusy}
+            onClick={() => onGenerateTempPassword(p.parentId, cred)}
+            className="h-7 px-2.5 rounded-lg text-xs font-semibold"
+            title="Generate & display a new temporary password for first login"
+          >
+            {isBusy ? (
+              <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
+            ) : (
+              <KeyRound className="h-3.5 w-3.5 mr-1 text-amber-600" />
+            )}
+            New Temp Pass
+          </Button>
+        );
+      }
+
+      return (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={isBusy || !cred.email}
+          onClick={() => onSendResetEmail(p.parentId, cred.email)}
+          className="h-7 px-2.5 rounded-lg text-xs font-semibold"
+          title="Account is already activated. Click to email a password reset link."
+        >
+          {isBusy ? (
+            <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
+          ) : (
+            <Mail className="h-3.5 w-3.5 mr-1 text-blue-600" />
+          )}
+          Send Reset Link
+        </Button>
+      );
+    },
   },
   {
     accessorKey: "mobile",
     header: "Mobile",
-    cell: ({ row }) => <span className="font-mono text-xs font-semibold text-foreground">{row.original.mobile || '—'}</span>
+    cell: ({ row }) => (
+      <span className="font-mono text-xs font-semibold text-foreground">
+        {row.original.mobile || "—"}
+      </span>
+    ),
   },
   {
     id: "children",
@@ -36,34 +211,39 @@ export const getParentColumns = (studentMap: Record<string, Student> = {}, onDel
       const studentIds = row.original.studentIds || [];
       return (
         <div className="flex flex-wrap gap-1.5">
-          {studentIds.map(id => {
+          {studentIds.map((id) => {
             const studentName = studentMap[id]?.name || "Student";
             return (
-              <Badge key={id} className="bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border-0 text-xs font-semibold px-2 py-0.5 rounded-lg">
+              <Badge
+                key={id}
+                className="bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border-0 text-xs font-semibold px-2 py-0.5 rounded-lg"
+              >
                 {studentName}
               </Badge>
             );
           })}
         </div>
       );
-    }
+    },
   },
   {
     accessorKey: "status",
     header: "Status",
     cell: ({ row }) => {
       const status = row.original.status;
-      const isActive = status === 'ACTIVE';
+      const isActive = status === "ACTIVE";
       return (
-        <Badge 
+        <Badge
           className={`text-xs font-semibold border-0 ${
-            isActive ? 'bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270]' : 'bg-muted text-muted-foreground'
+            isActive
+              ? "bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270]"
+              : "bg-muted text-muted-foreground"
           }`}
         >
           {status}
         </Badge>
       );
-    }
+    },
   },
   {
     id: "actions",
@@ -83,7 +263,7 @@ export const getParentColumns = (studentMap: Record<string, Student> = {}, onDel
                 <Edit className="mr-2 h-4 w-4" /> Edit
               </Link>
             </DropdownMenuItem>
-            <DropdownMenuItem 
+            <DropdownMenuItem
               className="text-destructive focus:text-destructive cursor-pointer"
               onClick={() => onDelete && onDelete(parent.parentId)}
             >
@@ -92,29 +272,102 @@ export const getParentColumns = (studentMap: Record<string, Student> = {}, onDel
           </DropdownMenuContent>
         </DropdownMenu>
       );
-    }
-  }
+    },
+  },
 ];
 
-export function ParentTable({ data, students = [], onDelete }: { data: Parent[], students?: Student[], onDelete?: (id: string) => void }) {
+export function ParentTable({
+  data,
+  students = [],
+  credMap = {},
+  onDelete,
+}: {
+  data: Parent[];
+  students?: Student[];
+  credMap?: Record<string, ParentCredentialSummary>;
+  onDelete?: (id: string) => void;
+}) {
   const { madrassa, currentAcademicYear, userData } = useAuthStore();
   const [mobilePdfLoading, setMobilePdfLoading] = useState(false);
+  const [revealedTempPasswords, setRevealedTempPasswords] = useState<Record<string, string>>({});
+  const [busyRowId, setBusyRowId] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const studentMap = useMemo(() => {
     return students.reduce((acc, s) => ({ ...acc, [s.studentId]: s }), {} as Record<string, Student>);
   }, [students]);
-  
-  const columns = useMemo(() => getParentColumns(studentMap, onDelete), [studentMap, onDelete]);
+
+  const handleCopy = async (key: string, text: string, label = "Value") => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      toast.success(`${label} copied: ${text}`);
+      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2000);
+    } catch {
+      toast.error("Failed to copy to clipboard");
+    }
+  };
+
+  const handleGenerateTempPassword = async (
+    parentId: string,
+    cred: ParentCredentialSummary
+  ) => {
+    const actorUid = userData?.uid || userData?.id || "MANAGEMENT";
+    setBusyRowId(parentId);
+    try {
+      const tempPass = await parentService.regeneratePendingParentPassword(
+        cred.docId,
+        actorUid
+      );
+      setRevealedTempPasswords((prev) => ({ ...prev, [parentId]: tempPass }));
+      toast.success("New temporary password generated. Click Copy to share it.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to generate password");
+    } finally {
+      setBusyRowId(null);
+    }
+  };
+
+  const handleSendResetEmail = async (parentId: string, email: string) => {
+    setBusyRowId(parentId);
+    try {
+      await parentService.sendParentPasswordReset(email);
+      toast.success(`Password reset email sent to ${email}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to send reset email");
+    } finally {
+      setBusyRowId(null);
+    }
+  };
+
+  const columns = useMemo(
+    () =>
+      getParentColumns({
+        studentMap,
+        credMap,
+        revealedTempPasswords,
+        copiedKey,
+        busyRowId,
+        onCopy: handleCopy,
+        onGenerateTempPassword: handleGenerateTempPassword,
+        onSendResetEmail: handleSendResetEmail,
+        onDelete,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [studentMap, credMap, revealedTempPasswords, copiedKey, busyRowId, onDelete]
+  );
 
   const exportData = useMemo(() => {
     return data.map((p) => ({
       "Father's Name": p.fatherName || "-",
       "Mother's Name": p.motherName || "-",
-      "Mobile": p.mobile || "-",
-      "Children": (p.studentIds || []).map((id) => studentMap[id]?.name || id).join(", ") || "-",
-      "Status": p.status || "ACTIVE",
+      "Login ID / Email": credMap[p.parentId]?.loginId || p.email || "-",
+      Mobile: p.mobile || "-",
+      Children: (p.studentIds || []).map((id) => studentMap[id]?.name || id).join(", ") || "-",
+      Status: p.status || "ACTIVE",
     }));
-  }, [data, studentMap]);
+  }, [data, studentMap, credMap]);
 
   const handleDownloadPdf = async (rows: Parent[]) => {
     if (!rows || rows.length === 0) {
@@ -124,7 +377,11 @@ export function ParentTable({ data, students = [], onDelete }: { data: Parent[],
     try {
       const pdfColumns: PdfColumn<Parent>[] = [
         { header: "Father's Name", dataKey: "fatherName", formatValue: (p) => p.fatherName || "-" },
-        { header: "Mother's Name", dataKey: "motherName", formatValue: (p) => p.motherName || "-" },
+        {
+          header: "Login ID",
+          dataKey: "email",
+          formatValue: (p) => credMap[p.parentId]?.loginId || p.email || "-",
+        },
         { header: "Mobile", dataKey: "mobile", formatValue: (p) => p.mobile || "-" },
         {
           header: "Children",
@@ -132,14 +389,25 @@ export function ParentTable({ data, students = [], onDelete }: { data: Parent[],
           formatValue: (p) =>
             (p.studentIds || []).map((id) => studentMap[id]?.name || id).join(", ") || "-",
         },
-        { header: "Status", dataKey: "status", align: "center", formatValue: (p) => p.status || "ACTIVE" },
+        {
+          header: "Status",
+          dataKey: "status",
+          align: "center",
+          formatValue: (p) => p.status || "ACTIVE",
+        },
       ];
-      const saved = await exportService.exportToPdf(rows, pdfColumns, "Parents & Guardians Directory", "Parents_Directory", {
-        subtitle: "Registered parent & guardian records",
-        madrassa: madrassa || undefined,
-        academicYearName: currentAcademicYear?.name,
-        generatedBy: userData?.displayName,
-      });
+      const saved = await exportService.exportToPdf(
+        rows,
+        pdfColumns,
+        "Parents & Guardians Directory",
+        "Parents_Directory",
+        {
+          subtitle: "Registered parent & guardian records",
+          madrassa: madrassa || undefined,
+          academicYearName: currentAcademicYear?.name,
+          generatedBy: userData?.displayName,
+        }
+      );
       toast.success(`Downloaded ${saved}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to generate PDF");
@@ -196,28 +464,45 @@ export function ParentTable({ data, students = [], onDelete }: { data: Parent[],
           data.map((parent) => {
             const studentIds = parent.studentIds || [];
             const isActive = parent.status === "ACTIVE";
+            const cred = credMap[parent.parentId];
+            const tempPass = revealedTempPasswords[parent.parentId];
+            const isBusy = busyRowId === parent.parentId;
+            const loginId = cred?.loginId || parent.email || "";
 
             return (
-              <div key={parent.parentId} className="p-4 rounded-2xl border border-border bg-card shadow-2xs space-y-3">
+              <div
+                key={parent.parentId}
+                className="p-4 rounded-2xl border border-border bg-card shadow-2xs space-y-3"
+              >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-3">
                     <div className="h-10 w-10 rounded-xl bg-[#ABC270]/20 flex items-center justify-center text-[#473C33] dark:text-[#ABC270] font-bold text-sm shrink-0">
-                      {parent.fatherName ? parent.fatherName.substring(0, 2).toUpperCase() : <User className="h-5 w-5" />}
+                      {parent.fatherName ? (
+                        parent.fatherName.substring(0, 2).toUpperCase()
+                      ) : (
+                        <User className="h-5 w-5" />
+                      )}
                     </div>
                     <div>
-                      <h4 className="font-bold text-base text-foreground leading-snug">{parent.fatherName || "Guardian"}</h4>
+                      <h4 className="font-bold text-base text-foreground leading-snug">
+                        {parent.fatherName || "Guardian"}
+                      </h4>
                       {parent.motherName && (
-                        <p className="text-xs text-muted-foreground font-medium mt-0.5">Mother: {parent.motherName}</p>
+                        <p className="text-xs text-muted-foreground font-medium mt-0.5">
+                          Mother: {parent.motherName}
+                        </p>
                       )}
                     </div>
                   </div>
 
-                  <Badge 
+                  <Badge
                     className={`text-[11px] font-semibold border-0 ${
-                      isActive ? 'bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270]' : 'bg-muted text-muted-foreground'
+                      isActive
+                        ? "bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270]"
+                        : "bg-muted text-muted-foreground"
                     }`}
                   >
-                    {parent.status || "ACTIVE"}
+                    {cred?.isPending ? "Pending" : parent.status || "ACTIVE"}
                   </Badge>
                 </div>
 
@@ -228,14 +513,93 @@ export function ParentTable({ data, students = [], onDelete }: { data: Parent[],
                   </div>
                 )}
 
+                {loginId && (
+                  <div className="rounded-xl bg-muted/40 border border-border/50 p-2.5 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-muted-foreground shrink-0">Login ID:</span>
+                      <div className="flex items-center gap-1 min-w-0">
+                        <span className="font-mono truncate font-medium">{loginId}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(`m-email-${parent.parentId}`, loginId, "Login ID")}
+                          className="p-1 rounded hover:bg-muted shrink-0"
+                        >
+                          {copiedKey === `m-email-${parent.parentId}` ? (
+                            <Check className="h-3.5 w-3.5 text-[#ABC270]" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {cred && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground shrink-0">Password:</span>
+                        {cred.isPending ? (
+                          tempPass ? (
+                            <div className="flex items-center gap-1">
+                              <span className="font-mono font-bold text-[#5A7224] dark:text-[#ABC270]">
+                                {tempPass}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleCopy(
+                                    `m-creds-${parent.parentId}`,
+                                    `Login ID: ${cred.loginId}\nTemp Password: ${tempPass}`,
+                                    "Login & Password"
+                                  )
+                                }
+                                className="p-1 rounded hover:bg-muted"
+                              >
+                                {copiedKey === `m-creds-${parent.parentId}` ? (
+                                  <Check className="h-3.5 w-3.5 text-[#ABC270]" />
+                                ) : (
+                                  <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+                                )}
+                              </button>
+                            </div>
+                          ) : (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => handleGenerateTempPassword(parent.parentId, cred)}
+                              className="h-7 px-2 text-[11px]"
+                            >
+                              New Temp Pass
+                            </Button>
+                          )
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={isBusy || !cred.email}
+                            onClick={() => handleSendResetEmail(parent.parentId, cred.email)}
+                            className="h-7 px-2 text-[11px]"
+                          >
+                            Send Reset Link
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="pt-2 border-t border-border/60 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-[11px] text-muted-foreground font-medium">Children:</span>
                     {studentIds.length === 0 ? (
                       <span className="text-xs text-muted-foreground">—</span>
                     ) : (
-                      studentIds.map(id => (
-                        <Badge key={id} className="bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border-0 text-[11px] font-semibold px-2 py-0.5 rounded-lg">
+                      studentIds.map((id) => (
+                        <Badge
+                          key={id}
+                          className="bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border-0 text-[11px] font-semibold px-2 py-0.5 rounded-lg"
+                        >
                           {studentMap[id]?.name || "Student"}
                         </Badge>
                       ))
@@ -243,7 +607,12 @@ export function ParentTable({ data, students = [], onDelete }: { data: Parent[],
                   </div>
 
                   <div className="flex items-center gap-1 shrink-0">
-                    <Button variant="outline" size="sm" asChild className="h-8 px-3 text-xs font-semibold rounded-xl border-border hover:bg-muted">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      asChild
+                      className="h-8 px-3 text-xs font-semibold rounded-xl border-border hover:bg-muted"
+                    >
                       <Link href={`/parents/${parent.parentId}/edit`}>
                         <Edit className="w-3.5 h-3.5 mr-1" /> Edit
                       </Link>
@@ -258,8 +627,8 @@ export function ParentTable({ data, students = [], onDelete }: { data: Parent[],
 
       {/* Desktop DataTable (hidden on mobile) */}
       <div className="hidden sm:block">
-        <DataTable 
-          columns={columns} 
+        <DataTable
+          columns={columns}
           data={data}
           exportFilename="Parents_Directory"
           exportData={exportData}
