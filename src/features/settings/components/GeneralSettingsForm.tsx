@@ -18,15 +18,26 @@ import { useAuthStore } from "@/stores/authStore";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 const generalSettingsSchema = z.object({
-  madrassaName: z.string().min(1, "Name is required"),
-  shortName: z.string().min(1, "Short name is required"),
-  addressLine1: z.string().min(1, "Address is required"),
-  city: z.string().min(1, "City is required"),
-  state: z.string().min(1, "State is required"),
-  pincode: z.string().min(4, "Pincode is required"),
-  phone: z.string().min(1, "Phone is required"),
-  email: z.string().email("Invalid email"),
+  madrassaName: z.string().trim().min(1, "Institution Name is required"),
+  shortName: z.string().trim().min(1, "Madrassa ID is required"),
+  addressLine1: z.string().trim().min(1, "Address Line 1 is required"),
+  city: z.string().trim().min(1, "City is required"),
+  state: z.string().trim().min(1, "State is required"),
+  pincode: z.string().trim().min(4, "Pincode must be at least 4 characters"),
+  phone: z.string().trim().min(1, "Phone number is required"),
+  email: z.string().trim().email("Valid Email address is required"),
 });
+
+const FIELD_LABELS: Record<keyof GeneralSettingsFormData, string> = {
+  madrassaName: "Institution Name",
+  shortName: "Madrassa ID",
+  addressLine1: "Address Line 1",
+  city: "City",
+  state: "State",
+  pincode: "Pincode (min 4 chars)",
+  phone: "Phone",
+  email: "Email",
+};
 
 type GeneralSettingsFormData = z.infer<typeof generalSettingsSchema>;
 
@@ -36,7 +47,9 @@ export function GeneralSettingsForm() {
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [hasSavedGeneral, setHasSavedGeneral] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const loadedMadrassaRef = useRef<string | null>(null);
   const isSetupIncomplete = madrassa?.isSetupComplete === false;
 
   const form = useForm<GeneralSettingsFormData>({
@@ -55,42 +68,71 @@ export function GeneralSettingsForm() {
 
   useEffect(() => {
     async function loadData() {
-      if (userData?.madrassaId && madrassa) {
-        try {
-          const settings = await generalSettingsService.getGeneralSettings(userData.madrassaId);
-          if (settings) {
-            form.reset({
-              madrassaName: settings.madrassaName || "",
-              shortName: settings.shortName || "",
-              addressLine1: settings.addressLine1 || "",
-              city: settings.city || "",
-              state: settings.state || "",
-              pincode: settings.pincode || "",
-              phone: settings.phone || "",
-              email: settings.email || "",
-            });
-          } else {
-            // Auto-fill from super-admin inputs during onboarding
-            form.reset({
-              madrassaName: madrassa.name || "",
-              shortName: madrassa.code || "",
-              addressLine1: (madrassa as any).addressLine1 || "",
-              city: (madrassa as any).city || "",
-              state: (madrassa as any).state || "",
-              pincode: (madrassa as any).pincode || "",
-              phone: madrassa.contactNumber || "",
-              email: madrassa.email || "",
-            });
-          }
-        } catch (error) {
-          toast.error("Failed to load settings");
-        } finally {
-          setInitialLoading(false);
+      if (!userData?.madrassaId || !madrassa) return;
+      if (loadedMadrassaRef.current === userData.madrassaId) return;
+      loadedMadrassaRef.current = userData.madrassaId;
+
+      try {
+        const settings = await generalSettingsService.getGeneralSettings(userData.madrassaId);
+        if (settings) {
+          setHasSavedGeneral(true);
+          form.reset({
+            madrassaName: settings.madrassaName || "",
+            shortName: settings.shortName || madrassa.code || "",
+            addressLine1: settings.addressLine1 || "",
+            city: settings.city || "",
+            state: settings.state || "",
+            pincode: settings.pincode || "",
+            phone: settings.phone || "",
+            email: settings.email || "",
+          });
+        } else {
+          // Auto-fill from super-admin inputs during onboarding
+          form.reset({
+            madrassaName: madrassa.name || "",
+            shortName: madrassa.code || "",
+            addressLine1: (madrassa as any).addressLine1 || "",
+            city: (madrassa as any).city || "",
+            state: (madrassa as any).state || "",
+            pincode: (madrassa as any).pincode || "",
+            phone: madrassa.contactNumber || "",
+            email: madrassa.email || "",
+          });
         }
+      } catch (error) {
+        loadedMadrassaRef.current = null;
+        toast.error("Failed to load settings");
+      } finally {
+        setInitialLoading(false);
       }
     }
     loadData();
   }, [userData?.madrassaId, madrassa, form]);
+
+  const watchedValues = form.watch();
+  const missingFields = (Object.keys(FIELD_LABELS) as Array<keyof GeneralSettingsFormData>).filter(
+    (key) => {
+      const val = (watchedValues[key] ?? "").trim();
+      if (!val) return true;
+      if (key === "pincode" && val.length < 4) return true;
+      if (key === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) return true;
+      return Boolean(form.formState.errors[key]);
+    }
+  );
+
+  const onInvalid = (errors: typeof form.formState.errors) => {
+    const invalidKeys = Object.keys(errors) as Array<keyof GeneralSettingsFormData>;
+    const invalidNames = invalidKeys.map((k) => FIELD_LABELS[k] || k);
+    if (invalidNames.length > 0) {
+      toast.error(`Missing or invalid fields: ${invalidNames.join(", ")}`);
+    } else {
+      toast.error("Please fill all required general settings fields.");
+    }
+    const firstKey = invalidKeys[0];
+    if (firstKey) {
+      form.setFocus(firstKey);
+    }
+  };
 
   const onSubmit = async (data: GeneralSettingsFormData) => {
     const userId = userData?.id || userData?.uid;
@@ -107,6 +149,7 @@ export function GeneralSettingsForm() {
       if (setMadrassa && madrassa) {
         setMadrassa({ ...madrassa, name: data.madrassaName });
       }
+      setHasSavedGeneral(true);
 
       toast.success("General settings saved successfully");
       
@@ -153,11 +196,56 @@ export function GeneralSettingsForm() {
   return (
     <div className="space-y-6">
       {isSetupIncomplete && (
-        <Alert variant="default" className="bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200 border-blue-200 dark:border-blue-800">
-          <AlertCircle className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-          <AlertTitle className="font-semibold text-blue-800 dark:text-blue-300">Welcome to M-ERP!</AlertTitle>
-          <AlertDescription className="text-blue-700 dark:text-blue-300">
-            Please complete your general settings to initialize the system. Some details have been pre-filled for you.
+        <Alert
+          variant="default"
+          className={
+            missingFields.length > 0
+              ? "bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-800"
+              : "bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200 border-blue-200 dark:border-blue-800"
+          }
+        >
+          <AlertCircle
+            className={
+              missingFields.length > 0
+                ? "h-4 w-4 text-amber-600 dark:text-amber-400"
+                : "h-4 w-4 text-blue-600 dark:text-blue-400"
+            }
+          />
+          <AlertTitle
+            className={
+              missingFields.length > 0
+                ? "font-semibold text-amber-800 dark:text-amber-300"
+                : "font-semibold text-blue-800 dark:text-blue-300"
+            }
+          >
+            {missingFields.length > 0
+              ? "Complete Missing General Settings"
+              : hasSavedGeneral
+                ? "General Settings Saved — Continue Setup"
+                : "Welcome to M-ERP!"}
+          </AlertTitle>
+          <AlertDescription
+            className={
+              missingFields.length > 0
+                ? "text-amber-800 dark:text-amber-300 space-y-1.5"
+                : "text-blue-700 dark:text-blue-300"
+            }
+          >
+            {missingFields.length > 0 ? (
+              <>
+                <p>
+                  Please fill in all required fields below and click <strong>Save &amp; Continue</strong>.
+                </p>
+                <p className="font-semibold">
+                  Missing or invalid fields:{" "}
+                  {missingFields.map((k) => FIELD_LABELS[k]).join(", ")}
+                </p>
+              </>
+            ) : hasSavedGeneral ? (
+              "Your General Settings are saved. Please complete the remaining tabs (Academic, Class Config, Subject Config, Grades, Attendance, Promotion, Fee Management) and click Complete Setup on Fee Management to unlock your Dashboard."
+            ) : (
+              "Please review your pre-filled institution details below and click Save & Continue to proceed with Academic Year and Class setup."
+            )}
           </AlertDescription>
         </Alert>
       )}
@@ -197,7 +285,7 @@ export function GeneralSettingsForm() {
               </div>
             </div>
           </div>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Institution Name</Label>

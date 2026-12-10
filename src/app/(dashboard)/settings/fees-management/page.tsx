@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import { feeCategoryService } from "@/features/fees/services/feeCategoryService";
 import { FeeCategoryClient } from "@/features/fees/components/FeeCategoryClient";
 import { Button } from "@/components/ui/button";
-import { Plus, ArrowRight, Loader2 } from "lucide-react";
+import { Plus, CheckCircle2, Loader2 } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
+import { madrassaService } from "@/features/super-admin/services/madrassaService";
+import { generalSettingsService } from "@/features/settings/services/generalSettingsService";
 import { useRouter } from "next/navigation";
 import { FeeCategory } from "@/types/schema";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
@@ -14,7 +16,7 @@ import { toast } from "sonner";
 import { FeeCategoryFormValues } from "@/features/fees/schemas/feeSchemas";
 
 export default function FeeManagementPage() {
-  const { userData } = useAuthStore();
+  const { userData, madrassa, setMadrassa } = useAuthStore();
   const router = useRouter();
   const [categories, setCategories] = useState<FeeCategory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -113,11 +115,42 @@ export default function FeeManagementPage() {
         }} 
       />
       
-      {useAuthStore.getState().madrassa?.isSetupComplete === false && (
+      {madrassa?.isSetupComplete === false && (
         <div className="flex justify-end mt-8 pt-4 border-t">
-          <Button type="button" onClick={() => { setNavigatingNext(true); router.push("/settings/appearance"); }} disabled={navigatingNext}>
-            {navigatingNext ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            {navigatingNext ? "Loading..." : "Save & Continue"} {!navigatingNext && <ArrowRight className="ml-2 h-4 w-4" />}
+          <Button
+            type="button"
+            onClick={async () => {
+              const userId = userData?.id || userData?.uid;
+              if (!userData?.madrassaId || !userId) return;
+              setNavigatingNext(true);
+              try {
+                const general = await generalSettingsService.getGeneralSettings(userData.madrassaId);
+                if (!general || !general.madrassaName || !general.addressLine1 || !general.city || !general.state || !general.pincode || !general.phone || !general.email) {
+                  toast.error("Please fill and save all required General Settings first.");
+                  router.push("/settings/general");
+                  return;
+                }
+                await madrassaService.completeSetup(userData.madrassaId, userId);
+                if (setMadrassa && madrassa) {
+                  setMadrassa({ ...madrassa, isSetupComplete: true });
+                }
+                toast.success("Setup completed! Welcome to M-ERP.");
+                router.push("/management");
+              } catch (err: unknown) {
+                const msg = err instanceof Error ? err.message : "Failed to finish setup. Please try again.";
+                toast.error(msg);
+                setNavigatingNext(false);
+              }
+            }}
+            disabled={navigatingNext}
+            className="bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-bold"
+          >
+            {navigatingNext ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <CheckCircle2 className="mr-2 h-4 w-4" />
+            )}
+            {navigatingNext ? "Completing Setup..." : "Complete Setup & Open Dashboard"}
           </Button>
         </div>
       )}

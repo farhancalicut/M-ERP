@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 
 import { useAuthStore } from "@/stores/authStore";
+import { safeSessionStorage } from "@/lib/safeStorage";
 import { noticeService } from "@/features/notifications/services/noticeService";
 import {
   actionAlertsService,
@@ -75,11 +76,11 @@ export function StartupPopupsManager() {
     const actionKey = ACTION_SEEN_KEY(uid);
 
     const shouldCheckNotices =
-      typeof window !== "undefined" && !sessionStorage.getItem(noticeKey);
+      typeof window !== "undefined" && !safeSessionStorage.getItem(noticeKey);
     const shouldCheckActions =
       typeof window !== "undefined" &&
       ACTION_ROLES.has(userData.role) &&
-      !sessionStorage.getItem(actionKey);
+      !safeSessionStorage.getItem(actionKey);
 
     if (!shouldCheckNotices && !shouldCheckActions) return;
 
@@ -105,10 +106,10 @@ export function StartupPopupsManager() {
         actionsRes.status === "fulfilled" ? actionsRes.value : [];
 
       if (shouldCheckNotices && fetchedNotices.length === 0) {
-        sessionStorage.setItem(noticeKey, "1");
+        safeSessionStorage.setItem(noticeKey, "1");
       }
       if (shouldCheckActions && fetchedActions.length === 0) {
-        sessionStorage.setItem(actionKey, "1");
+        safeSessionStorage.setItem(actionKey, "1");
       }
 
       setActiveNotices(fetchedNotices);
@@ -139,7 +140,7 @@ export function StartupPopupsManager() {
 
   const closeNoticePopup = () => {
     if (uid && typeof window !== "undefined") {
-      sessionStorage.setItem(NOTICE_SEEN_KEY(uid), "1");
+      safeSessionStorage.setItem(NOTICE_SEEN_KEY(uid), "1");
     }
     setIsNoticeOpen(false);
 
@@ -148,7 +149,7 @@ export function StartupPopupsManager() {
       uid &&
       actionAlerts.length > 0 &&
       typeof window !== "undefined" &&
-      !sessionStorage.getItem(ACTION_SEEN_KEY(uid))
+      !safeSessionStorage.getItem(ACTION_SEEN_KEY(uid))
     ) {
       setTimeout(() => setIsActionOpen(true), 150);
     }
@@ -156,7 +157,7 @@ export function StartupPopupsManager() {
 
   const closeActionPopup = () => {
     if (uid && typeof window !== "undefined") {
-      sessionStorage.setItem(ACTION_SEEN_KEY(uid), "1");
+      safeSessionStorage.setItem(ACTION_SEEN_KEY(uid), "1");
     }
     setIsActionOpen(false);
   };

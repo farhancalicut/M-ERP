@@ -1,16 +1,17 @@
 import path from "node:path";
 import withPWAInit from "@ducanh2912/next-pwa";
 
+const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+
 const withPWA = withPWAInit({
   dest: "public",
-  disable: process.env.NODE_ENV === "development",
+  // Disable PWA SW in dev and in demo mode so frequent demo updates never cause stale ChunkLoadErrors
+  disable: isDemoMode || process.env.NODE_ENV === "development",
   // Exclude firestore and auth api requests from caching
   workboxOptions: {
     exclude: [/.*firestore\.googleapis\.com.*/, /.*securetoken\.googleapis\.com.*/, /.*identitytoolkit\.googleapis\.com.*/],
   }
 });
-
-const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {

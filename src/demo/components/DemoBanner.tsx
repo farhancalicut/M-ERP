@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Sparkles, RotateCcw, ChevronUp, ChevronDown, LogOut, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,15 @@ export function DemoBanner() {
   const { userData, clearUser } = useAuthStore();
   const [expanded, setExpanded] = useState(false);
   const [switchingUid, setSwitchingUid] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => regs.forEach((r) => r.unregister().catch(() => {})))
+        .catch(() => {});
+    }
+  }, []);
 
   // Login & forgot-password already render DemoRoleLoginPanel
   if (!userData || pathname === "/login" || pathname === "/forgot-password") {

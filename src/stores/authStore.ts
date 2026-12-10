@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { User } from "firebase/auth";
 import { User as UserSchema } from "@/types/schema";
+import { safeSessionStorage } from "@/lib/safeStorage";
 
 interface AuthState {
   user: User | null;
@@ -32,7 +33,7 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'auth-storage',
-      storage: createJSONStorage(() => sessionStorage),
+      storage: createJSONStorage(() => safeSessionStorage),
       partialize: (state) => ({ 
         userData: state.userData, 
         currentAcademicYear: state.currentAcademicYear, 

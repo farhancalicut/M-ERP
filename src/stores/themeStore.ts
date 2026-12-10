@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { safeLocalStorage } from '@/lib/safeStorage';
 
 export type ColorTheme = 'teal' | 'blue' | 'rose';
 export type FontFamily = 'inter' | 'roboto' | 'outfit';
@@ -27,6 +28,7 @@ export const useThemeStore = create<ThemeState>()(
     }),
     {
       name: 'merp-theme-preferences',
+      storage: createJSONStorage(() => safeLocalStorage),
     }
   )
 );

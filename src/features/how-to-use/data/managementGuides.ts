@@ -59,8 +59,8 @@ export const managementGuides: GuideItem[] = [
       ml: "2. ലോഗിൻ ചെയ്ത ഉടൻ നിർബന്ധമായും ചെയ്യേണ്ട സെറ്റിംഗുകൾ (മദ്രസ വിവരങ്ങളും അക്കാദമിക് ഡാറ്റയും)",
     },
     menuPath: {
-      en: "Settings -> General -> Academic -> Classes -> Subjects -> Grades -> Attendance -> Promotion -> Fee Management -> Profile",
-      ml: "Settings -> General -> Academic -> Classes -> Subjects -> Grades -> Attendance -> Promotion -> Fee Management -> Profile",
+      en: "Settings -> General -> Academic -> Classes -> Subjects -> Grades -> Attendance -> Promotion -> Fee Management",
+      ml: "Settings -> General -> Academic -> Classes -> Subjects -> Grades -> Attendance -> Promotion -> Fee Management",
     },
     purpose: {
       en: "Complete the compulsory step-by-step setup wizard immediately after your first login so your madrassa identity, active academic year, classes, subjects, holidays, and fees are ready before adding staff or students.",
@@ -107,17 +107,10 @@ export const managementGuides: GuideItem[] = [
         },
       },
       {
-        title: { en: "Step 6 — Configure Fee Categories & Class Pricing (Fee Management)", ml: "ഘട്ടം 6 — ഫീസ് ഇനങ്ങളും നിരക്കുകളും നിശ്ചയിക്കുക (Fee Management)" },
+        title: { en: "Step 6 — Configure Fees & Complete Setup (Fee Management)", ml: "ഘട്ടം 6 — ഫീസ് നിരക്കുകൾ സെറ്റ് ചെയ്ത് സെറ്റപ്പ് പൂർത്തിയാക്കുക (Fee Management)" },
         detail: {
-          en: "Add Recurring Monthly fees (e.g. Tuition Fee) and One-Time fees (e.g. Admission Fee, Book Fee, Exam Fee) with exact amounts per class. Click Save & Continue when done.",
-          ml: "മാസ ഫീസ് (Tuition Fee), വൺ-ടൈം ഫീസുകൾ (Admission Fee, Book Fee, Exam Fee) എന്നിവയും ഓരോ ക്ലാസ്സിലെയും തുകയും നൽകി Save & Continue ക്ലിക്ക് ചെയ്യുക.",
-        },
-      },
-      {
-        title: { en: "Step 7 — Confirm Manager Profile to Unlock Dashboard", ml: "ഘട്ടം 7 — പ്രൊഫൈൽ സ്ഥിരീകരിച്ച് ഡാഷ്ബോർഡ് തുറക്കുക" },
-        detail: {
-          en: "Verify your Manager Display Name and Email on the final Profile screen and submit. This marks Initial Setup as complete and unlocks the Management Dashboard and every menu.",
-          ml: "അവസാനത്തെ Profile പേജിൽ നിങ്ങളുടെ പേരും ഇമെയിലും സേവ് ചെയ്യുന്നതോടെ പ്രാരംഭ സെറ്റപ്പ് പൂർത്തിയാകുകയും മാനേജ്മെന്റ് ഡാഷ്ബോർഡും എല്ലാ മെനുകളും തുറന്നുവരികയും ചെയ്യും.",
+          en: "Add Recurring Monthly fees (e.g. Tuition Fee) and One-Time fees (e.g. Admission Fee, Book Fee, Exam Fee) with exact amounts per class. Then click Complete Setup & Open Dashboard to finish initial setup and unlock all ERP menus.",
+          ml: "മാസ ഫീസ് (Tuition Fee), വൺ-ടൈം ഫീസുകൾ (Admission Fee, Book Fee, Exam Fee) എന്നിവയും ഓരോ ക്ലാസ്സിലെയും തുകയും നൽകുക. തുടർന്ന് Complete Setup & Open Dashboard ക്ലിക്ക് ചെയ്യുന്നതോടെ സെറ്റപ്പ് പൂർത്തിയാകുകയും ഡാഷ്ബോർഡും എല്ലാ മെനുകളും തുറന്നുവരികയും ചെയ്യും.",
         },
       },
     ],

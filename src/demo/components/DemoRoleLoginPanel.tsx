@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Sparkles, RotateCcw, Loader2, Shield, UserCheck, BookOpen, Users, GraduationCap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { authService } from "@/features/auth/services/authService";
@@ -18,6 +18,15 @@ const ROLE_ICONS: Record<DemoPersona["role"], React.ReactNode> = {
 
 export function DemoRoleLoginPanel() {
   const [loadingUid, setLoadingUid] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => regs.forEach((r) => r.unregister().catch(() => {})))
+        .catch(() => {});
+    }
+  }, []);
 
   const handleDemoLogin = async (persona: DemoPersona) => {
     setLoadingUid(persona.uid);
