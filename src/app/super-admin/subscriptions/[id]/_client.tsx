@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Save, ShieldAlert, CheckCircle2, CalendarDays, AlertCircle } from "lucide-react";
+import { ArrowLeft, Save, ShieldAlert, CheckCircle2, CalendarDays, AlertCircle, Unlock } from "lucide-react";
 import Link from "next/link";
 import { format, differenceInDays } from "date-fns";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -34,6 +34,7 @@ export default function EditSubscriptionPage() {
   const [plans, setPlans] = useState<PlatformSubscriptionPlan[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isUnlocking, setIsUnlocking] = useState(false);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -80,7 +81,7 @@ export default function EditSubscriptionPage() {
         subscriptionPlan: data.subscriptionPlan,
         subscriptionExpiry: Timestamp.fromDate(data.subscriptionExpiry),
       });
-      if (madrassa.status !== data.status) {
+      if (madrassa.status !== data.status || (data.status === "ACTIVE" && madrassa.subscriptionStatus === "LOCKED")) {
         await madrassaService.updateMadrassaStatus(id as string, data.status as Status);
       }
       toast.success("Subscription updated successfully");
@@ -89,6 +90,21 @@ export default function EditSubscriptionPage() {
       toast.error(error.message || "Failed to update subscription");
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleQuickUnlock = async () => {
+    if (!id || !madrassa) return;
+    setIsUnlocking(true);
+    try {
+      await madrassaService.reactivateMadrassa(id as string);
+      setMadrassa({ ...madrassa, status: "ACTIVE", subscriptionStatus: "ACTIVE" });
+      form.setValue("status", "ACTIVE");
+      toast.success(`${madrassa.name} unlocked! All users can log in again.`);
+    } catch (error: any) {
+      toast.error(error.message || "Failed to unlock madrassa");
+    } finally {
+      setIsUnlocking(false);
     }
   };
 
@@ -139,6 +155,29 @@ export default function EditSubscriptionPage() {
           </p>
         </div>
       </div>
+
+      {madrassa.subscriptionStatus === "LOCKED" && (
+        <div className="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <ShieldAlert className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+            <div>
+              <h4 className="font-semibold text-red-900 dark:text-red-300">System is Currently Locked</h4>
+              <p className="text-red-700 dark:text-red-400 text-sm mt-0.5">
+                All users (including the Manager) are blocked from signing in while subscriptionStatus is LOCKED.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            onClick={handleQuickUnlock}
+            disabled={isUnlocking}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shrink-0"
+          >
+            <Unlock className="w-4 h-4 mr-2" />
+            {isUnlocking ? "Unlocking..." : "Unlock System Now"}
+          </Button>
+        </div>
+      )}
 
       <div className="bg-card border rounded-lg shadow-sm p-6">
         <Form {...form}>
