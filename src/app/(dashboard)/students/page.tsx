@@ -15,6 +15,16 @@ import { classService } from "@/features/academic/services/classService";
 import { Class } from "@/types/schema";
 import { toast } from "sonner";
 import { PageSkeleton } from "@/components/shared/PageSkeleton";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function StudentsPage() {
   const { userData } = useAuthStore();
@@ -22,6 +32,8 @@ export default function StudentsPage() {
   const [classes, setClasses] = useState<Class[]>([]);
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState<Record<string, string>>({});
+  const [deleteTarget, setDeleteTarget] = useState<Student | null>(null);
+  const [deleting, setDeleting] = useState(false);
   
   // Note: For a robust implementation, startAfter cursor and fetching more logic goes here.
 
@@ -46,18 +58,28 @@ export default function StudentsPage() {
     fetchStudents(filters);
   }, [fetchStudents, filters]);
 
-  const handleDelete = async (studentId: string) => {
+  const canManageStudents =
+    userData?.role === "MANAGEMENT" || userData?.role === "PRINCIPAL";
+
+  const handleRequestDelete = (studentId: string) => {
+    const target = students.find((s) => s.studentId === studentId) || null;
+    setDeleteTarget(target);
+  };
+
+  const handleConfirmDelete = async () => {
     const uid = userData?.id || userData?.uid || "SYSTEM";
-    if (!userData?.madrassaId) return;
-    
-    if (confirm("Are you sure you want to delete this student?")) {
-      try {
-        await studentService.softDeleteStudent(studentId, uid);
-        toast.success("Student deleted successfully");
-        fetchStudents(filters); // Refresh
-      } catch (error: any) {
-        toast.error("Failed to delete student");
-      }
+    if (!userData?.madrassaId || !deleteTarget) return;
+
+    setDeleting(true);
+    try {
+      await studentService.softDeleteStudent(deleteTarget.studentId, uid);
+      toast.success("Student removed successfully");
+      setDeleteTarget(null);
+      fetchStudents(filters);
+    } catch {
+      toast.error("Failed to delete student");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -94,8 +116,36 @@ export default function StudentsPage() {
             <PageSkeleton variant="list" />
           </div>
         ) : (
-          <StudentTable data={students} classes={classes} onDelete={handleDelete} />
+          <StudentTable
+            data={students}
+            classes={classes}
+            {...(canManageStudents ? { onDelete: handleRequestDelete } : {})}
+          />
         )}
+
+        <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && !deleting && setDeleteTarget(null)}>
+          <AlertDialogContent className="rounded-2xl">
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete Student Record?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This will remove <strong>{deleteTarget?.name}</strong> from the active students list and adjust class strength.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleConfirmDelete();
+                }}
+                disabled={deleting}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {deleting ? "Deleting..." : "Delete Student"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </RoleGuard>
   );

@@ -17,7 +17,6 @@ import {
   Copy,
   Check,
   KeyRound,
-  Mail,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -43,7 +42,6 @@ interface GetParentColumnsOptions {
   busyRowId: string | null;
   onCopy: (key: string, text: string, label?: string) => void;
   onGenerateTempPassword: (parentId: string, cred: ParentCredentialSummary) => void;
-  onSendResetEmail: (parentId: string, email: string) => void;
   onDelete?: ((id: string) => void) | undefined;
 }
 
@@ -55,7 +53,6 @@ export const getParentColumns = ({
   busyRowId,
   onCopy,
   onGenerateTempPassword,
-  onSendResetEmail,
   onDelete,
 }: GetParentColumnsOptions): ColumnDef<Parent>[] => [
   {
@@ -176,22 +173,9 @@ export const getParentColumns = ({
       }
 
       return (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={isBusy || !cred.email}
-          onClick={() => onSendResetEmail(p.parentId, cred.email)}
-          className="h-7 px-2.5 rounded-lg text-xs font-semibold"
-          title="Account is already activated. Click to email a password reset link."
-        >
-          {isBusy ? (
-            <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
-          ) : (
-            <Mail className="h-3.5 w-3.5 mr-1 text-blue-600" />
-          )}
-          Send Reset Link
-        </Button>
+        <Badge className="bg-[#ABC270]/15 text-[#473C33] dark:text-[#ABC270] border-0 font-semibold text-[11px]">
+          Activated
+        </Badge>
       );
     },
   },
@@ -329,18 +313,6 @@ export function ParentTable({
     }
   };
 
-  const handleSendResetEmail = async (parentId: string, email: string) => {
-    setBusyRowId(parentId);
-    try {
-      await parentService.sendParentPasswordReset(email);
-      toast.success(`Password reset email sent to ${email}`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to send reset email");
-    } finally {
-      setBusyRowId(null);
-    }
-  };
-
   const columns = useMemo(
     () =>
       getParentColumns({
@@ -351,7 +323,6 @@ export function ParentTable({
         busyRowId,
         onCopy: handleCopy,
         onGenerateTempPassword: handleGenerateTempPassword,
-        onSendResetEmail: handleSendResetEmail,
         onDelete,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -573,16 +544,9 @@ export function ParentTable({
                             </Button>
                           )
                         ) : (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={isBusy || !cred.email}
-                            onClick={() => handleSendResetEmail(parent.parentId, cred.email)}
-                            className="h-7 px-2 text-[11px]"
-                          >
-                            Send Reset Link
-                          </Button>
+                          <Badge className="bg-[#ABC270]/15 text-[#473C33] dark:text-[#ABC270] border-0 font-semibold text-[11px]">
+                            Activated
+                          </Badge>
                         )}
                       </div>
                     )}
@@ -606,7 +570,7 @@ export function ParentTable({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <Button
                       variant="outline"
                       size="sm"
@@ -617,6 +581,18 @@ export function ParentTable({
                         <Edit className="w-3.5 h-3.5 mr-1" /> Edit
                       </Link>
                     </Button>
+                    {onDelete && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onDelete(parent.parentId)}
+                        className="h-8 px-2.5 rounded-xl text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                        title="Delete Parent Account"
+                      >
+                        <Trash className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
                   </div>
                 </div>
               </div>

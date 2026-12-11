@@ -9,6 +9,7 @@ import {
   getDocs,
   getDoc,
   updateDoc,
+  deleteDoc,
   Timestamp,
   runTransaction,
   deleteField,
@@ -117,7 +118,9 @@ export const staffService = {
       ),
     ]);
 
-    const activatedRecords: StaffAccountRecord[] = usersSnap.docs.map((d) => {
+    const activatedRecords: StaffAccountRecord[] = usersSnap.docs
+      .filter((d) => d.data().status !== "DELETED")
+      .map((d) => {
       const u = { id: d.id, uid: d.id, ...d.data() } as User;
       const isCurrentlyActive = u.isActive !== false && u.status === "ACTIVE";
       return {
@@ -248,6 +251,48 @@ export const staffService = {
     if (madrassaId && statChange !== 0) {
       import("@/features/reports/services/dashboardService").then(({ dashboardService }) => {
         dashboardService.updateStatCounter(madrassaId, "totalTeachers", statChange).catch(console.error);
+      });
+    }
+  },
+
+  async deletePendingStaff(pendingDocId: string): Promise<void> {
+    await deleteDoc(doc(db, "pendingUsers", pendingDocId));
+  },
+
+  async deleteActivatedStaff(uid: string): Promise<void> {
+    let madrassaId = "";
+    let wasActive = false;
+
+    await runTransaction(db, async (transaction) => {
+      const userRef = doc(db, "users", uid);
+      const userSnap = await transaction.get(userRef);
+      if (!userSnap.exists()) return;
+
+      const userData = userSnap.data() as User;
+      madrassaId = userData.madrassaId;
+      wasActive = userData.isActive !== false && userData.status === "ACTIVE";
+
+      const classDocs = [];
+      if (userData.assignedClassIds && userData.assignedClassIds.length > 0) {
+        for (const cid of userData.assignedClassIds) {
+          classDocs.push(await transaction.get(doc(db, "classes", cid)));
+        }
+      }
+
+      for (const cDoc of classDocs) {
+        if (cDoc.exists() && cDoc.data().classTeacherId === uid) {
+          transaction.update(cDoc.ref, { classTeacherId: deleteField() });
+        }
+      }
+
+      transaction.delete(userRef);
+    });
+
+    await deleteDoc(doc(db, "salaryStructures", uid)).catch(() => {});
+
+    if (madrassaId && wasActive) {
+      import("@/features/reports/services/dashboardService").then(({ dashboardService }) => {
+        dashboardService.updateStatCounter(madrassaId, "totalTeachers", -1).catch(console.error);
       });
     }
   },

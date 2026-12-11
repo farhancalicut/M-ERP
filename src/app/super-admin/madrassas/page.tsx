@@ -11,8 +11,8 @@ import {
   Copy,
   Check,
   KeyRound,
-  Mail,
   MoreHorizontal,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +33,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "sonner";
 
@@ -61,24 +71,44 @@ export default function MadrassasPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<FilterStatus>("All");
+  const [deleteTarget, setDeleteTarget] = useState<Madrassa | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const loadMadrassas = async () => {
+    try {
+      const [data, creds] = await Promise.all([
+        madrassaService.getAllMadrassas(),
+        madrassaService.getManagementCredentialsMap().catch(() => ({})),
+      ]);
+      setMadrassas(data);
+      setCredMap(creds);
+    } catch (error) {
+      console.error("Failed to fetch madrassas", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchMadrassas = async () => {
-      try {
-        const [data, creds] = await Promise.all([
-          madrassaService.getAllMadrassas(),
-          madrassaService.getManagementCredentialsMap().catch(() => ({})),
-        ]);
-        setMadrassas(data);
-        setCredMap(creds);
-      } catch (error) {
-        console.error("Failed to fetch madrassas", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchMadrassas();
+    loadMadrassas();
   }, []);
+
+  const handleConfirmDeleteMadrassa = async () => {
+    if (!deleteTarget) return;
+    const mId = deleteTarget.id || deleteTarget.code;
+    if (!mId) return;
+    setDeleting(true);
+    try {
+      await madrassaService.deleteMadrassaAccount(mId);
+      toast.success(`${deleteTarget.name} and its login accounts deleted`);
+      setDeleteTarget(null);
+      await loadMadrassas();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete madrassa account");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const handleCopy = async (key: string, text: string, label = "Value") => {
     if (!text) return;
@@ -104,18 +134,6 @@ export default function MadrassasPage() {
       toast.success("New temporary password generated. Click Copy to share it.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to generate password");
-    } finally {
-      setBusyRowId(null);
-    }
-  };
-
-  const handleSendResetEmail = async (mId: string, email: string) => {
-    setBusyRowId(mId);
-    try {
-      await madrassaService.sendManagerPasswordReset(email);
-      toast.success(`Password reset email sent to ${email}`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to send reset email");
     } finally {
       setBusyRowId(null);
     }
@@ -249,22 +267,9 @@ export default function MadrassasPage() {
         }
 
         return (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={isBusy || !cred.loginEmail}
-            onClick={() => handleSendResetEmail(mId, cred.loginEmail)}
-            className="h-7 px-2.5 rounded-lg text-xs font-semibold"
-            title="Account is already activated in Firebase Auth. Click to email a password reset link."
-          >
-            {isBusy ? (
-              <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
-            ) : (
-              <Mail className="h-3.5 w-3.5 mr-1 text-blue-600" />
-            )}
-            Send Reset Link
-          </Button>
+          <span className="inline-flex items-center rounded-md bg-[#ABC270]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#473C33] dark:text-[#ABC270]">
+            Activated
+          </span>
         );
       },
     },
@@ -356,6 +361,14 @@ export default function MadrassasPage() {
                   Edit Details
                 </Link>
               </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => setDeleteTarget(madrassa)}
+                className="cursor-pointer text-destructive focus:text-destructive"
+              >
+                <Trash2 className="w-4 h-4 mr-2" />
+                Delete Account
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         );
@@ -394,11 +407,10 @@ export default function MadrassasPage() {
                 variant={filter === f ? "default" : "ghost"}
                 size="sm"
                 onClick={() => setFilter(f)}
-                className={`rounded-xl text-xs font-semibold transition-all ${
-                  filter === f
-                    ? "bg-[#ABC270] text-[#473C33] shadow-xs hover:bg-[#ABC270]/90"
-                    : "text-muted-foreground hover:bg-[#ABC270]/15 hover:text-[#473C33]"
-                }`}
+                className={`rounded-xl text-xs font-semibold transition-all ${filter === f
+                  ? "bg-[#ABC270] text-[#473C33] shadow-xs hover:bg-[#ABC270]/90"
+                  : "text-muted-foreground hover:bg-[#ABC270]/15 hover:text-[#473C33]"
+                  }`}
               >
                 {f}
               </Button>
@@ -450,13 +462,12 @@ export default function MadrassasPage() {
                       </p>
                     </div>
                     <span
-                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                        status === "Active"
-                          ? "bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border border-[#ABC270]/30"
-                          : status === "Grace"
-                            ? "bg-[#FEC868]/25 text-[#473C33] dark:text-[#FEC868] border border-[#FEC868]/40"
-                            : "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400 border border-red-200"
-                      }`}
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${status === "Active"
+                        ? "bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border border-[#ABC270]/30"
+                        : status === "Grace"
+                          ? "bg-[#FEC868]/25 text-[#473C33] dark:text-[#FEC868] border border-[#FEC868]/40"
+                          : "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400 border border-red-200"
+                        }`}
                     >
                       {status}
                     </span>
@@ -526,16 +537,9 @@ export default function MadrassasPage() {
                             </Button>
                           )
                         ) : (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={isBusy}
-                            onClick={() => handleSendResetEmail(mId, cred.loginEmail)}
-                            className="h-7 px-2 text-[11px]"
-                          >
-                            Send Reset Link
-                          </Button>
+                          <span className="inline-flex items-center rounded-md bg-[#ABC270]/15 px-2 py-0.5 text-[11px] font-semibold text-[#473C33] dark:text-[#ABC270]">
+                            Activated
+                          </span>
                         )}
                       </div>
                     </div>
@@ -587,6 +591,16 @@ export default function MadrassasPage() {
                         <Edit2 className="w-3.5 h-3.5" />
                       </Link>
                     </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setDeleteTarget(m)}
+                      className="h-8 px-2.5 rounded-lg text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+                      title="Delete Madrassa Account"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
                   </div>
                 </div>
               );
@@ -610,6 +624,33 @@ export default function MadrassasPage() {
           )}
         </div>
       </div>
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && !deleting && setDeleteTarget(null)}>
+        <AlertDialogContent className="rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Madrassa & Accounts?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will delete <strong>{deleteTarget?.name}</strong> ({deleteTarget?.code}) along with all its pending and user profile records in Firestore.
+              {deleteTarget?.studentCount && deleteTarget.studentCount > 0
+                ? ` Warning: This madrassa currently has ${deleteTarget.studentCount} active student(s).`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                handleConfirmDeleteMadrassa();
+              }}
+              disabled={deleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting ? "Deleting..." : "Delete Account"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

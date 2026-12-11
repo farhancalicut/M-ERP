@@ -462,5 +462,24 @@ export const madrassaService = {
       throw new Error("A valid email address is required to send a reset email.");
     }
     await sendPasswordResetEmail(auth, email.trim());
+  },
+
+  async deleteMadrassaAccount(madrassaId: string): Promise<void> {
+    const [pendingSnap, usersSnap] = await Promise.all([
+      getDocs(query(collection(db, "pendingUsers"), where("madrassaId", "==", madrassaId))),
+      getDocs(query(collection(db, "users"), where("madrassaId", "==", madrassaId))),
+    ]);
+
+    const refsToDelete = [
+      ...pendingSnap.docs.map((d) => d.ref),
+      ...usersSnap.docs.map((d) => d.ref),
+      doc(db, "madrassas", madrassaId),
+    ];
+
+    for (let i = 0; i < refsToDelete.length; i += 400) {
+      const batch = writeBatch(db);
+      refsToDelete.slice(i, i + 400).forEach((ref) => batch.delete(ref));
+      await batch.commit();
+    }
   }
 };

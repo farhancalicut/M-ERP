@@ -104,12 +104,14 @@ export const getStudentColumns = (classMap: Record<string, string> = {}, onDelet
                   <Edit className="mr-2 h-4 w-4" /> Edit
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem 
-                className="text-destructive focus:text-destructive cursor-pointer"
-                onClick={() => onDelete && onDelete(student.studentId)}
-              >
-                <Trash className="mr-2 h-4 w-4" /> Delete
-              </DropdownMenuItem>
+              {onDelete && (
+                <DropdownMenuItem 
+                  className="text-destructive focus:text-destructive cursor-pointer"
+                  onClick={() => onDelete(student.studentId)}
+                >
+                  <Trash className="mr-2 h-4 w-4" /> Delete
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -260,6 +262,18 @@ export function StudentTable({ data, classes = [], onDelete }: { data: Student[]
                         <Edit className="w-4 h-4 text-muted-foreground" />
                       </Link>
                     </Button>
+                    {onDelete && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onDelete(student.studentId)}
+                        className="h-9 w-9 p-0 rounded-xl text-destructive hover:text-destructive hover:bg-destructive/10"
+                        title="Delete Student"
+                      >
+                        <Trash className="w-4 h-4" />
+                      </Button>
+                    )}
                   </div>
                 </div>
               </div>

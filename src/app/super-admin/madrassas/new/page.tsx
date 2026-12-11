@@ -11,6 +11,7 @@ import { format } from "date-fns";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
@@ -18,6 +19,46 @@ import { madrassaService } from "@/features/super-admin/services/madrassaService
 import { useAuthStore } from "@/stores/authStore";
 import { PlatformSubscriptionPlan, PlatformBoard } from "@/types/schema";
 import { settingsService } from "@/features/super-admin/services/settingsService";
+
+const INDIAN_STATES = [
+  "Kerala",
+  "Tamil Nadu",
+  "Karnataka",
+  "Andhra Pradesh",
+  "Arunachal Pradesh",
+  "Assam",
+  "Bihar",
+  "Chhattisgarh",
+  "Goa",
+  "Gujarat",
+  "Haryana",
+  "Himachal Pradesh",
+  "Jharkhand",
+  "Madhya Pradesh",
+  "Maharashtra",
+  "Manipur",
+  "Meghalaya",
+  "Mizoram",
+  "Nagaland",
+  "Odisha",
+  "Punjab",
+  "Rajasthan",
+  "Sikkim",
+  "Telangana",
+  "Tripura",
+  "Uttar Pradesh",
+  "Uttarakhand",
+  "West Bengal",
+  "Andaman and Nicobar Islands",
+  "Chandigarh",
+  "Dadra and Nagar Haveli and Daman and Diu",
+  "Delhi",
+  "Jammu and Kashmir",
+  "Ladakh",
+  "Lakshadweep",
+  "Puducherry",
+  "Other",
+];
 
 const formSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
@@ -47,10 +88,9 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>;
 
 const STEPS = [
-  { id: 1, title: "Madrassa Details", icon: Building2 },
+  { id: 1, title: "Madrassa & Manager", icon: Building2 },
   { id: 2, title: "Subscription Plan", icon: CreditCard },
-  { id: 3, title: "Manager Account", icon: User },
-  { id: 4, title: "Review", icon: FileText },
+  { id: 3, title: "Review & Create", icon: FileText },
 ];
 
 export default function NewMadrassaPage() {
@@ -59,6 +99,7 @@ export default function NewMadrassaPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [credentials, setCredentials] = useState<{ madrassaCode: string; managerEmail: string; tempPassword: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [sameAsInstitution, setSameAsInstitution] = useState(true);
   
   const [step, setStep] = useState(1);
   const [plans, setPlans] = useState<PlatformSubscriptionPlan[]>([]);
@@ -110,16 +151,30 @@ export default function NewMadrassaPage() {
   const handleNext = async () => {
     let fieldsToValidate: any[] = [];
     if (step === 1) {
-      fieldsToValidate = ["name", "board", "addressLine1", "city", "state", "pincode", "contactNumber", "email"];
+      if (sameAsInstitution) {
+        form.setValue("managerEmail", form.getValues("email"), { shouldValidate: true });
+        form.setValue("managerMobile", form.getValues("contactNumber"), { shouldValidate: true });
+      }
+      fieldsToValidate = [
+        "name",
+        "board",
+        "addressLine1",
+        "city",
+        "state",
+        "pincode",
+        "contactNumber",
+        "email",
+        "managerName",
+        "managerEmail",
+        "managerMobile",
+      ];
     } else if (step === 2) {
       fieldsToValidate = ["subscriptionPlan", "subscriptionExpiry", "paymentAmount", "paymentStatus", "paymentMethod"];
-    } else if (step === 3) {
-      fieldsToValidate = ["managerName", "managerEmail", "managerMobile"];
     }
 
     const isValid = await form.trigger(fieldsToValidate as any);
     if (isValid) {
-      setStep(s => Math.min(s + 1, 4));
+      setStep(s => Math.min(s + 1, 3));
     }
   };
 
@@ -129,7 +184,7 @@ export default function NewMadrassaPage() {
 
   const onSubmit = async (data: FormValues) => {
     // Guard: only submit if we are on the final review step
-    if (step !== 4) return;
+    if (step !== 3) return;
     if (!userData?.uid) return;
     
     setIsSubmitting(true);
@@ -148,7 +203,7 @@ export default function NewMadrassaPage() {
   };
 
   const handleFinalSubmit = () => {
-    if (step !== 4) return;
+    if (step !== 3) return;
     form.handleSubmit(onSubmit)();
   };
 
@@ -251,29 +306,29 @@ Open https://hikmaerp.vercel.app and log in with your Email and Temporary Passwo
       </div>
 
       {/* Progress Bar */}
-      <div className="bg-card border rounded-lg p-4 shadow-sm">
-        <div className="flex items-center justify-between relative">
-          <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-1 bg-muted rounded-full overflow-hidden">
+      <div className="bg-card border border-[#E3DED4] dark:border-border/60 rounded-2xl p-4 sm:p-5 shadow-xs">
+        <div className="flex items-center justify-between relative max-w-2xl mx-auto">
+          <div className="absolute left-6 right-6 top-5 h-1 bg-muted rounded-full overflow-hidden">
             <div 
-              className="h-full bg-primary transition-all duration-300"
-              style={{ width: `${((step - 1) / 3) * 100}%` }}
+              className="h-full bg-[#ABC270] transition-all duration-300"
+              style={{ width: `${((step - 1) / 2) * 100}%` }}
             />
           </div>
-          {STEPS.map((s, index) => {
+          {STEPS.map((s) => {
             const Icon = s.icon;
             const isCompleted = step > s.id;
             const isCurrent = step === s.id;
             
             return (
-              <div key={s.id} className="relative z-10 flex flex-col items-center gap-2 bg-card px-2">
+              <div key={s.id} className="relative z-10 flex flex-col items-center gap-2 bg-card px-3">
                 <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-colors ${
-                  isCompleted ? 'bg-primary border-primary text-primary-foreground' : 
-                  isCurrent ? 'border-primary text-primary bg-background' : 
+                  isCompleted ? 'bg-[#ABC270] border-[#ABC270] text-[#473C33]' : 
+                  isCurrent ? 'border-[#ABC270] text-[#473C33] dark:text-[#ABC270] bg-background ring-4 ring-[#ABC270]/15' : 
                   'border-muted bg-background text-muted-foreground'
                 }`}>
                   {isCompleted ? <Check className="w-5 h-5" /> : <Icon className="w-5 h-5" />}
                 </div>
-                <span className={`text-xs font-medium hidden sm:block ${isCurrent || isCompleted ? 'text-foreground' : 'text-muted-foreground'}`}>
+                <span className={`text-xs font-semibold text-center ${isCurrent || isCompleted ? 'text-foreground' : 'text-muted-foreground'}`}>
                   {s.title}
                 </span>
               </div>
@@ -282,135 +337,251 @@ Open https://hikmaerp.vercel.app and log in with your Email and Temporary Passwo
         </div>
       </div>
 
-      <div className="bg-card border rounded-lg shadow-sm p-6">
+      <div className="bg-card border border-[#E3DED4] dark:border-border/60 rounded-2xl shadow-xs p-5 sm:p-6">
         <Form {...form}>
           <form onSubmit={(e) => e.preventDefault()} className="space-y-6">
             
-            {/* STEP 1: MADRASSA DETAILS */}
-            <div className={step === 1 ? 'block' : 'hidden'}>
-              <h3 className="text-xl font-semibold mb-6 flex items-center gap-2">
-                <Building2 className="w-5 h-5 text-primary" /> Step 1: Madrassa Details
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Madrassa Name</FormLabel>
-                      <FormControl><Input placeholder="e.g. Al-Noor Islamic Academy" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                <FormField
-                  control={form.control}
-                  name="board"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Board Assignment</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select board" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {isLoadingBoards ? (
-                            <SelectItem value="loading" disabled>Loading boards...</SelectItem>
-                          ) : boards.length === 0 ? (
-                            <SelectItem value="none" disabled>No boards found</SelectItem>
-                          ) : (
-                            boards.map(b => (
-                              <SelectItem key={b.id} value={b.code}>{b.name}</SelectItem>
-                            ))
-                          )}
-                        </SelectContent>
-                      </Select>
-                      <div className="bg-amber-50 text-amber-800 p-2 rounded flex items-start gap-2 text-xs mt-1 border border-amber-200">
-                        <AlertTriangle className="w-4 h-4 shrink-0" />
-                        <p>Board cannot be changed later without Super Admin assistance.</p>
-                      </div>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+            {/* STEP 1: MADRASSA & MANAGER DETAILS */}
+            <div className={step === 1 ? 'space-y-8' : 'hidden'}>
+              <div>
+                <h3 className="text-lg sm:text-xl font-bold mb-1 flex items-center gap-2 text-[#473C33] dark:text-[#F5F3EF]">
+                  <Building2 className="w-5 h-5 text-[#8aa44d]" /> Step 1: Madrassa Details
+                </h3>
+                <p className="text-xs text-muted-foreground mb-5">Enter the institution&apos;s address, contact details, and board.</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Madrassa Name</FormLabel>
+                        <FormControl><Input placeholder="e.g. Al-Noor Islamic Academy" {...field} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <FormField
+                    control={form.control}
+                    name="board"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Board Assignment</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select board" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {isLoadingBoards ? (
+                              <SelectItem value="loading" disabled>Loading boards...</SelectItem>
+                            ) : boards.length === 0 ? (
+                              <SelectItem value="none" disabled>No boards found</SelectItem>
+                            ) : (
+                              boards.map(b => (
+                                <SelectItem key={b.id} value={b.code}>{b.name}</SelectItem>
+                              ))
+                            )}
+                          </SelectContent>
+                        </Select>
+                        <div className="bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 p-2 rounded-lg flex items-start gap-2 text-xs mt-1 border border-amber-200 dark:border-amber-800">
+                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                          <p>Board cannot be changed later without Super Admin assistance.</p>
+                        </div>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-                <FormField
-                  control={form.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Institution Email</FormLabel>
-                      <FormControl><Input placeholder="contact@alnoor.edu" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="contactNumber"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Phone Number</FormLabel>
-                      <FormControl><Input placeholder="+91 98765 43210" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="addressLine1"
-                  render={({ field }) => (
-                    <FormItem className="md:col-span-2">
-                      <FormLabel>Address Line 1</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Street address, building name..." {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="city"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>City</FormLabel>
-                      <FormControl>
-                        <Input placeholder="City" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="state"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>State</FormLabel>
-                      <FormControl>
-                        <Input placeholder="State (e.g. Kerala)" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="pincode"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Pincode</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Pincode" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                  <FormField
+                    control={form.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Institution Email</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="contact@alnoor.edu"
+                            type="email"
+                            {...field}
+                            onChange={(e) => {
+                              field.onChange(e);
+                              if (sameAsInstitution) {
+                                form.setValue("managerEmail", e.target.value);
+                              }
+                            }}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="contactNumber"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Phone Number</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="+91 98765 43210"
+                            {...field}
+                            onChange={(e) => {
+                              field.onChange(e);
+                              if (sameAsInstitution) {
+                                form.setValue("managerMobile", e.target.value);
+                              }
+                            }}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="addressLine1"
+                    render={({ field }) => (
+                      <FormItem className="md:col-span-2">
+                        <FormLabel>Address Line 1</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Street address, building name..." {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="city"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>City / Place</FormLabel>
+                        <FormControl>
+                          <Input placeholder="City or town" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="state"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>State</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select state" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent className="max-h-64">
+                            {INDIAN_STATES.map((st) => (
+                              <SelectItem key={st} value={st}>
+                                {st}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="pincode"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Pincode</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Pincode" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
+              {/* Integrated Manager Account Section */}
+              <div className="pt-6 border-t border-border/60">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                  <div>
+                    <h4 className="text-base font-bold flex items-center gap-2 text-[#473C33] dark:text-[#F5F3EF]">
+                      <User className="w-4 h-4 text-[#8aa44d]" /> Manager Login Details
+                    </h4>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Creates the first Management login account for this madrassa.
+                    </p>
+                  </div>
+                  <label className="flex items-center gap-2 text-xs font-medium cursor-pointer select-none bg-muted/40 border border-border/60 rounded-xl px-3 py-2">
+                    <Checkbox
+                      checked={sameAsInstitution}
+                      onCheckedChange={(checked) => {
+                        const isSame = Boolean(checked);
+                        setSameAsInstitution(isSame);
+                        if (isSame) {
+                          form.setValue("managerEmail", form.getValues("email") || "", { shouldValidate: true });
+                          form.setValue("managerMobile", form.getValues("contactNumber") || "", { shouldValidate: true });
+                        }
+                      }}
+                    />
+                    Same email &amp; phone as institution
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="managerName"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Manager Name</FormLabel>
+                        <FormControl><Input placeholder="e.g. Ahmed Hassan" {...field} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="managerEmail"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Manager Login Email</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="manager@example.com"
+                            type="email"
+                            disabled={sameAsInstitution}
+                            className={sameAsInstitution ? "bg-muted" : ""}
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="managerMobile"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Manager Mobile</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="+91 98765 43210"
+                            disabled={sameAsInstitution}
+                            className={sameAsInstitution ? "bg-muted" : ""}
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
               </div>
             </div>
 
@@ -623,56 +794,10 @@ Open https://hikmaerp.vercel.app and log in with your Email and Temporary Passwo
               )}
             </div>
 
-            {/* STEP 3: MANAGER ACCOUNT */}
+            {/* STEP 3: REVIEW & SUBMIT */}
             <div className={step === 3 ? 'block' : 'hidden'}>
               <h3 className="text-xl font-semibold mb-6 flex items-center gap-2">
-                <User className="w-5 h-5 text-primary" /> Step 3: Manager Account
-              </h3>
-              <p className="text-sm text-muted-foreground mb-6 bg-muted p-3 rounded-md">
-                This person will receive the first login credentials and act as the MANAGEMENT role for this institution.
-              </p>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="managerName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Full Name</FormLabel>
-                      <FormControl><Input placeholder="Ahmed Hassan" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="managerEmail"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Login Email</FormLabel>
-                      <FormControl><Input placeholder="ahmed@example.com" type="email" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="managerMobile"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Mobile Number</FormLabel>
-                      <FormControl><Input placeholder="+91 98765 43210" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-            </div>
-
-            {/* STEP 4: REVIEW & SUBMIT */}
-            <div className={step === 4 ? 'block' : 'hidden'}>
-              <h3 className="text-xl font-semibold mb-6 flex items-center gap-2">
-                <FileText className="w-5 h-5 text-primary" /> Step 4: Review Details
+                <FileText className="w-5 h-5 text-[#8aa44d]" /> Step 3: Review &amp; Create
               </h3>
               
               <div className="space-y-6">
@@ -754,12 +879,21 @@ Open https://hikmaerp.vercel.app and log in with your Email and Temporary Passwo
                 Back
               </Button>
 
-              {step < 4 ? (
-                <Button type="button" onClick={handleNext} className="w-full sm:w-auto">
+              {step < 3 ? (
+                <Button
+                  type="button"
+                  onClick={handleNext}
+                  className="w-full sm:w-auto bg-[#ABC270] hover:bg-[#9ab25e] text-[#473C33] font-semibold rounded-xl"
+                >
                   Next Step
                 </Button>
               ) : (
-                <Button type="button" onClick={handleFinalSubmit} disabled={isSubmitting} className="w-full sm:w-auto">
+                <Button
+                  type="button"
+                  onClick={handleFinalSubmit}
+                  disabled={isSubmitting}
+                  className="w-full sm:w-auto bg-[#ABC270] hover:bg-[#9ab25e] text-[#473C33] font-semibold rounded-xl"
+                >
                   {isSubmitting ? "Creating..." : "Confirm & Create Madrassa"}
                   {!isSubmitting && <Save className="w-4 h-4 ml-2" />}
                 </Button>

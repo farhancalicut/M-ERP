@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -129,7 +130,9 @@ export const parentService = {
     const q = query(collection(db, COLLECTION), ...constraints);
     const snapshot = await getDocs(q);
     
-    let parents = snapshot.docs.map(doc => doc.data() as Parent);
+    let parents = snapshot.docs
+      .map(doc => doc.data() as Parent)
+      .filter(p => p.status !== "DELETED");
     
     // basic client-side filtering if name/mobile search provided
     if (filters.search) {
@@ -160,6 +163,51 @@ export const parentService = {
       deletedBy,
       updatedAt: serverTimestamp()
     });
+  },
+
+  deleteParentAccount: async (
+    parent: Parent,
+    deletedBy: string,
+    actorRole: string,
+    cred?: ParentCredentialSummary
+  ): Promise<void> => {
+    const wasActive = parent.status === "ACTIVE";
+    const docRef = doc(db, COLLECTION, parent.parentId);
+
+    await updateDoc(docRef, {
+      status: "DELETED",
+      deletedAt: serverTimestamp(),
+      deletedBy,
+      updatedAt: serverTimestamp(),
+    });
+
+    if (cred?.isPending && cred.docId) {
+      await deleteDoc(doc(db, "pendingUsers", cred.docId)).catch(() => {});
+    } else if (!cred?.isPending) {
+      const authUid =
+        cred?.docId ||
+        (parent.userId && parent.userId !== parent.parentId && !parent.userId.includes("-")
+          ? parent.userId
+          : "");
+      if (authUid) {
+        if (actorRole === "MANAGEMENT") {
+          await deleteDoc(doc(db, "users", authUid)).catch(() => {});
+        } else {
+          await updateDoc(doc(db, "users", authUid), {
+            status: "DELETED",
+            isActive: false,
+            updatedAt: serverTimestamp(),
+            updatedBy: deletedBy,
+          }).catch(() => {});
+        }
+      }
+    }
+
+    if (parent.madrassaId && wasActive) {
+      import("@/features/reports/services/dashboardService").then(({ dashboardService }) => {
+        dashboardService.updateStatCounter(parent.madrassaId, "totalParents", -1).catch(console.error);
+      });
+    }
   },
 
   getParentCredentialsMap: async (

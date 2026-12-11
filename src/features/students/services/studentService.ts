@@ -276,7 +276,9 @@ export const studentService = {
 
     const students: Student[] = [];
     querySnapshot.forEach((doc) => {
-      students.push({ id: doc.id, studentId: doc.id, ...doc.data() } as unknown as Student);
+      const data = doc.data();
+      if (!filters.status && data.status === "DELETED") return;
+      students.push({ id: doc.id, studentId: doc.id, ...data } as unknown as Student);
     });
 
     const newLastDoc = querySnapshot.docs.length > 0 ? (querySnapshot.docs[querySnapshot.docs.length - 1] || null) : null;

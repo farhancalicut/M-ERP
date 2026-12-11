@@ -13,7 +13,8 @@ import {
   Timestamp,
   QueryConstraint,
   Transaction,
-  updateDoc
+  updateDoc,
+  deleteDoc
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
 import { Alumni, PendingUser } from "@/types/schema";
@@ -151,6 +152,33 @@ export const alumniService = {
       updatedAt: serverTimestamp(),
       updatedBy
     });
+  },
+
+  deleteAlumniAccount: async (
+    alumni: Alumni,
+    deletedBy: string,
+    actorRole: string
+  ): Promise<void> => {
+    if (!alumni.id) return;
+    await deleteDoc(doc(db, COLLECTION, alumni.id));
+
+    const pendingKey = (alumni.userId || alumni.alumniId || "").trim().toLowerCase();
+    if (pendingKey) {
+      await deleteDoc(doc(db, "pendingUsers", pendingKey)).catch(() => {});
+    }
+
+    if (alumni.userId && !alumni.userId.startsWith("ALM")) {
+      if (actorRole === "MANAGEMENT") {
+        await deleteDoc(doc(db, "users", alumni.userId)).catch(() => {});
+      } else {
+        await updateDoc(doc(db, "users", alumni.userId), {
+          status: "DELETED",
+          isActive: false,
+          updatedAt: serverTimestamp(),
+          updatedBy: deletedBy,
+        }).catch(() => {});
+      }
+    }
   },
 
   /**

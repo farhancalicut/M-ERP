@@ -9,13 +9,13 @@ import {
   Copy,
   Check,
   KeyRound,
-  Mail,
   Loader2,
   Phone,
   Search,
   Download,
   FileText,
   BookOpen,
+  Trash2,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { ConfigureSalaryModal } from "@/features/finance/components/ConfigureSalaryModal";
 import { PageSkeleton } from "@/components/shared/PageSkeleton";
 import { toast } from "sonner";
@@ -52,6 +62,8 @@ export default function StaffPage() {
   const [mobileSearch, setMobileSearch] = useState("");
   const [mobilePdfLoading, setMobilePdfLoading] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [deleteTarget, setDeleteTarget] = useState<StaffAccountRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const { userData, madrassa, currentAcademicYear } = useAuthStore();
 
   const loadData = async () => {
@@ -117,15 +129,31 @@ export default function StaffPage() {
     }
   };
 
-  const handleSendResetEmail = async (staff: StaffAccountRecord) => {
-    setBusyRowId(staff.id);
+  const canDeleteStaff = (staff: StaffAccountRecord) => {
+    const myUid = userData?.uid || userData?.id;
+    if (!userData?.role) return false;
+    if (staff.isPending) {
+      return userData.role === "MANAGEMENT" || userData.role === "PRINCIPAL";
+    }
+    return userData.role === "MANAGEMENT" && staff.id !== myUid;
+  };
+
+  const handleConfirmDeleteStaff = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await staffService.sendStaffPasswordReset(staff.email);
-      toast.success(`Password reset email sent to ${staff.email}`);
+      if (deleteTarget.isPending) {
+        await staffService.deletePendingStaff(deleteTarget.id);
+      } else {
+        await staffService.deleteActivatedStaff(deleteTarget.id);
+      }
+      toast.success(`${deleteTarget.displayName} account deleted`);
+      setDeleteTarget(null);
+      await loadData();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to send reset email");
+      toast.error(err instanceof Error ? err.message : "Failed to delete staff account");
     } finally {
-      setBusyRowId(null);
+      setDeleting(false);
     }
   };
 
@@ -286,22 +314,12 @@ export default function StaffPage() {
         }
 
         return (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={isBusy || !s.email}
-            onClick={() => handleSendResetEmail(s)}
-            className="h-7 px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap"
-            title="Account is already activated. Click to email a password reset link."
+          <Badge
+            variant="secondary"
+            className="bg-[#ABC270]/15 text-[#473C33] dark:text-[#ABC270] border-0 font-semibold text-[11px]"
           >
-            {isBusy ? (
-              <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
-            ) : (
-              <Mail className="h-3.5 w-3.5 mr-1 text-blue-600" />
-            )}
-            Send Reset Link
-          </Button>
+            Activated
+          </Badge>
         );
       },
     },
@@ -372,9 +390,27 @@ export default function StaffPage() {
       id: "actions",
       cell: ({ row }) => {
         const staff = row.original;
+        const allowDelete = canDeleteStaff(staff);
+
         if (staff.isPending) {
-          return null;
+          if (!allowDelete) return null;
+          return (
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setDeleteTarget(staff)}
+                className="h-8 px-2.5 rounded-xl text-xs font-semibold text-destructive hover:text-destructive hover:bg-destructive/10"
+                title="Delete pending staff account"
+              >
+                <Trash2 className="h-4 w-4 mr-1" />
+                Delete
+              </Button>
+            </div>
+          );
         }
+
         return (
           <div className="flex justify-end">
             <DropdownMenu>
@@ -406,6 +442,18 @@ export default function StaffPage() {
                     userName={staff.displayName}
                     asDropdownItem
                   />
+                )}
+                {allowDelete && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={() => setDeleteTarget(staff)}
+                      className="cursor-pointer text-destructive focus:text-destructive"
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      <span>Delete Account</span>
+                    </DropdownMenuItem>
+                  </>
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
@@ -716,21 +764,12 @@ export default function StaffPage() {
                               </Button>
                             )
                           ) : (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled={isBusy || !staff.email}
-                              onClick={() => handleSendResetEmail(staff)}
-                              className="h-7 px-2.5 rounded-lg text-[11px] font-semibold"
+                            <Badge
+                              variant="secondary"
+                              className="bg-[#ABC270]/15 text-[#473C33] dark:text-[#ABC270] border-0 font-semibold text-[11px]"
                             >
-                              {isBusy ? (
-                                <Loader2 className="h-3 w-3 mr-1 animate-spin" />
-                              ) : (
-                                <Mail className="h-3 w-3 mr-1 text-blue-600" />
-                              )}
-                              Send Reset Link
-                            </Button>
+                              Activated
+                            </Badge>
                           )}
                         </div>
                       </div>
@@ -746,7 +785,21 @@ export default function StaffPage() {
                           </div>
                         </div>
 
-                        {!staff.isPending && (
+                        {staff.isPending ? (
+                          canDeleteStaff(staff) && (
+                            <div className="pt-1">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setDeleteTarget(staff)}
+                                className="w-full h-8 rounded-xl text-xs font-semibold text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                              >
+                                <Trash2 className="w-3.5 h-3.5 mr-1.5" /> Delete Pending Account
+                              </Button>
+                            </div>
+                          )
+                        ) : (
                           <div className="flex items-center gap-2 pt-1">
                             <Button
                               variant="outline"
@@ -768,6 +821,18 @@ export default function StaffPage() {
                                 <Edit className="w-3.5 h-3.5 mr-1.5" /> Edit
                               </Link>
                             </Button>
+                            {canDeleteStaff(staff) && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setDeleteTarget(staff)}
+                                className="h-8 px-2.5 rounded-xl text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                                title="Delete Account"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -792,6 +857,32 @@ export default function StaffPage() {
           </div>
         </>
       )}
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && !deleting && setDeleteTarget(null)}>
+        <AlertDialogContent className="rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Staff Account?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget?.isPending
+                ? `This will permanently remove the pending login for ${deleteTarget.displayName} (${deleteTarget.email}).`
+                : `This will remove ${deleteTarget?.displayName} (${deleteTarget?.email}) from your staff list, unassign their classes, and block their login immediately. Note: if they already activated, that exact email stays reserved in Firebase Auth unless deleted in Firebase Console.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                handleConfirmDeleteStaff();
+              }}
+              disabled={deleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting ? "Deleting..." : "Delete Account"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
