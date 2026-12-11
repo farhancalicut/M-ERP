@@ -13,7 +13,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
 import { counterService } from "@/services/counterService";
-import { hashPassword } from "@/features/auth/utils/crypto";
+import { hashPassword, generateTemporaryPassword } from "@/features/auth/utils/crypto";
 import { academicYearService } from "@/features/academic/services/academicYearService";
 import { madrassaService } from "@/features/super-admin/services/madrassaService";
 import { dashboardService } from "@/features/reports/services/dashboardService";
@@ -45,15 +45,6 @@ export interface BulkAdmissionResult {
   createdParents: number;
   linkedToExistingParents: number;
   credentials: CreatedParentCredential[];
-}
-
-function generateTempPassword(): string {
-  const charSet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let password = "";
-  for (let i = 0; i < 8; i++) {
-    password += charSet.charAt(Math.floor(Math.random() * charSet.length));
-  }
-  return password;
 }
 
 export function normalizeMobile(raw: string): string {
@@ -188,7 +179,7 @@ export const bulkAdmissionService = {
       const [mobileKey, group] = newParentEntries[i]!;
       const parentId = parentIds[i]!;
       const dummyUserId = `${madrassaSlug}-${parentId.toLowerCase()}`;
-      const tempPassword = generateTempPassword();
+      const tempPassword = generateTemporaryPassword(8);
       const { hash, salt } = await hashPassword(tempPassword);
       const nowTs = Timestamp.now();
 

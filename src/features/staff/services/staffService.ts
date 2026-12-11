@@ -16,7 +16,7 @@ import {
 import { sendPasswordResetEmail } from "firebase/auth";
 import { PendingUser, User } from "@/types/schema";
 import { Role } from "@/types/enums";
-import { hashPassword } from "@/features/auth/utils/crypto";
+import { hashPassword, generateTemporaryPassword } from "@/features/auth/utils/crypto";
 
 export interface OnboardStaffData {
   firstName: string;
@@ -46,27 +46,9 @@ export interface StaffAccountRecord {
   isPending: boolean;
 }
 
-function generateTempPassword(length = 8): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-  let result = "";
-  const cryptoObj = typeof globalThis !== "undefined" ? globalThis.crypto : undefined;
-  if (cryptoObj && cryptoObj.getRandomValues) {
-    const arr = new Uint32Array(length);
-    cryptoObj.getRandomValues(arr);
-    for (let i = 0; i < length; i++) {
-      result += chars[arr[i]! % chars.length]!;
-    }
-  } else {
-    for (let i = 0; i < length; i++) {
-      result += chars[Math.floor(Math.random() * chars.length)]!;
-    }
-  }
-  return result;
-}
-
 export const staffService = {
   async onboardStaff(data: OnboardStaffData, madrassaId: string, createdByUid: string) {
-    const tempPassword = generateTempPassword(8);
+    const tempPassword = generateTemporaryPassword(8);
     const { hash, salt, iterations } = await hashPassword(tempPassword);
 
     // Create Pending User Record using Email as ID
@@ -191,7 +173,7 @@ export const staffService = {
     pendingDocId: string,
     updatedByUid: string
   ): Promise<string> {
-    const newTempPassword = generateTempPassword(8);
+    const newTempPassword = generateTemporaryPassword(8);
     const { hash, salt, iterations } = await hashPassword(newTempPassword);
     await updateDoc(doc(db, "pendingUsers", pendingDocId), {
       passwordHash: hash,

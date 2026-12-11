@@ -15,31 +15,13 @@ import { db } from "@/lib/firebase/firestore";
 import { auth } from "@/lib/firebase/auth";
 import { Parent } from "../types";
 import { PendingUser, User } from "@/types/schema";
-import { hashPassword } from "@/features/auth/utils/crypto";
+import { hashPassword, generateTemporaryPassword } from "@/features/auth/utils/crypto";
 
 export interface ParentCredentialSummary {
   loginId: string;
   email: string;
   isPending: boolean;
   docId: string;
-}
-
-function generateParentTempPassword(length = 8): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-  let result = "";
-  const cryptoObj = typeof globalThis !== "undefined" ? globalThis.crypto : undefined;
-  if (cryptoObj && cryptoObj.getRandomValues) {
-    const arr = new Uint32Array(length);
-    cryptoObj.getRandomValues(arr);
-    for (let i = 0; i < length; i++) {
-      result += chars[arr[i]! % chars.length]!;
-    }
-  } else {
-    for (let i = 0; i < length; i++) {
-      result += chars[Math.floor(Math.random() * chars.length)]!;
-    }
-  }
-  return result;
 }
 
 const COLLECTION = "parents";
@@ -270,7 +252,7 @@ export const parentService = {
     pendingDocId: string,
     updatedByUid: string
   ): Promise<string> => {
-    const newTempPassword = generateParentTempPassword(8);
+    const newTempPassword = generateTemporaryPassword(8);
     const { hash, salt, iterations } = await hashPassword(newTempPassword);
     await updateDoc(doc(db, "pendingUsers", pendingDocId), {
       passwordHash: hash,

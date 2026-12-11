@@ -3,7 +3,7 @@ import { auth } from "@/lib/firebase/auth";
 import { collection, doc, setDoc, getDocs, getDoc, updateDoc, Timestamp, query, orderBy, where, runTransaction, writeBatch, getCountFromServer, limit } from "firebase/firestore";
 import { sendPasswordResetEmail } from "firebase/auth";
 import { Madrassa, SubscriptionStatus, AuditLog, PaymentMethod, PlatformInvoice, PendingUser, User } from "@/types/schema";
-import { hashPassword } from "@/features/auth/utils/crypto";
+import { hashPassword, generateTemporaryPassword } from "@/features/auth/utils/crypto";
 import { uploadToCloudinary } from "@/lib/cloudinary";
 
 import { PlatformSubscriptionPlan } from "@/types/schema";
@@ -79,7 +79,7 @@ export const madrassaService = {
         transaction.set(madrassaRef, madrassaData);
         
         // 3. Generate Temporary Credentials for Manager
-        const tempPassword = Math.random().toString(36).slice(-8);
+        const tempPassword = generateTemporaryPassword(8);
         const { hash, salt, iterations } = await hashPassword(tempPassword);
         const pendingUserRef = doc(db, "pendingUsers", data.managerEmail.toLowerCase());
         transaction.set(pendingUserRef, {
@@ -442,20 +442,7 @@ export const madrassaService = {
     pendingDocId: string,
     updatedByUid: string
   ): Promise<string> {
-    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-    let tempPassword = "";
-    const cryptoObj = typeof globalThis !== "undefined" ? globalThis.crypto : undefined;
-    if (cryptoObj && cryptoObj.getRandomValues) {
-      const arr = new Uint32Array(8);
-      cryptoObj.getRandomValues(arr);
-      for (let i = 0; i < 8; i++) {
-        tempPassword += chars[arr[i]! % chars.length]!;
-      }
-    } else {
-      for (let i = 0; i < 8; i++) {
-        tempPassword += chars[Math.floor(Math.random() * chars.length)]!;
-      }
-    }
+    const tempPassword = generateTemporaryPassword(8);
 
     const { hash, salt, iterations } = await hashPassword(tempPassword);
     const docRef = doc(db, "pendingUsers", pendingDocId);

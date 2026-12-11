@@ -59,11 +59,29 @@ export async function verifyPassword(password: string, hashHex: string, saltHex:
   return hashHex === derivedHashHex;
 }
 
+/**
+ * Generate a digits-only temporary password/PIN so users do not confuse
+ * lookalike characters such as "i", "l", "1", "O", and "0".
+ */
 export function generateTemporaryPassword(length: number = 8): string {
-  const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-  let retVal = "";
-  for (let i = 0, n = charset.length; i < length; ++i) {
-      retVal += charset.charAt(Math.floor(Math.random() * n));
+  const digits = "0123456789";
+  let result = "";
+  const cryptoObj = typeof globalThis !== "undefined" ? globalThis.crypto : undefined;
+
+  if (cryptoObj && cryptoObj.getRandomValues) {
+    const buf = new Uint32Array(1);
+    while (result.length < length) {
+      cryptoObj.getRandomValues(buf);
+      const val = buf[0]!;
+      if (val < 4294967290) {
+        result += digits[val % 10]!;
+      }
+    }
+    return result;
   }
-  return retVal;
+
+  for (let i = 0; i < length; ++i) {
+    result += digits.charAt(Math.floor(Math.random() * 10));
+  }
+  return result;
 }

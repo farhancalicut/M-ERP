@@ -3,7 +3,7 @@ import { db } from "@/lib/firebase/firestore";
 import { madrassaService } from "@/features/super-admin/services/madrassaService";
 import { Student, Parent } from "../types";
 import { counterService } from "@/services/counterService";
-import { hashPassword } from "@/features/auth/utils/crypto";
+import { hashPassword, generateTemporaryPassword } from "@/features/auth/utils/crypto";
 import { PendingUser } from "@/types/schema";
 import { parentService } from "./parentService";
 import { studentFeeService } from "@/features/fees/services/studentFeeService";
@@ -66,11 +66,7 @@ export const admissionService = {
       newParentId = await counterService.generateNextId(madrassaId, 'PAR');
       parentId = newParentId;
       
-      const charSet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      let password = "";
-      for (let i = 0; i < 8; i++) {
-        password += charSet.charAt(Math.floor(Math.random() * charSet.length));
-      }
+      const password = generateTemporaryPassword(8);
 
       newParentCreds = {
         email: data.parentEmail,
