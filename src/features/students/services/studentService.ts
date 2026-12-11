@@ -39,8 +39,10 @@ export const studentService = {
     );
     const snap = await getDocs(q);
     
-    // Enrich with class name
-    const students = snap.docs.map(d => ({ id: d.id, ...d.data() } as unknown as Student));
+    // Enrich with class name and exclude deleted students
+    const students = snap.docs
+      .map(d => ({ id: d.id, ...d.data() } as unknown as Student))
+      .filter(s => s.status !== "DELETED");
     const studentsWithClasses = await Promise.all(
       students.map(async (student) => {
         if (student.classId) {

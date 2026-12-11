@@ -14,7 +14,7 @@ export const studentAdmissionSchema = z.object({
   address: z.string().min(5, "Address must be at least 5 characters"),
   fatherName: z.string().min(2, "Father name is required"),
   motherName: z.string().min(2, "Mother name is required"),
-  guardianRelation: z.enum(['FATHER', 'MOTHER', 'GUARDIAN']),
+  guardianRelation: z.enum(['FATHER', 'MOTHER', 'GUARDIAN']).optional().default('FATHER'),
   parentMobile: z.string().regex(/^\+?[0-9]{10,15}$/, "Valid mobile number required"),
   parentEmail: z.string().email("Valid email required"),
   photoUrl: z.string().url("Invalid photo URL").optional().or(z.literal("")),

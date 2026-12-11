@@ -25,13 +25,28 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
       }
 
       // Self-heal parent accounts missing domainId
-      if (userData.role === "PARENT" && !(userData as any).domainId) {
+      if (userData.role === "PARENT" && !(userData as any).domainId && userData.madrassaId) {
         const healParent = async () => {
           try {
             const { db } = await import("@/lib/firebase/firestore");
             const { collection, query, where, getDocs, updateDoc, doc } = await import("firebase/firestore");
-            const parentQuery = query(collection(db, "parents"), where("email", "==", userData.email));
-            const parentDocs = await getDocs(parentQuery);
+            const authUid = userData.uid || userData.id;
+            let parentDocs = await getDocs(
+              query(
+                collection(db, "parents"),
+                where("madrassaId", "==", userData.madrassaId),
+                where("userId", "==", authUid)
+              )
+            );
+            if (parentDocs.empty && userData.email) {
+              parentDocs = await getDocs(
+                query(
+                  collection(db, "parents"),
+                  where("madrassaId", "==", userData.madrassaId),
+                  where("email", "==", userData.email.trim().toLowerCase())
+                )
+              );
+            }
             if (!parentDocs.empty) {
               const parentDoc = parentDocs.docs[0];
               if (!parentDoc || !userData?.id) return;

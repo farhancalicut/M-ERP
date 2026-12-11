@@ -662,6 +662,7 @@ export interface PendingUser extends BaseEntity {
   address?: string;
   bloodGroup?: string;
   identityMarks?: string;
+  profileCompleted?: boolean;
   childrenPreview?: { studentId: string; name: string; className?: string }[];
 }
 

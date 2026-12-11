@@ -220,6 +220,7 @@ export const bulkAdmissionService = {
         salt,
         iterations: 100000,
         status: "PENDING",
+        profileCompleted: false,
         contactNumber: group.mobile,
         address: "",
         childrenPreview,

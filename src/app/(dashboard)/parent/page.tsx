@@ -193,8 +193,23 @@ export default function ParentDashboard() {
     try {
       let parentIdentifier = (userData as any).domainId;
       if (!parentIdentifier) {
-        const parentQuery = query(collection(db, "parents"), where("email", "==", userData.email));
-        const parentDocs = await getDocs(parentQuery);
+        const authUid = userData.uid || userData.id;
+        let parentDocs = await getDocs(
+          query(
+            collection(db, "parents"),
+            where("madrassaId", "==", userData.madrassaId),
+            where("userId", "==", authUid)
+          )
+        );
+        if (parentDocs.empty && userData.email) {
+          parentDocs = await getDocs(
+            query(
+              collection(db, "parents"),
+              where("madrassaId", "==", userData.madrassaId),
+              where("email", "==", userData.email.trim().toLowerCase())
+            )
+          );
+        }
         if (!parentDocs.empty && parentDocs.docs[0]) {
           parentIdentifier = parentDocs.docs[0].id;
           updateDoc(doc(db, "users", userData.id), { domainId: parentIdentifier }).catch(() => {});
@@ -597,11 +612,15 @@ export default function ParentDashboard() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 
             {/* Fees Card: High contrast & clean button */}
-            <div className="bg-card p-5 rounded-2xl border border-border shadow-xs flex flex-col justify-between">
+            <div className={`bg-card p-5 rounded-2xl border shadow-xs flex flex-col justify-between ${
+              data.feeDueAmount > 0 ? "border-red-200 dark:border-red-900/50" : "border-border"
+            }`}>
               <div className="flex items-start justify-between gap-3 mb-4">
                 <div>
                   <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Fees & Dues</span>
-                  <p className="mt-1.5 text-3xl font-extrabold text-foreground">
+                  <p className={`mt-1.5 text-3xl font-extrabold ${
+                    data.feeDueAmount > 0 ? "text-red-600 dark:text-red-400" : "text-foreground"
+                  }`}>
                     {data.feeDueAmount > 0 ? `₹${data.feeDueAmount.toLocaleString("en-IN")}` : "All Clear ✓"}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground font-medium">
@@ -610,7 +629,7 @@ export default function ParentDashboard() {
                 </div>
                 <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
                   data.feeDueAmount > 0 
-                    ? 'bg-[#FDA769]/25 text-[#B84E00] dark:text-[#FDA769]' 
+                    ? 'bg-red-100 text-red-600 dark:bg-red-950/50 dark:text-red-400' 
                     : 'bg-[#ABC270]/25 text-[#5A7224] dark:text-[#ABC270]'
                 }`}>
                   <CreditCard className="h-5 w-5" />
@@ -622,7 +641,7 @@ export default function ParentDashboard() {
                   asChild 
                   className={`w-full min-h-[42px] font-bold rounded-xl ${
                     data.feeDueAmount > 0 
-                      ? 'bg-[#5B7527] hover:bg-[#4d6320] text-white dark:bg-[#ABC270] dark:text-[#201A15]' 
+                      ? 'bg-red-600 hover:bg-red-700 text-white dark:bg-red-600 dark:hover:bg-red-700 dark:text-white shadow-xs' 
                       : 'border-border text-foreground hover:bg-muted'
                   }`}
                   variant={data.feeDueAmount > 0 ? "default" : "outline"}

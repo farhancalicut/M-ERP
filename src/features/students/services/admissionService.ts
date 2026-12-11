@@ -35,7 +35,9 @@ export interface AdmissionData {
 
 export const admissionService = {
   admitStudent: async (data: AdmissionData) => {
-    const { madrassaId, parentMobile } = data;
+    const { madrassaId } = data;
+    const parentMobile = data.parentMobile.trim();
+    const cleanEmail = data.parentEmail.trim().toLowerCase();
     const mobileKey = `${madrassaId}_${parentMobile}`;
     
     // 1. Check Student Limit Enforcement
@@ -69,7 +71,7 @@ export const admissionService = {
       const password = generateTemporaryPassword(8);
 
       newParentCreds = {
-        email: data.parentEmail,
+        email: cleanEmail,
         password
       };
     }
@@ -133,6 +135,7 @@ export const admissionService = {
         address: data.address,
         guardianRelation: data.guardianRelation,
         status: 'ACTIVE',
+        profileCompleted: true,
         isAlumniEligible: false,
         createdAt: Timestamp.now(),
         updatedAt: Timestamp.now(),
@@ -173,10 +176,12 @@ export const admissionService = {
           motherName: data.motherName,
           mobile: parentMobile,
           mobileKey,
+          email: cleanEmail,
           address: data.address,
           studentIds: [newStudentId],
           studentCount: 1,
           status: 'ACTIVE',
+          profileCompleted: true,
           lastActiveStudentId: newStudentId,
           createdAt: Timestamp.now(),
           updatedAt: Timestamp.now(),
@@ -185,7 +190,7 @@ export const admissionService = {
         transaction.set(parentRef, finalParent);
 
         if (newParentCreds) {
-          const pendingUserRef = doc(db, 'pendingUsers', data.parentEmail.toLowerCase());
+          const pendingUserRef = doc(db, 'pendingUsers', cleanEmail);
           const pendingData: PendingUser = {
             id: parentId!,
             userId: parentId!,
@@ -193,11 +198,12 @@ export const admissionService = {
             role: 'PARENT',
             name: `${data.fatherName} & ${data.motherName}`,
             mobile: parentMobile,
-            email: data.parentEmail.toLowerCase(),
+            email: cleanEmail,
             passwordHash,
             salt: passwordSalt,
             iterations: 100000,
             status: 'PENDING',
+            profileCompleted: true,
             contactNumber: parentMobile,
             address: data.address || "",
             bloodGroup: data.bloodGroup || "",

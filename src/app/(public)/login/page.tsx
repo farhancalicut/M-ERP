@@ -73,7 +73,12 @@ export default function LoginPage() {
     } catch (err: any) {
       if (err.code === 'auth/requires-new-password') {
         const pendingUser = err.pendingUser as PendingUser | undefined;
-        if (pendingUser?.role === "PARENT") {
+        const needsParentOnboardingWizard =
+          pendingUser?.role === "PARENT" &&
+          (pendingUser.profileCompleted === false ||
+            (Array.isArray(pendingUser.childrenPreview) && pendingUser.childrenPreview.length > 0));
+
+        if (needsParentOnboardingWizard && pendingUser) {
           setParentOnboarding({
             pendingDocId: err.email,
             temporaryPassword: err.temporaryPassword,

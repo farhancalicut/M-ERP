@@ -172,11 +172,17 @@ export const authService = {
           domainId: pendingData.id || ""
         });
 
-        // Link the newly created auth uid back to the domain document
+        // Link the newly created auth uid and confirmed email back to the domain document
         if (pendingData.id) {
           if (pendingData.role === "PARENT") {
             try {
-              await updateDoc(doc(db, "parents", pendingData.id), { userId: firebaseUser.uid });
+              await updateDoc(doc(db, "parents", pendingData.id), {
+                userId: firebaseUser.uid,
+                email: firebaseEmail.trim().toLowerCase(),
+                profileCompleted: true,
+                updatedAt: serverTimestamp(),
+                updatedBy: firebaseUser.uid,
+              });
             } catch (e) { console.error("Failed to link parent domain doc", e); }
           } else if (pendingData.role === "ALUMNI") {
             try {
@@ -213,18 +219,32 @@ export const authService = {
         }
       }
 
-      // 5. Fetch madrassa and update authStore so ProtectedRoute & welcome popup have full context immediately
+      // 5. Fetch madrassa + current academic year and update authStore immediately
       const { useAuthStore } = await import("@/stores/authStore");
       let fetchedMadrassa = null;
+      let currentYearSettings: { id: string; name: string } | null = null;
       if (newUser.role !== "SUPER_ADMIN" && pendingData.madrassaId) {
         try {
-          const { madrassaService } = await import("@/features/super-admin/services/madrassaService");
-          fetchedMadrassa = await madrassaService.getMadrassaById(pendingData.madrassaId);
+          const [{ madrassaService }, { academicYearService }] = await Promise.all([
+            import("@/features/super-admin/services/madrassaService"),
+            import("@/features/academic/services/academicYearService"),
+          ]);
+          const [mRes, yRes] = await Promise.all([
+            madrassaService.getMadrassaById(pendingData.madrassaId).catch(() => null),
+            academicYearService.getCurrentAcademicYearSettings(pendingData.madrassaId).catch(() => null),
+          ]);
+          fetchedMadrassa = mRes;
+          if (yRes && (yRes as { id?: string; name?: string }).id) {
+            currentYearSettings = {
+              id: (yRes as { id: string }).id,
+              name: (yRes as { name?: string }).name || "",
+            };
+          }
         } catch {
           // Non-fatal
         }
       }
-      useAuthStore.getState().setUser(firebaseUser, newUser, null, fetchedMadrassa);
+      useAuthStore.getState().setUser(firebaseUser, newUser, currentYearSettings, fetchedMadrassa);
 
       return firebaseUser;
     } catch (error: any) {

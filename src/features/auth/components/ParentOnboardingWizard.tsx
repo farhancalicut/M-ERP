@@ -457,14 +457,29 @@ export function ParentOnboardingWizard({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1.5">
                         <Label>Blood Group (Optional)</Label>
-                        <Input
-                          placeholder="e.g. O+, A+"
-                          value={child.bloodGroup}
-                          onChange={(e) =>
-                            updateChild(child.studentId, { bloodGroup: e.target.value })
+                        <Select
+                          value={child.bloodGroup || "NOT_SPECIFIED"}
+                          onValueChange={(v) =>
+                            updateChild(child.studentId, {
+                              bloodGroup: v === "NOT_SPECIFIED" ? "" : v,
+                            })
                           }
-                          className="h-10 rounded-xl bg-background"
-                        />
+                        >
+                          <SelectTrigger className="h-10 rounded-xl bg-background">
+                            <SelectValue placeholder="Select blood group" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="NOT_SPECIFIED">Not Specified</SelectItem>
+                            <SelectItem value="A+">A+</SelectItem>
+                            <SelectItem value="A-">A-</SelectItem>
+                            <SelectItem value="B+">B+</SelectItem>
+                            <SelectItem value="B-">B-</SelectItem>
+                            <SelectItem value="AB+">AB+</SelectItem>
+                            <SelectItem value="AB-">AB-</SelectItem>
+                            <SelectItem value="O+">O+</SelectItem>
+                            <SelectItem value="O-">O-</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
 
                       <div className="space-y-1.5">

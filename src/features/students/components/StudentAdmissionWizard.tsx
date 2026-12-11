@@ -56,6 +56,7 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
     resolver: zodResolver(studentAdmissionSchema) as any,
     defaultValues: {
       photoUrl: "",
+      guardianRelation: "FATHER",
       admissionFeePaymentMethod: "PENDING",
     },
     mode: "onChange"
@@ -74,7 +75,7 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
     if (currentStepId === "student") {
       fieldsToValidate = ['name', 'gender', 'dob', 'bloodGroup', 'medicalNotes', 'identityMark', 'majorAchievements', 'photoUrl'];
     } else if (currentStepId === "guardian") {
-      fieldsToValidate = ['fatherName', 'motherName', 'guardianRelation', 'parentMobile', 'parentEmail', 'address'];
+      fieldsToValidate = ['fatherName', 'motherName', 'parentMobile', 'parentEmail', 'address'];
     } else if (currentStepId === "academic") {
       fieldsToValidate = ['classId', 'admissionDate'];
     } else if (currentStepId === "payment") {
@@ -493,16 +494,6 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
                   <FormField label="Mother's Name" required error={errors.motherName?.message}>
                     <Input {...register("motherName")} readOnly={isParentLocked} className={isParentLocked ? "bg-muted" : ""} placeholder="Mother's full name" />
                   </FormField>
-                  <FormField label="Guardian Relation" required error={errors.guardianRelation?.message}>
-                    <Select value={watch("guardianRelation")} onValueChange={(val) => setValue("guardianRelation", val as any, { shouldValidate: true })}>
-                      <SelectTrigger><SelectValue placeholder="Select relation" /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="FATHER">Father</SelectItem>
-                        <SelectItem value="MOTHER">Mother</SelectItem>
-                        <SelectItem value="GUARDIAN">Guardian</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </FormField>
                   <FormField label="Parent Mobile" required error={errors.parentMobile?.message}>
                     <div className="relative">
                       <Input 
@@ -609,7 +600,6 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
                     <dl className="space-y-2 text-sm">
                       <div className="flex justify-between"><dt className="text-muted-foreground">Father:</dt><dd className="font-medium">{values.fatherName || '—'}</dd></div>
                       <div className="flex justify-between"><dt className="text-muted-foreground">Mother:</dt><dd className="font-medium">{values.motherName || '—'}</dd></div>
-                      <div className="flex justify-between"><dt className="text-muted-foreground">Relation:</dt><dd className="font-medium">{values.guardianRelation || '—'}</dd></div>
                       <div className="flex justify-between"><dt className="text-muted-foreground">Mobile:</dt><dd className="font-medium">{values.parentMobile || '—'}</dd></div>
                     </dl>
                   </div>
