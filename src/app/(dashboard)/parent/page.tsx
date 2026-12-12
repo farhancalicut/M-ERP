@@ -22,6 +22,7 @@ import { resultService } from "@/features/exams/services/resultService";
 import { examService } from "@/features/exams/services/examService";
 import { classService } from "@/features/academic/services/classService";
 import { noticeService } from "@/features/notifications/services/noticeService";
+import { NoticeDetailDialog } from "@/features/notifications/components/NoticeDetailDialog";
 import {
   formatTime12h,
   getTodayDayKey,
@@ -186,6 +187,7 @@ export default function ParentDashboard() {
   const [loadingChildren, setLoadingChildren] = useState(true);
   const [loadingData, setLoadingData] = useState(false);
   const [data, setData] = useState<DashboardData | null>(null);
+  const [selectedNotice, setSelectedNotice] = useState<Notice | null>(null);
 
   const fetchChildrenAndParent = useCallback(async () => {
     if (!userData?.madrassaId || !userData?.id) return;
@@ -805,20 +807,37 @@ export default function ParentDashboard() {
               ) : (
                 <div className="divide-y divide-border/60">
                   {data.recentNotices.map(notice => (
-                    <div key={notice.id} className="py-3 px-1 first:pt-0 last:pb-0">
+                    <button
+                      key={notice.id}
+                      type="button"
+                      onClick={() => setSelectedNotice(notice)}
+                      className="w-full text-left py-3 px-2 -mx-2 rounded-xl first:pt-2 last:pb-2 hover:bg-muted/50 transition-colors cursor-pointer block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ABC270]"
+                    >
                       <p className="text-sm font-bold text-foreground leading-snug">{notice.title}</p>
                       <p className="text-xs text-muted-foreground mt-1 line-clamp-2 leading-relaxed">{notice.description}</p>
-                      {notice.publishedAt && (
-                        <p className="text-[11px] font-semibold text-muted-foreground/80 mt-2 flex items-center gap-1">
-                          <Clock className="h-3 w-3" />
-                          {format((notice.publishedAt as any).toDate?.() || new Date(notice.publishedAt as any), "MMM d, yyyy")}
-                        </p>
-                      )}
-                    </div>
+                      <div className="flex items-center justify-between gap-2 mt-2">
+                        {notice.publishedAt ? (
+                          <p className="text-[11px] font-semibold text-muted-foreground/80 flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            {format((notice.publishedAt as any).toDate?.() || new Date(notice.publishedAt as any), "MMM d, yyyy")}
+                          </p>
+                        ) : <span />}
+                        <span className="text-[11px] font-semibold text-[#5A7224] dark:text-[#ABC270] flex items-center gap-0.5">
+                          Read full <ChevronRight className="h-3 w-3" />
+                        </span>
+                      </div>
+                    </button>
                   ))}
                 </div>
               )}
             </SectionCard>
+            <NoticeDetailDialog
+              notice={selectedNotice}
+              open={Boolean(selectedNotice)}
+              onOpenChange={(open) => {
+                if (!open) setSelectedNotice(null);
+              }}
+            />
 
             {/* Quick Links Menu */}
             <SectionCard title="Quick Access" icon={<Home className="h-4 w-4 text-muted-foreground" />}>
