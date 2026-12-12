@@ -15,11 +15,11 @@ import { db } from "@/lib/firebase/firestore";
 import { counterService } from "@/services/counterService";
 import { hashPassword, generateTemporaryPassword } from "@/features/auth/utils/crypto";
 import { academicYearService } from "@/features/academic/services/academicYearService";
-import { madrassaService } from "@/features/super-admin/services/madrassaService";
 import { dashboardService } from "@/features/reports/services/dashboardService";
 import { Gender } from "@/types/enums";
 import { PendingUser } from "@/types/schema";
 import { Parent, Student } from "../types";
+import { verifyAdmissionWriteAccess } from "../utils/admissionPreflight";
 
 export interface MinimalStudentRowInput {
   name: string;
@@ -40,11 +40,20 @@ export interface CreatedParentCredential {
   classNames: string;
 }
 
+export interface LinkedPendingParentInfo {
+  parentId: string;
+  dummyUserId: string;
+  mobile: string;
+  fatherName: string;
+  childrenNames: string;
+}
+
 export interface BulkAdmissionResult {
   addedStudents: number;
   createdParents: number;
   linkedToExistingParents: number;
   credentials: CreatedParentCredential[];
+  linkedPendingParents?: LinkedPendingParentInfo[] | undefined;
 }
 
 export function normalizeMobile(raw: string): string {
@@ -63,11 +72,14 @@ export const bulkAdmissionService = {
       throw new Error("Please import at most 500 students per batch.");
     }
 
-    // 1. Check subscription student limit + active academic year
-    const [madrassa, yearsRes, existingParentsSnap] = await Promise.all([
-      madrassaService.getMadrassaById(madrassaId),
+    // 0. Pre-flight session, role, and active subscription verification
+    const madrassa = await verifyAdmissionWriteAccess(madrassaId);
+
+    // 1. Check subscription student limit + active academic year + existing active parents & pending logins
+    const [yearsRes, existingParentsSnap, existingPendingSnap] = await Promise.all([
       academicYearService.getAcademicYears(madrassaId, "ACTIVE", undefined, 1),
       getDocs(query(collection(db, "parents"), where("madrassaId", "==", madrassaId))),
+      getDocs(query(collection(db, "pendingUsers"), where("madrassaId", "==", madrassaId), where("role", "==", "PARENT"))),
     ]);
 
     if (madrassa?.subscriptionPlan) {
@@ -90,12 +102,21 @@ export const bulkAdmissionService = {
     const activeAcademicYear = yearsRes.years[0];
     const academicYearId = activeAcademicYear?.id || "unknown";
 
-    // 2. Map existing parents by mobileKey
+    // 2. Map active existing parents by mobileKey (skip deleted parents!)
     const existingParentsByMobileKey = new Map<string, Parent>();
     existingParentsSnap.docs.forEach((d) => {
       const p = d.data() as Parent;
+      if (p.status === "DELETED") return;
       if (p.mobileKey) existingParentsByMobileKey.set(p.mobileKey, p);
+      if (p.mobile) {
+        const normalizedKey = `${madrassaId}_${normalizeMobile(p.mobile)}`;
+        if (!existingParentsByMobileKey.has(normalizedKey)) {
+          existingParentsByMobileKey.set(normalizedKey, p);
+        }
+      }
     });
+
+    const existingPendingDocIds = new Set<string>(existingPendingSnap.docs.map((d) => d.id));
 
     // 3. Group incoming students by parent mobileKey to deduplicate siblings
     const newParentGroups = new Map<
@@ -161,7 +182,7 @@ export const bulkAdmissionService = {
       newParentEntries.length
     );
 
-    const madrassaSlug = (madrassa?.code || madrassaId.slice(0, 6))
+    const madrassaSlug = (madrassa?.code || madrassaId)
       .replace(/[^a-zA-Z0-9]/g, "")
       .toLowerCase();
 
@@ -178,7 +199,11 @@ export const bulkAdmissionService = {
     for (let i = 0; i < newParentEntries.length; i++) {
       const [mobileKey, group] = newParentEntries[i]!;
       const parentId = parentIds[i]!;
-      const dummyUserId = `${madrassaSlug}-${parentId.toLowerCase()}`;
+      let dummyUserId = `${madrassaSlug}-${parentId.toLowerCase()}`;
+      if (existingPendingDocIds.has(dummyUserId)) {
+        dummyUserId = `${dummyUserId}-${Math.random().toString(36).slice(2, 6)}`;
+      }
+      existingPendingDocIds.add(dummyUserId);
       const tempPassword = generateTemporaryPassword(8);
       const { hash, salt } = await hashPassword(tempPassword);
       const nowTs = Timestamp.now();
@@ -252,114 +277,118 @@ export const bulkAdmissionService = {
       });
     }
 
-    // Build unified list of students to write
-    const studentsToWrite: {
-      row: MinimalStudentRowInput;
-      studentId: string;
-      parentId: string;
-    }[] = [];
-
-    newParentsPrepared.forEach((np) => {
-      np.students.forEach((s) => {
-        studentsToWrite.push({
-          row: s,
-          studentId: s.studentId,
-          parentId: np.parentId,
-        });
-      });
-    });
-
-    existingParentUpdates.forEach(({ parent, addedStudentIds }) => {
-      addedStudentIds.forEach((sid) => {
-        const idx = studentIds.indexOf(sid);
-        const row = rows[idx]!;
-        studentsToWrite.push({
-          row,
-          studentId: sid,
-          parentId: parent.parentId,
-        });
-      });
-    });
-
-    // 5. Commit student + studentFee docs in chunks of 80 (160 ops per batch, well under 500)
+    // 5. Commit parents, pendingUsers, students, and studentFees atomically in safe batches (<= 400 ops each)
     const nowTs = Timestamp.now();
     const classIncrementMap = new Map<string, number>();
 
-    for (let i = 0; i < studentsToWrite.length; i += 80) {
-      const chunk = studentsToWrite.slice(i, i + 80);
-      const batch = writeBatch(db);
+    let currentBatch = writeBatch(db);
+    let opsInBatch = 0;
 
-      chunk.forEach(({ row, studentId, parentId }) => {
-        const studentRef = doc(db, "students", studentId);
-        const studentDoc: Student = {
-          studentId,
-          admissionNo: studentId,
-          madrassaId,
-          parentId,
-          classId: row.classId,
-          name: row.name.trim(),
-          nameSearch: row.name.trim().toLowerCase(),
-          ...(row.gender ? { gender: row.gender } : {}),
-          admissionDate: nowTs,
-          address: "",
-          guardianRelation: "FATHER",
-          status: "ACTIVE",
-          profileCompleted: false,
-          isAlumniEligible: false,
-          createdAt: nowTs,
-          updatedAt: nowTs,
-        };
-        batch.set(studentRef, studentDoc);
+    const flushBatchIfNeeded = async (neededOps: number) => {
+      if (opsInBatch > 0 && opsInBatch + neededOps > 400) {
+        await currentBatch.commit();
+        currentBatch = writeBatch(db);
+        opsInBatch = 0;
+      }
+    };
 
-        const feeRef = doc(db, "studentFees", `${studentId}_${academicYearId}`);
-        batch.set(feeRef, {
-          studentId,
-          madrassaId,
-          parentId,
-          academicYearId,
-          monthlyFee: 0,
-          assignedFees: [],
-          totalAmount: 0,
-          paidAmount: 0,
-          dueAmount: 0,
-          status: "PAID",
-          classId: row.classId,
-        });
+    const writeStudentAndFee = (
+      row: MinimalStudentRowInput,
+      studentId: string,
+      parentId: string
+    ) => {
+      const studentRef = doc(db, "students", studentId);
+      const studentDoc: Student = {
+        studentId,
+        admissionNo: studentId,
+        madrassaId,
+        parentId,
+        classId: row.classId,
+        name: row.name.trim(),
+        nameSearch: row.name.trim().toLowerCase(),
+        ...(row.gender ? { gender: row.gender } : {}),
+        admissionDate: nowTs,
+        address: "",
+        guardianRelation: "FATHER",
+        status: "ACTIVE",
+        profileCompleted: false,
+        isAlumniEligible: false,
+        createdAt: nowTs,
+        updatedAt: nowTs,
+      };
+      currentBatch.set(studentRef, studentDoc);
 
-        classIncrementMap.set(row.classId, (classIncrementMap.get(row.classId) || 0) + 1);
+      const feeRef = doc(db, "studentFees", `${studentId}_${academicYearId}`);
+      currentBatch.set(feeRef, {
+        studentId,
+        madrassaId,
+        parentId,
+        academicYearId,
+        monthlyFee: 0,
+        assignedFees: [],
+        totalAmount: 0,
+        paidAmount: 0,
+        dueAmount: 0,
+        status: "PAID",
+        classId: row.classId,
       });
 
-      await batch.commit();
-    }
+      classIncrementMap.set(row.classId, (classIncrementMap.get(row.classId) || 0) + 1);
+      opsInBatch += 2;
+    };
 
-    // 6. Commit new parents & pendingUsers in chunks of 100 (200 ops per batch)
-    for (let i = 0; i < newParentsPrepared.length; i += 100) {
-      const chunk = newParentsPrepared.slice(i, i + 100);
-      const batch = writeBatch(db);
+    // 5a. New parent groups: write parent + pendingUser + all linked children in the same batch
+    for (const np of newParentsPrepared) {
+      const opsNeeded = 2 + np.students.length * 2;
+      await flushBatchIfNeeded(opsNeeded);
 
-      chunk.forEach((np) => {
-        batch.set(doc(db, "parents", np.parentId), np.parentDoc);
-        batch.set(doc(db, "pendingUsers", np.dummyUserId), np.pendingDoc);
+      currentBatch.set(doc(db, "parents", np.parentId), np.parentDoc);
+      currentBatch.set(doc(db, "pendingUsers", np.dummyUserId), np.pendingDoc);
+      opsInBatch += 2;
+
+      np.students.forEach((s) => {
+        writeStudentAndFee(s, s.studentId, np.parentId);
       });
-
-      await batch.commit();
     }
 
-    // 7. Update existing parents + class strengths in chunks
+    // 5b. Existing parent updates + their newly added children in the same batch
     const existingUpdatesList = Array.from(existingParentUpdates.values());
-    for (let i = 0; i < existingUpdatesList.length; i += 200) {
-      const chunk = existingUpdatesList.slice(i, i + 200);
-      const batch = writeBatch(db);
-      chunk.forEach(({ parent, addedStudentIds }) => {
-        const mergedIds = [...(parent.studentIds || []), ...addedStudentIds];
-        batch.update(doc(db, "parents", parent.parentId), {
-          studentIds: mergedIds,
-          studentCount: mergedIds.length,
-          lastActiveStudentId: addedStudentIds[addedStudentIds.length - 1],
-          updatedAt: serverTimestamp(),
-        });
+    const linkedPendingParents: LinkedPendingParentInfo[] = [];
+
+    for (const { parent, addedStudentIds } of existingUpdatesList) {
+      const opsNeeded = 1 + addedStudentIds.length * 2;
+      await flushBatchIfNeeded(opsNeeded);
+
+      const mergedIds = [...(parent.studentIds || []), ...addedStudentIds];
+      currentBatch.update(doc(db, "parents", parent.parentId), {
+        studentIds: mergedIds,
+        studentCount: mergedIds.length,
+        lastActiveStudentId: addedStudentIds[addedStudentIds.length - 1],
+        updatedAt: serverTimestamp(),
       });
-      await batch.commit();
+      opsInBatch += 1;
+
+      const addedNames: string[] = [];
+      addedStudentIds.forEach((sid) => {
+        const idx = studentIds.indexOf(sid);
+        const row = rows[idx]!;
+        addedNames.push(row.name.trim());
+        writeStudentAndFee(row, sid, parent.parentId);
+      });
+
+      if (parent.profileCompleted === false && parent.userId) {
+        linkedPendingParents.push({
+          parentId: parent.parentId,
+          dummyUserId: parent.userId,
+          mobile: parent.mobile || "",
+          fatherName: parent.fatherName || "-",
+          childrenNames: addedNames.join(", "),
+        });
+      }
+    }
+
+    if (opsInBatch > 0) {
+      await currentBatch.commit();
     }
 
     // Best-effort sync of childrenPreview for existing unactivated pendingUsers
@@ -405,12 +434,13 @@ export const bulkAdmissionService = {
     }
 
     // 8. Update dashboard counters once at the end (instead of N times)
+    const totalStudentsCount = rows.length;
     try {
       const counterRef = doc(db, "counters", `${madrassaId}_dashboard_stats`);
       const counterSnap = await getDoc(counterRef);
       if (counterSnap.exists()) {
         await updateDoc(counterRef, {
-          totalStudents: increment(studentsToWrite.length),
+          totalStudents: increment(totalStudentsCount),
           totalParents: increment(newParentsPrepared.length),
           updatedAt: new Date().toISOString(),
         });
@@ -419,7 +449,7 @@ export const bulkAdmissionService = {
       }
 
       await updateDoc(doc(db, "madrassas", madrassaId), {
-        studentCount: increment(studentsToWrite.length),
+        studentCount: increment(totalStudentsCount),
         parentCount: increment(newParentsPrepared.length),
       }).catch(() => {});
     } catch {
@@ -427,10 +457,11 @@ export const bulkAdmissionService = {
     }
 
     return {
-      addedStudents: studentsToWrite.length,
+      addedStudents: totalStudentsCount,
       createdParents: newParentsPrepared.length,
       linkedToExistingParents,
       credentials,
+      ...(linkedPendingParents.length > 0 ? { linkedPendingParents } : {}),
     };
   },
 };

@@ -26,6 +26,7 @@ import {
   normalizeMobile,
 } from "@/features/students/services/bulkAdmissionService";
 import { exportService } from "@/features/reports/services/exportService";
+import { getFriendlyErrorMessage } from "@/utils/errorUtils";
 import { Class } from "@/types/schema";
 import { Gender } from "@/types/enums";
 import { Button } from "@/components/ui/button";
@@ -86,6 +87,7 @@ export default function ImportStudentsPage() {
   const [classes, setClasses] = useState<Class[]>([]);
   const [loadingClasses, setLoadingClasses] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [importError, setImportError] = useState<{ title: string; description: string; actionHint?: string } | null>(null);
   const [result, setResult] = useState<BulkAdmissionResult | null>(null);
 
   // Quick Entry state
@@ -176,12 +178,15 @@ export default function ImportStudentsPage() {
     }));
 
     setSubmitting(true);
+    setImportError(null);
     try {
       const res = await bulkAdmissionService.admitMinimalStudents(madrassaId, payload, uid);
       setResult(res);
       toast.success(`Added ${res.addedStudents} student(s) successfully!`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to save students");
+      const friendly = getFriendlyErrorMessage(err);
+      setImportError(friendly);
+      toast.error(friendly.title);
     } finally {
       setSubmitting(false);
     }
@@ -320,12 +325,15 @@ export default function ImportStudentsPage() {
     }));
 
     setSubmitting(true);
+    setImportError(null);
     try {
       const res = await bulkAdmissionService.admitMinimalStudents(madrassaId, payload, uid);
       setResult(res);
       toast.success(`Imported ${res.addedStudents} student(s) successfully!`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to import students");
+      const friendly = getFriendlyErrorMessage(err);
+      setImportError(friendly);
+      toast.error(friendly.title);
     } finally {
       setSubmitting(false);
     }
@@ -400,6 +408,21 @@ export default function ImportStudentsPage() {
           </div>
         </div>
 
+        {importError && (
+          <div className="p-4 bg-red-50/90 dark:bg-red-950/40 text-red-700 dark:text-red-300 rounded-2xl text-sm border border-red-200 dark:border-red-900/50 shadow-xs flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+            <div className="space-y-1 flex-1">
+              <p className="font-bold text-base text-red-900 dark:text-red-100">{importError.title}</p>
+              <p className="text-sm text-red-800 dark:text-red-200 leading-relaxed">{importError.description}</p>
+              {importError.actionHint && (
+                <p className="text-xs font-medium text-red-700 dark:text-red-300 pt-1">
+                  💡 <strong>What you can do:</strong> {importError.actionHint}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
         {result ? (
           <Card className="rounded-2xl border-border">
             <CardHeader className="border-b border-border/60">
@@ -448,7 +471,7 @@ export default function ImportStudentsPage() {
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="p-5">
+            <CardContent className="p-5 space-y-4">
               {result.credentials.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   All imported students were linked to existing parent accounts.
@@ -483,6 +506,25 @@ export default function ImportStudentsPage() {
                         ))}
                       </tbody>
                     </table>
+                  </div>
+                </div>
+              )}
+
+              {result.linkedPendingParents && result.linkedPendingParents.length > 0 && (
+                <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 p-4 space-y-2">
+                  <p className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                    Linked to Existing Unactivated Parent Accounts
+                  </p>
+                  <p className="text-xs text-amber-800 dark:text-amber-300">
+                    These students share a mobile number with an already-created parent account below. If you need a new password for them, use <strong>New Temp Pass</strong> in the <strong>Parents</strong> page.
+                  </p>
+                  <div className="space-y-1.5 pt-1">
+                    {result.linkedPendingParents.map((lp) => (
+                      <div key={lp.parentId} className="text-xs flex flex-wrap items-center justify-between gap-2 bg-white/80 dark:bg-card rounded-lg px-3 py-2 border border-amber-200/70 dark:border-amber-900/50">
+                        <span className="font-medium">{lp.childrenNames} ({lp.mobile})</span>
+                        <span className="font-mono font-bold text-primary">User ID: {lp.dummyUserId}</span>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}

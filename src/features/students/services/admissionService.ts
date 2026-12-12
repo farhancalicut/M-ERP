@@ -1,6 +1,5 @@
 import { doc, runTransaction, serverTimestamp, Timestamp, collection, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
-import { madrassaService } from "@/features/super-admin/services/madrassaService";
 import { Student, Parent } from "../types";
 import { counterService } from "@/services/counterService";
 import { hashPassword, generateTemporaryPassword } from "@/features/auth/utils/crypto";
@@ -9,6 +8,7 @@ import { parentService } from "./parentService";
 import { studentFeeService } from "@/features/fees/services/studentFeeService";
 import { Gender, Relationship } from "@/types/enums";
 import { dashboardService } from "@/features/reports/services/dashboardService";
+import { verifyAdmissionWriteAccess } from "../utils/admissionPreflight";
 
 export interface AdmissionData {
   madrassaId: string;
@@ -39,9 +39,11 @@ export const admissionService = {
     const parentMobile = data.parentMobile.trim();
     const cleanEmail = data.parentEmail.trim().toLowerCase();
     const mobileKey = `${madrassaId}_${parentMobile}`;
+
+    // 0. Pre-flight session, role, and active subscription verification
+    const madrassa = await verifyAdmissionWriteAccess(madrassaId);
     
     // 1. Check Student Limit Enforcement
-    const madrassa = await madrassaService.getMadrassaById(madrassaId);
     if (madrassa && madrassa.subscriptionPlan) {
       const planRef = doc(db, "subscriptionPlans", madrassa.subscriptionPlan);
       const planSnap = await getDoc(planRef);
@@ -58,6 +60,22 @@ export const admissionService = {
 
     // Check if parent exists outside transaction (since queries inside transactions are restricted/costly if they fail)
     const existingParent = await parentService.getParentByMobile(madrassaId, parentMobile);
+
+    // Pre-check pendingUsers doc collision BEFORE incrementing any counters
+    if (!existingParent) {
+      const existingPendingSnap = await getDoc(doc(db, "pendingUsers", cleanEmail));
+      if (existingPendingSnap.exists()) {
+        const existingPendingData = existingPendingSnap.data() as PendingUser;
+        if (existingPendingData.madrassaId === madrassaId) {
+          throw new Error(
+            `A pending login for ${cleanEmail} already exists in your madrassa. Look up this parent by mobile number to link siblings, or use a different email address.`
+          );
+        }
+        throw new Error(
+          `The email ${cleanEmail} already has an unactivated login in another institution. Please enter a different parent email address.`
+        );
+      }
+    }
 
     const newStudentId = await counterService.generateNextId(madrassaId, 'STU');
     let parentId = existingParent?.parentId;

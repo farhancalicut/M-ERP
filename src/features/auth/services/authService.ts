@@ -132,10 +132,17 @@ export const authService = {
 
     try {
       // 3. Create users/{uid}
+      const pendingRecord = pendingData as PendingUser & { firstName?: string; lastName?: string };
+      const resolvedDisplayName =
+        pendingRecord.name?.trim() ||
+        `${pendingRecord.firstName || ""} ${pendingRecord.lastName || ""}`.trim() ||
+        firebaseEmail.split("@")[0] ||
+        "User";
+
       const newUser: User = {
         id: firebaseUser.uid,
         uid: firebaseUser.uid,
-        displayName: pendingData.name || "Unknown",
+        displayName: resolvedDisplayName,
         madrassaId: pendingData.madrassaId,
         email: firebaseEmail,
         role: pendingData.role,
@@ -147,7 +154,7 @@ export const authService = {
         updatedBy: firebaseUser.uid,
         createdAt: serverTimestamp() as unknown as Timestamp,
         updatedAt: serverTimestamp() as unknown as Timestamp,
-        contactNumber: pendingData.contactNumber || "",
+        contactNumber: pendingData.contactNumber || pendingData.mobile || "",
         qualification: pendingData.qualification || "",
         specialization: pendingData.specialization || "",
         joiningDate: pendingData.joiningDate || undefined,

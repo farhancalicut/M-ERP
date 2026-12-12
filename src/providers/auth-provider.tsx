@@ -15,10 +15,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
-        if (userData && userData.uid === firebaseUser.uid) {
+        const hasCachedUser = Boolean(userData && userData.uid === firebaseUser.uid);
+        if (hasCachedUser) {
           setUser(firebaseUser, userData, useAuthStore.getState().currentAcademicYear, useAuthStore.getState().madrassa);
           setLoading(false);
-          return;
         }
 
         try {
@@ -38,7 +38,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setLoading(false);
             return;
           }
-          
+
           if (fetchedUser) {
             // Validate status
             const blockedStatuses = ['LOCKED', 'INACTIVE', 'ARCHIVED', 'DELETED'];
@@ -50,14 +50,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               let madrassa = null;
               if (fetchedUser.role !== 'SUPER_ADMIN') {
                 // Fetch academic year settings and madrassa data IN PARALLEL
-                // Previously these were sequential (2× round-trips), now 1× wait time.
                 [currentYearSettings, madrassa] = await Promise.all([
                   academicYearService.getCurrentAcademicYearSettings(fetchedUser.madrassaId),
                   madrassaService.getMadrassaById(fetchedUser.madrassaId),
                 ]);
 
-                // Layer 3 Security: Block suspended tenants at login
-                if (madrassa?.status === 'SUSPENDED' || fetchedUser.subscriptionStatus === 'LOCKED') {
+                // Layer 3 Security: Block suspended or locked tenants
+                if (
+                  madrassa?.status === 'SUSPENDED' ||
+                  madrassa?.subscriptionStatus === 'LOCKED' ||
+                  fetchedUser.subscriptionStatus === 'LOCKED'
+                ) {
                   await signOut(auth);
                   clearUser();
                   setLoading(false);
@@ -66,12 +69,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               }
               setUser(firebaseUser, fetchedUser, currentYearSettings ? { id: (currentYearSettings as any).id, name: (currentYearSettings as any).name } : null, madrassa);
             }
-          } else {
+          } else if (!hasCachedUser) {
             clearUser();
           }
         } catch (error) {
           console.error("Error fetching user data:", error);
-          clearUser();
+          if (!hasCachedUser) {
+            clearUser();
+          }
         }
       } else {
         clearUser();

@@ -83,14 +83,17 @@ export const madrassaService = {
         const { hash, salt, iterations } = await hashPassword(tempPassword);
         const pendingUserRef = doc(db, "pendingUsers", data.managerEmail.toLowerCase());
         transaction.set(pendingUserRef, {
-          email: data.managerEmail,
+          email: data.managerEmail.trim().toLowerCase(),
           passwordHash: hash,
           salt,
           iterations,
           role: "MANAGEMENT",
           madrassaId: madrassaCode,
-          firstName: data.managerName.split(" ")[0] || data.managerName,
-          lastName: data.managerName.split(" ").slice(1).join(" ") || "",
+          name: data.managerName.trim(),
+          firstName: data.managerName.trim().split(" ")[0] || data.managerName.trim(),
+          lastName: data.managerName.trim().split(" ").slice(1).join(" ") || "",
+          contactNumber: data.managerMobile || data.contactNumber || "",
+          mobile: data.managerMobile || data.contactNumber || "",
           createdAt: nowTs,
           createdBy: createdByUid,
           isUsed: false

@@ -38,17 +38,29 @@ export const parentService = {
   },
 
   getParentByMobile: async (madrassaId: string, mobile: string): Promise<Parent | null> => {
-    const mobileKey = `${madrassaId}_${mobile}`;
-    const q = query(
-      collection(db, COLLECTION),
-      where("madrassaId", "==", madrassaId),
-      where("mobileKey", "==", mobileKey),
-      limit(1)
+    const clean = mobile.trim();
+    const digitsOnly = mobile.replace(/[^0-9+]/g, "").trim();
+    const candidateKeys = Array.from(
+      new Set([`${madrassaId}_${clean}`, `${madrassaId}_${digitsOnly}`])
     );
-    const snapshot = await getDocs(q);
-    
-    if (!snapshot.empty && snapshot.docs[0]) {
-      const parentData = snapshot.docs[0].data() as Parent;
+
+    let matchedDocData: Parent | null = null;
+    for (const mobileKey of candidateKeys) {
+      const q = query(
+        collection(db, COLLECTION),
+        where("madrassaId", "==", madrassaId),
+        where("mobileKey", "==", mobileKey)
+      );
+      const snapshot = await getDocs(q);
+      const activeDoc = snapshot.docs.find((d) => d.data().status !== "DELETED");
+      if (activeDoc) {
+        matchedDocData = activeDoc.data() as Parent;
+        break;
+      }
+    }
+
+    if (matchedDocData) {
+      const parentData = matchedDocData;
       
       // Attempt to fetch email from users or pendingUsers if not present
       if (!parentData.email) {
@@ -82,15 +94,15 @@ export const parentService = {
   },
 
   getParentByEmail: async (madrassaId: string, email: string): Promise<boolean> => {
-    // 1. Check parents collection directly if email is stored
+    const cleanEmail = email.trim().toLowerCase();
+    // 1. Check active parents collection directly if email is stored
     const pQ = query(
       collection(db, COLLECTION),
       where("madrassaId", "==", madrassaId),
-      where("email", "==", email.toLowerCase()),
-      limit(1)
+      where("email", "==", cleanEmail)
     );
     const pSnap = await getDocs(pQ);
-    if (!pSnap.empty) return true;
+    if (pSnap.docs.some((d) => d.data().status !== "DELETED")) return true;
 
     // 2. Check pendingUsers
     const pendingQ = query(
