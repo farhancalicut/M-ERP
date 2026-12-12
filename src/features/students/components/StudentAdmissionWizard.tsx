@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { studentAdmissionSchema, StudentAdmissionData } from "../schemas/studentSchema";
@@ -52,6 +52,10 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
   const [admissionCategory, setAdmissionCategory] = useState<FeeCategory | null>(null);
   const [isFeesLoaded, setIsFeesLoaded] = useState(false);
 
+  // Step transition lock & loading state (prevents multi-click jumps during async guardian checks)
+  const [isValidatingStep, setIsValidatingStep] = useState(false);
+  const isNextStepRunningRef = useRef(false);
+
   const { register, handleSubmit, setValue, getValues, watch, trigger, formState: { errors } } = useForm<StudentAdmissionData>({
     resolver: zodResolver(studentAdmissionSchema) as any,
     defaultValues: {
@@ -71,46 +75,55 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
   const currentStepId = activeSteps[safeStepIndex]?.id ?? "student";
 
   const nextStep = async () => {
-    let fieldsToValidate: any[] = [];
-    if (currentStepId === "student") {
-      fieldsToValidate = ['name', 'gender', 'dob', 'bloodGroup', 'medicalNotes', 'identityMark', 'majorAchievements', 'photoUrl'];
-    } else if (currentStepId === "guardian") {
-      fieldsToValidate = ['fatherName', 'motherName', 'parentMobile', 'parentEmail', 'address'];
-    } else if (currentStepId === "academic") {
-      fieldsToValidate = ['classId', 'admissionDate'];
-    } else if (currentStepId === "payment") {
-      fieldsToValidate = ['admissionFeeAmount', 'admissionFeePaymentMethod'];
-    }
+    if (isNextStepRunningRef.current) return;
+    isNextStepRunningRef.current = true;
+    setIsValidatingStep(true);
 
-    const isStepValid = await trigger(fieldsToValidate as any);
-    
-    if (isStepValid && currentStepId === "guardian" && !isParentLocked && userData?.madrassaId) {
-      // User is manually entering guardian details. Check if mobile or email exists.
-      const mobile = getValues("parentMobile");
-      const email = getValues("parentEmail");
+    try {
+      let fieldsToValidate: any[] = [];
+      if (currentStepId === "student") {
+        fieldsToValidate = ['name', 'gender', 'dob', 'bloodGroup', 'medicalNotes', 'identityMark', 'majorAchievements', 'photoUrl'];
+      } else if (currentStepId === "guardian") {
+        fieldsToValidate = ['fatherName', 'motherName', 'parentMobile', 'parentEmail', 'address'];
+      } else if (currentStepId === "academic") {
+        fieldsToValidate = ['classId', 'admissionDate'];
+      } else if (currentStepId === "payment") {
+        fieldsToValidate = ['admissionFeeAmount', 'admissionFeePaymentMethod'];
+      }
+
+      const isStepValid = await trigger(fieldsToValidate as any);
       
-      try {
-        const existingByMobile = await parentService.getParentByMobile(userData.madrassaId, mobile);
-        if (existingByMobile) {
-          toast.error(`Phone number ${mobile} is already registered to another guardian.`);
+      if (isStepValid && currentStepId === "guardian" && !isParentLocked && userData?.madrassaId) {
+        // User is manually entering guardian details. Check if mobile or email exists.
+        const mobile = getValues("parentMobile");
+        const email = getValues("parentEmail");
+        
+        try {
+          const existingByMobile = await parentService.getParentByMobile(userData.madrassaId, mobile);
+          if (existingByMobile) {
+            toast.error(`Phone number ${mobile} is already registered to another guardian.`);
+            return;
+          }
+          
+          if (email && email !== "noemail@m-erp.com") {
+             const existingByEmail = await parentService.getParentByEmail(userData.madrassaId, email);
+             if (existingByEmail) {
+               toast.error(`Email ${email} is already registered to another guardian.`);
+               return;
+             }
+          }
+        } catch (e) {
+          toast.error("Error validating guardian details.");
           return;
         }
-        
-        if (email && email !== "noemail@m-erp.com") {
-           const existingByEmail = await parentService.getParentByEmail(userData.madrassaId, email);
-           if (existingByEmail) {
-             toast.error(`Email ${email} is already registered to another guardian.`);
-             return;
-           }
-        }
-      } catch (e) {
-        toast.error("Error validating guardian details.");
-        return;
       }
-    }
 
-    if (isStepValid) {
-      setCurrentStep(s => Math.min(s + 1, activeSteps.length - 1));
+      if (isStepValid) {
+        setCurrentStep(s => Math.min(s + 1, activeSteps.length - 1));
+      }
+    } finally {
+      isNextStepRunningRef.current = false;
+      setIsValidatingStep(false);
     }
   };
 
@@ -633,16 +646,25 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
               type="button"
               variant="outline"
               onClick={prevStep}
-              disabled={safeStepIndex === 0 || isSubmitting}
+              disabled={safeStepIndex === 0 || isSubmitting || isValidatingStep}
             >
               <ChevronLeft className="mr-2 h-4 w-4" />
               Previous Step
             </Button>
             
             {safeStepIndex < activeSteps.length - 1 ? (
-              <Button type="button" onClick={nextStep}>
-                Next Step
-                <ChevronRight className="ml-2 h-4 w-4" />
+              <Button type="button" onClick={nextStep} disabled={isValidatingStep || isSubmitting}>
+                {isValidatingStep ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Checking...
+                  </>
+                ) : (
+                  <>
+                    Next Step
+                    <ChevronRight className="ml-2 h-4 w-4" />
+                  </>
+                )}
               </Button>
             ) : (
               <Button type="button" onClick={handleSubmit(onSubmit)} disabled={isSubmitting} className="bg-primary hover:bg-primary/90">

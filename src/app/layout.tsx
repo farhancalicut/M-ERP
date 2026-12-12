@@ -9,6 +9,7 @@ import { ThemeWrapper } from "@/components/theme/ThemeWrapper";
 import { Toaster } from "sonner";
 import NextTopLoader from 'nextjs-toploader';
 import { PwaInstallPrompt } from "@/components/shared/PwaInstallPrompt";
+import { PwaUpdateHandler } from "@/components/shared/PwaUpdateHandler";
 
 // [DEMO] Remove this block to disable demo floating banner
 const IS_DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
@@ -96,6 +97,7 @@ export default function RootLayout({
             </ThemeWrapper>
           </Providers>
           <Toaster position="top-right" richColors closeButton />
+          <PwaUpdateHandler />
           <PwaInstallPrompt />
         </ThemeProvider>
       </body>

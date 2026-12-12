@@ -207,6 +207,7 @@ export interface SalaryPayment extends Omit<BaseEntity, 'status'> {
 // 10. students
 export interface Student extends Omit<BaseEntity, 'status'> {
   studentId: string;
+  admissionNo?: string;
   name: string;
   gender?: Gender | undefined;
   dob?: Timestamp | undefined;

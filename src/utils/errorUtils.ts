@@ -69,17 +69,30 @@ export function getFriendlyErrorMessage(error: unknown): { title: string; descri
     };
   }
 
-  // 3. Permission denied / unauthorized
+  // 3a. Firebase session genuinely missing or token invalid on device
+  if (
+    lower.includes("login session has expired") ||
+    lower.includes("unable to verify your login session")
+  ) {
+    return {
+      title: "Login Session Expired",
+      description: "Your login session on this phone/browser has timed out.",
+      actionHint: "Please log out from the menu and sign in again, then submit this admission."
+    };
+  }
+
+  // 3b. Firestore permission denied (preserve optional [stage] tag for instant troubleshooting)
   if (
     lower.includes("permission-denied") ||
     lower.includes("missing or insufficient permissions") ||
-    lower.includes("unauthorized") ||
-    lower.includes("login session has expired")
+    lower.includes("unauthorized")
   ) {
+    const stageMatch = message.match(/^\[([a-z0-9_]+)\]/i);
+    const stageLabel = stageMatch?.[1] ? ` (Step: ${stageMatch[1]})` : "";
     return {
-      title: "Session Expired or Access Denied",
-      description: "Your session may have timed out or your account doesn't have permission to save this record.",
-      actionHint: "Please refresh or log out and log in again. Also check in Super Admin that your subscription expiry date has not passed."
+      title: "Access Denied — Please Refresh App",
+      description: "Your app could not get permission to save this record. On mobile phones, this often happens if an older app version is cached.",
+      actionHint: `Tap Refresh Page or completely close and reopen the app, then log out and log back in if it continues.${stageLabel}`
     };
   }
 

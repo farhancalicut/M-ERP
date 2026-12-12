@@ -185,23 +185,50 @@ export const alumniService = {
    * Creates an alumni account and pending user. 
    * This is designed to be called inside a transaction by promotionService.
    */
+  /**
+   * Builds a globally unique, tenant-scoped Alumni Login ID.
+   * Ensures different madrassas with the same admission number (e.g. STU20260001)
+   * never collide on pendingUsers/{loginId}.
+   */
+  buildAlumniLoginId: (
+    madrassaId: string,
+    alumniId: string,
+    studentCode?: string
+  ): string => {
+    const tenantPrefix = madrassaId.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+    let rawCode = (studentCode || alumniId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+    if (rawCode.startsWith(`${tenantPrefix}_`)) {
+      rawCode = rawCode.slice(tenantPrefix.length + 1);
+    }
+    return `${tenantPrefix}_ALM_${rawCode}`;
+  },
+
+  /**
+   * Create alumni record & pending user login inside a Firestore transaction.
+   * NOTE: To avoid reads-after-writes in transactions, any pre-checks must be passed in!
+   */
   createAlumniInTransaction: async (
     transaction: Transaction,
     madrassaId: string,
-    student: { id: string; parentId?: string; admissionNo?: string; name: string; mobile?: string; email?: string; classId: string },
+    student: { id: string; parentId?: string; studentId?: string; admissionNo?: string; name: string; mobile?: string; email?: string; classId: string },
     completionYear: number,
     createdByUid: string,
-    alumniCounter: number,
+    alumniCounterOrCode: number | string,
     pendingUserExists: boolean
   ): Promise<{ alumni: Omit<Alumni, "id">, credentials: { userId: string, password?: string } }> => {
 
-    // 1. Generate ID
-    const paddedCount = String(alumniCounter).padStart(4, '0');
-    const alumniId = `ALM${completionYear}${paddedCount}`; // e.g. ALM20260001
+    // 1. Resolve Alumni ID (supports pre-reserved counter code or fallback sequence)
+    const alumniId = typeof alumniCounterOrCode === "string"
+      ? alumniCounterOrCode
+      : `ALM${completionYear}${String(alumniCounterOrCode).padStart(4, "0")}`;
 
-    const loginId = student.admissionNo ? `ALM_${student.admissionNo}` : alumniId;
+    const loginId = alumniService.buildAlumniLoginId(
+      madrassaId,
+      alumniId,
+      student.admissionNo || student.studentId
+    );
 
-    // Let's use the loginId as the document ID for pendingUsers!
+    // Tenant-scoped loginId as document ID for pendingUsers prevents cross-madrassa collisions
     const pendingUserRef = doc(db, "pendingUsers", loginId.toLowerCase());
 
     // If pending user exists, we don't recreate credentials. 

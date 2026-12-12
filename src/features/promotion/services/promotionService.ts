@@ -19,6 +19,7 @@ import { db } from "@/lib/firebase/firestore";
 import { Promotion, PromotionStudent, Student, Class, Result } from "@/types/schema";
 import { alumniService } from "./alumniService";
 import { studentFeeService } from "@/features/fees/services/studentFeeService";
+import { counterService } from "@/services/counterService";
 
 const COLLECTION = "promotions";
 
@@ -101,6 +102,11 @@ export const promotionService = {
     const newCredentials: { name: string, userId: string, password?: string }[] = [];
     const promotionDocRef = doc(collection(db, COLLECTION));
 
+    // Reserve tenant-scoped sequential ALM codes before transaction so batch promotions never duplicate IDs
+    const reservedAlumniIds = alumniCount > 0
+      ? await counterService.reserveNextIds(payload.madrassaId, "ALM", alumniCount)
+      : [];
+
     // Track students for post-transaction fee initialization
     const feeInitList: { studentId: string; parentId: string; classId: string }[] = [];
 
@@ -124,11 +130,11 @@ export const promotionService = {
       const studentRefs = payload.students.map(s => doc(db, "students", s.studentId));
       const studentSnaps = await Promise.all(studentRefs.map(ref => transaction.get(ref)));
 
-      // 2b. Pre-calculate ALUMNI login IDs and fetch pending users to avoid reads-after-writes
-      const currentYear = new Date().getFullYear();
-      let preCalcAlumniCounter = 1;
+      // 2b. Pre-calculate tenant-scoped ALUMNI login IDs and fetch pending users to avoid reads-after-writes
+      let preCalcAlumniIdx = 0;
       const pendingUserRefs: any[] = [];
       const alumniStudentIds: string[] = [];
+      const reservedAlumniIdByStudent = new Map<string, string>();
 
       for (let i = 0; i < payload.students.length; i++) {
         const s = payload.students[i]!;
@@ -136,12 +142,15 @@ export const promotionService = {
           const studentSnap = studentSnaps[i];
           if (studentSnap && studentSnap.exists()) {
              const studentDoc = studentSnap.data() as Student;
-             const paddedCount = String(preCalcAlumniCounter).padStart(4, '0');
-             const generatedAlumniId = `ALM${currentYear}${paddedCount}`;
-             const loginId = studentDoc.studentId ? `ALM_${studentDoc.studentId}` : generatedAlumniId;
+             const generatedAlumniId = reservedAlumniIds[preCalcAlumniIdx++] || `ALM${new Date().getFullYear()}${String(preCalcAlumniIdx).padStart(4, "0")}`;
+             reservedAlumniIdByStudent.set(s.studentId, generatedAlumniId);
+             const loginId = alumniService.buildAlumniLoginId(
+               payload.madrassaId,
+               generatedAlumniId,
+               studentDoc.admissionNo || studentDoc.studentId
+             );
              pendingUserRefs.push(doc(db, "pendingUsers", loginId.toLowerCase()));
              alumniStudentIds.push(s.studentId);
-             preCalcAlumniCounter++;
           }
         }
       }
@@ -151,8 +160,6 @@ export const promotionService = {
       alumniStudentIds.forEach((studentId, idx) => {
          pendingUserExistsMap.set(studentId, pendingUserSnaps[idx]!.exists());
       });
-
-      let alumniCounter = 1;
 
       // 3. Process each student (writes only — all reads done above)
       for (let i = 0; i < payload.students.length; i++) {
@@ -193,13 +200,14 @@ export const promotionService = {
           });
 
           const year = new Date().getFullYear();
+          const alumniCode = reservedAlumniIdByStudent.get(s.studentId) || `ALM${year}0001`;
           const { credentials } = await alumniService.createAlumniInTransaction(
             transaction,
             payload.madrassaId,
             { ...studentDoc, id: s.studentId },
             year,
             payload.processedByUid,
-            alumniCounter++,
+            alumniCode,
             pendingUserExistsMap.get(s.studentId) || false
           );
 

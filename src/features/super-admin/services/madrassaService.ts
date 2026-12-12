@@ -40,6 +40,12 @@ interface OnboardMadrassaData {
 export const madrassaService = {
   async onboardMadrassa(data: OnboardMadrassaData, createdByUid: string) {
     try {
+      const cleanManagerEmail = data.managerEmail.trim().toLowerCase();
+      const pendingUserCheck = await getDoc(doc(db, "pendingUsers", cleanManagerEmail));
+      if (pendingUserCheck.exists()) {
+        throw new Error(`A pending account already exists for ${cleanManagerEmail}. Please use a different manager email address.`);
+      }
+
       const result = await runTransaction(db, async (transaction) => {
         // 1. Generate new Madrassa ID
         const counterRef = doc(db, "counters", "madrassa-ids");
@@ -81,9 +87,9 @@ export const madrassaService = {
         // 3. Generate Temporary Credentials for Manager
         const tempPassword = generateTemporaryPassword(8);
         const { hash, salt, iterations } = await hashPassword(tempPassword);
-        const pendingUserRef = doc(db, "pendingUsers", data.managerEmail.toLowerCase());
+        const pendingUserRef = doc(db, "pendingUsers", cleanManagerEmail);
         transaction.set(pendingUserRef, {
-          email: data.managerEmail.trim().toLowerCase(),
+          email: cleanManagerEmail,
           passwordHash: hash,
           salt,
           iterations,

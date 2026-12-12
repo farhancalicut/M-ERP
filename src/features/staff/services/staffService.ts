@@ -49,14 +49,36 @@ export interface StaffAccountRecord {
 
 export const staffService = {
   async onboardStaff(data: OnboardStaffData, madrassaId: string, createdByUid: string) {
+    const cleanEmail = data.email.trim().toLowerCase();
+    const pendingUserRef = doc(db, "pendingUsers", cleanEmail);
+
+    // Check pendingUsers first so cross-tenant or duplicate email collisions surface clearly
+    const existingPendingSnap = await getDoc(pendingUserRef);
+    if (existingPendingSnap.exists()) {
+      const existingData = existingPendingSnap.data();
+      if (existingData?.madrassaId === madrassaId) {
+        throw new Error(`A pending staff invitation for ${cleanEmail} already exists in your madrassa.`);
+      }
+      throw new Error(`The email ${cleanEmail} already has a pending login in another institution. Please use a different email address.`);
+    }
+
+    // Check active users in this madrassa to prevent duplicate invitations
+    const existingUsersSnap = await getDocs(
+      query(
+        collection(db, "users"),
+        where("madrassaId", "==", madrassaId),
+        where("email", "==", cleanEmail)
+      )
+    );
+    if (!existingUsersSnap.empty) {
+      throw new Error(`A staff account with email ${cleanEmail} already exists in your madrassa.`);
+    }
+
     const tempPassword = generateTemporaryPassword(8);
     const { hash, salt, iterations } = await hashPassword(tempPassword);
 
-    // Create Pending User Record using Email as ID
-    const pendingUserRef = doc(db, "pendingUsers", data.email.toLowerCase());
-
     const pendingData: Record<string, unknown> = {
-      email: data.email,
+      email: cleanEmail,
       passwordHash: hash,
       salt,
       iterations,
@@ -84,7 +106,7 @@ export const staffService = {
     await setDoc(pendingUserRef, pendingData);
 
     return {
-      email: data.email,
+      email: cleanEmail,
       tempPassword,
     };
   },

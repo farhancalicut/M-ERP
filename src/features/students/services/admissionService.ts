@@ -33,6 +33,24 @@ export interface AdmissionData {
   admissionFeePaymentMethod?: "CASH" | "BANK" | "UPI" | "OTHER" | "PENDING";
 }
 
+function rethrowWithStage(stage: string, err: unknown): never {
+  const msg = err instanceof Error ? err.message : String(err || "");
+  const code =
+    typeof err === "object" && err !== null && "code" in err
+      ? String((err as { code?: unknown }).code)
+      : "";
+  if (
+    !msg.startsWith("[") &&
+    (code === "permission-denied" ||
+      msg.toLowerCase().includes("missing or insufficient permissions"))
+  ) {
+    const tagged = new Error(`[${stage}] ${msg}`) as Error & { code?: string };
+    tagged.code = code || "permission-denied";
+    throw tagged;
+  }
+  throw err;
+}
+
 export const admissionService = {
   admitStudent: async (data: AdmissionData) => {
     const { madrassaId } = data;
@@ -45,8 +63,13 @@ export const admissionService = {
     
     // 1. Check Student Limit Enforcement
     if (madrassa && madrassa.subscriptionPlan) {
-      const planRef = doc(db, "subscriptionPlans", madrassa.subscriptionPlan);
-      const planSnap = await getDoc(planRef);
+      let planSnap;
+      try {
+        const planRef = doc(db, "subscriptionPlans", madrassa.subscriptionPlan);
+        planSnap = await getDoc(planRef);
+      } catch (err) {
+        rethrowWithStage("check_subscription_plan", err);
+      }
       if (planSnap.exists()) {
         const plan = planSnap.data();
         if (plan.studentLimit !== 'Unlimited') {
@@ -59,11 +82,21 @@ export const admissionService = {
     }
 
     // Check if parent exists outside transaction (since queries inside transactions are restricted/costly if they fail)
-    const existingParent = await parentService.getParentByMobile(madrassaId, parentMobile);
+    let existingParent: Parent | null;
+    try {
+      existingParent = await parentService.getParentByMobile(madrassaId, parentMobile);
+    } catch (err) {
+      rethrowWithStage("lookup_existing_parent", err);
+    }
 
     // Pre-check pendingUsers doc collision BEFORE incrementing any counters
     if (!existingParent) {
-      const existingPendingSnap = await getDoc(doc(db, "pendingUsers", cleanEmail));
+      let existingPendingSnap;
+      try {
+        existingPendingSnap = await getDoc(doc(db, "pendingUsers", cleanEmail));
+      } catch (err) {
+        rethrowWithStage("check_pending_login", err);
+      }
       if (existingPendingSnap.exists()) {
         const existingPendingData = existingPendingSnap.data() as PendingUser;
         if (existingPendingData.madrassaId === madrassaId) {
@@ -77,7 +110,12 @@ export const admissionService = {
       }
     }
 
-    const reservedStu = await counterService.reserveTenantIds(madrassaId, "STU", 1);
+    let reservedStu: { docId: string; displayCode: string }[];
+    try {
+      reservedStu = await counterService.reserveTenantIds(madrassaId, "STU", 1);
+    } catch (err) {
+      rethrowWithStage("reserve_student_id", err);
+    }
     const newStudentId = reservedStu[0]!.docId;
     const admissionNo = reservedStu[0]!.displayCode;
     let parentId = existingParent?.parentId;
@@ -85,7 +123,12 @@ export const admissionService = {
     let newParentId = null;
 
     if (!parentId) {
-      const reservedPar = await counterService.reserveTenantIds(madrassaId, "PAR", 1);
+      let reservedPar: { docId: string; displayCode: string }[];
+      try {
+        reservedPar = await counterService.reserveTenantIds(madrassaId, "PAR", 1);
+      } catch (err) {
+        rethrowWithStage("reserve_parent_id", err);
+      }
       newParentId = reservedPar[0]!.docId;
       parentId = newParentId;
       
@@ -111,7 +154,9 @@ export const admissionService = {
     const activeAcademicYear = years[0];
     const academicYearId = activeAcademicYear?.id || "unknown";
 
-    const result = await runTransaction(db, async (transaction) => {
+    let result: { student: Student; parent: Parent; isNewParent: boolean };
+    try {
+      result = await runTransaction(db, async (transaction) => {
       const studentRef = doc(db, 'students', newStudentId);
       let parentSnap = null;
       
@@ -302,6 +347,9 @@ export const admissionService = {
 
       return { student: studentData, parent: finalParent, isNewParent: !existingParent };
     });
+    } catch (err) {
+      rethrowWithStage("save_admission_record", err);
+    }
 
     // Update counters without blocking the main transaction
     dashboardService.updateStatCounter(madrassaId, "totalStudents", 1).catch(console.error);
