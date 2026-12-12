@@ -77,13 +77,16 @@ export const admissionService = {
       }
     }
 
-    const newStudentId = await counterService.generateNextId(madrassaId, 'STU');
+    const reservedStu = await counterService.reserveTenantIds(madrassaId, "STU", 1);
+    const newStudentId = reservedStu[0]!.docId;
+    const admissionNo = reservedStu[0]!.displayCode;
     let parentId = existingParent?.parentId;
     let newParentCreds = null;
     let newParentId = null;
 
     if (!parentId) {
-      newParentId = await counterService.generateNextId(madrassaId, 'PAR');
+      const reservedPar = await counterService.reserveTenantIds(madrassaId, "PAR", 1);
+      newParentId = reservedPar[0]!.docId;
       parentId = newParentId;
       
       const password = generateTemporaryPassword(8);
@@ -136,7 +139,7 @@ export const admissionService = {
 
       const studentData: Student = {
         studentId: newStudentId,
-        admissionNo: newStudentId,
+        admissionNo,
         madrassaId,
         parentId: parentId!,
         classId: data.classId,

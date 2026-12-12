@@ -45,4 +45,21 @@ export const counterService = {
       return `${prefix}${year}${paddedSeq}`;
     });
   },
+  /**
+   * Reserves `count` sequential IDs in a single Firestore transaction, returning
+   * both a tenant-scoped Firestore document ID (`${madrassaId}_${displayCode}`)
+   * so documents never collide across madrassas and the clean display code
+   * (e.g. `STU20260001`).
+   */
+  reserveTenantIds: async (
+    madrassaId: string,
+    prefix: string,
+    count: number
+  ): Promise<{ docId: string; displayCode: string }[]> => {
+    const codes = await counterService.reserveNextIds(madrassaId, prefix, count);
+    return codes.map((displayCode) => ({
+      docId: `${madrassaId}_${displayCode}`,
+      displayCode,
+    }));
+  },
 };
