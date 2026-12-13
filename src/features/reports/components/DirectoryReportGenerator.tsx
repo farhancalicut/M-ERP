@@ -87,7 +87,7 @@ export function DirectoryReportGenerator({
         if (classId !== "ALL") searchFilters.classId = classId;
         if (statusFilter !== "ALL") searchFilters.status = statusFilter as StudentStatus;
 
-        const { students } = await studentService.searchStudents(madrassaId, searchFilters, 500);
+        const { students } = await studentService.searchStudents(madrassaId, searchFilters, 2000);
         const filtered =
           genderFilter === "ALL" ? students : students.filter((s) => s.gender === genderFilter);
         filtered.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
@@ -104,9 +104,9 @@ export function DirectoryReportGenerator({
         );
       } else if (directoryType === "PARENTS") {
         const [{ parents }, studentRes] = await Promise.all([
-          parentService.searchParents(madrassaId, {}, 500),
+          parentService.searchParents(madrassaId, {}, 2000),
           includeStudentNames
-            ? studentService.searchStudents(madrassaId, {}, 1000)
+            ? studentService.searchStudents(madrassaId, {}, 2000)
             : Promise.resolve({ students: [] }),
         ]);
 
@@ -158,7 +158,7 @@ export function DirectoryReportGenerator({
         if (completionYear !== "ALL") alumniFilters.completionYear = Number(completionYear);
         if (statusFilter !== "ALL") alumniFilters.status = statusFilter as Status;
 
-        const { alumni } = await alumniService.getAlumniList(madrassaId, alumniFilters, 500);
+        const { alumni } = await alumniService.getAlumniList(madrassaId, alumniFilters, 2000);
         alumni.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
 
         setRows(

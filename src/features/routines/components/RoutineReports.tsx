@@ -84,7 +84,7 @@ export function RoutineReports() {
       setFetchingReport(true);
       try {
         const [studentsRes, logsRes] = await Promise.all([
-          studentService.searchStudents(userData.madrassaId, { classId: selectedClass }),
+          studentService.searchStudents(userData.madrassaId, { classId: selectedClass }, 500),
           routineService.getClassRoutineLogs(
             userData.madrassaId, 
             selectedClass, 

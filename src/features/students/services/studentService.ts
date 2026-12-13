@@ -166,64 +166,127 @@ export const studentService = {
     let madrassaId = "";
     let statChange = 0;
     
-    await runTransaction(db, async (transaction) => {
-      const studentDoc = await transaction.get(docRef);
-      if (!studentDoc.exists()) throw new Error("Student not found");
-      
-      const studentData = studentDoc.data() as Student;
-      madrassaId = studentData.madrassaId;
-      
-      // If status isn't actually changing, do nothing
-      if (studentData.status === status) return;
-      
-      const wasActive = studentData.status === 'ACTIVE';
-      const isNowActive = status === 'ACTIVE';
-      
-      let classDoc = null;
-      if (studentData.classId) {
-        classDoc = await transaction.get(doc(db, 'classes', studentData.classId));
-      }
-      
-      let parentDoc = null;
-      if (studentData.parentId) {
-        parentDoc = await transaction.get(doc(db, 'parents', studentData.parentId));
-      }
-      
-      const updateData: any = {
+    const buildStatusUpdatePayload = (): Record<string, unknown> => {
+      const payload: Record<string, unknown> = {
         status,
-        updatedAt: serverTimestamp()
+        updatedAt: serverTimestamp(),
       };
-      if (status === 'DELETED' && updatedBy) {
-        updateData.deletedBy = updatedBy;
-        updateData.deletedAt = serverTimestamp();
+      if (status === "DELETED" && updatedBy) {
+        payload.deletedBy = updatedBy;
+        payload.deletedAt = serverTimestamp();
       }
-      
-      transaction.update(docRef, updateData);
-      
-      if (wasActive && !isNowActive) {
-        statChange = -1;
-        // Student became inactive/deleted
-        if (classDoc && classDoc.exists()) {
-          const strength = classDoc.data().currentStrength || 0;
-          transaction.update(classDoc.ref, { currentStrength: Math.max(0, strength - 1) });
+      return payload;
+    };
+
+    try {
+      await runTransaction(db, async (transaction) => {
+        const studentDoc = await transaction.get(docRef);
+        if (!studentDoc.exists()) throw new Error("Student not found");
+        
+        const studentData = studentDoc.data() as Student;
+        madrassaId = studentData.madrassaId;
+        
+        // If status isn't actually changing, do nothing
+        if (studentData.status === status) return;
+        
+        const wasActive = studentData.status === 'ACTIVE';
+        const isNowActive = status === 'ACTIVE';
+        
+        let classDoc = null;
+        if (studentData.classId) {
+          classDoc = await transaction.get(doc(db, 'classes', studentData.classId));
         }
-        if (parentDoc && parentDoc.exists()) {
-          const pCount = parentDoc.data().studentCount || 0;
-          transaction.update(parentDoc.ref, { studentCount: Math.max(0, pCount - 1) });
+        
+        let parentDoc = null;
+        if (studentData.parentId) {
+          parentDoc = await transaction.get(doc(db, 'parents', studentData.parentId));
         }
-      } else if (!wasActive && isNowActive) {
-        statChange = 1;
-        // Student became active again
-        if (classDoc && classDoc.exists()) {
-          const strength = classDoc.data().currentStrength || 0;
-          transaction.update(classDoc.ref, { currentStrength: strength + 1 });
+        
+        transaction.update(docRef, buildStatusUpdatePayload());
+        
+        if (wasActive && !isNowActive) {
+          statChange = -1;
+          // Student became inactive/deleted
+          if (classDoc && classDoc.exists() && classDoc.data().madrassaId === madrassaId) {
+            const strength = classDoc.data().currentStrength || 0;
+            transaction.update(classDoc.ref, { currentStrength: Math.max(0, strength - 1) });
+          }
+          if (parentDoc && parentDoc.exists() && parentDoc.data().madrassaId === madrassaId) {
+            const pCount = parentDoc.data().studentCount || 0;
+            transaction.update(parentDoc.ref, { studentCount: Math.max(0, pCount - 1) });
+          }
+        } else if (!wasActive && isNowActive) {
+          statChange = 1;
+          // Student became active again
+          if (classDoc && classDoc.exists() && classDoc.data().madrassaId === madrassaId) {
+            const strength = classDoc.data().currentStrength || 0;
+            transaction.update(classDoc.ref, { currentStrength: strength + 1 });
+          }
+          if (parentDoc && parentDoc.exists() && parentDoc.data().madrassaId === madrassaId) {
+            const pCount = parentDoc.data().studentCount || 0;
+            transaction.update(parentDoc.ref, { studentCount: pCount + 1 });
+          }
         }
-        if (parentDoc && parentDoc.exists()) {
-          const pCount = parentDoc.data().studentCount || 0;
-          transaction.update(parentDoc.ref, { studentCount: pCount + 1 });
+      });
+    } catch (txErr) {
+      const msg = txErr instanceof Error ? txErr.message.toLowerCase() : "";
+      const code =
+        typeof txErr === "object" && txErr !== null && "code" in txErr
+          ? String((txErr as { code?: unknown }).code)
+          : "";
+      const isPermissionOrMissing =
+        code === "permission-denied" ||
+        msg.includes("missing or insufficient permissions");
+
+      if (!isPermissionOrMissing) {
+        throw txErr;
+      }
+
+      // Fallback when a legacy student's parentId/classId points to a colliding or removed doc:
+      // verify & update the student doc directly, then best-effort update same-tenant counters.
+      const directSnap = await getDoc(docRef);
+      if (!directSnap.exists()) throw txErr;
+
+      const studentData = directSnap.data() as Student;
+      madrassaId = studentData.madrassaId;
+      if (studentData.status === status) return;
+
+      const wasActive = studentData.status === "ACTIVE";
+      const isNowActive = status === "ACTIVE";
+      statChange = wasActive && !isNowActive ? -1 : !wasActive && isNowActive ? 1 : 0;
+
+      await updateDoc(docRef, buildStatusUpdatePayload());
+
+      if (statChange !== 0 && studentData.classId) {
+        try {
+          const classRef = doc(db, "classes", studentData.classId);
+          const classSnap = await getDoc(classRef);
+          if (classSnap.exists() && classSnap.data().madrassaId === madrassaId) {
+            const strength = classSnap.data().currentStrength || 0;
+            await updateDoc(classRef, {
+              currentStrength: Math.max(0, strength + statChange),
+            });
+          }
+        } catch {
+          // Non-fatal if class doc cannot be updated
         }
       }
-    });
+
+      if (statChange !== 0 && studentData.parentId) {
+        try {
+          const parentRef = doc(db, "parents", studentData.parentId);
+          const parentSnap = await getDoc(parentRef);
+          if (parentSnap.exists() && parentSnap.data().madrassaId === madrassaId) {
+            const pCount = parentSnap.data().studentCount || 0;
+            await updateDoc(parentRef, {
+              studentCount: Math.max(0, pCount + statChange),
+            });
+          }
+        } catch {
+          // Non-fatal if legacy parentId points to a cross-tenant or removed doc
+        }
+      }
+    }
     
     // Update dashboard stat outside transaction
     if (madrassaId && statChange !== 0) {
@@ -242,9 +305,9 @@ export const studentService = {
       status?: StudentStatus;
       gender?: string;
     },
-    pageSize: number = 20,
-    lastDoc?: QueryDocumentSnapshot
-  ): Promise<{ students: Student[], lastDoc: QueryDocumentSnapshot | null }> => {
+    pageSize: number = 200,
+    lastDoc?: QueryDocumentSnapshot | null
+  ): Promise<{ students: Student[]; lastDoc: QueryDocumentSnapshot | null; hasMore: boolean }> => {
     
     const constraints: QueryConstraint[] = [
       where("madrassaId", "==", madrassaId)
@@ -280,12 +343,18 @@ export const studentService = {
     querySnapshot.forEach((doc) => {
       const data = doc.data();
       if (!filters.status && data.status === "DELETED") return;
-      students.push({ id: doc.id, studentId: doc.id, ...data } as unknown as Student);
+      students.push({
+        ...data,
+        id: doc.id,
+        studentId: doc.id,
+        admissionNo: data.admissionNo || data.studentId || doc.id,
+      } as unknown as Student);
     });
 
     const newLastDoc = querySnapshot.docs.length > 0 ? (querySnapshot.docs[querySnapshot.docs.length - 1] || null) : null;
+    const hasMore = querySnapshot.docs.length === pageSize;
 
-    return { students, lastDoc: newLastDoc };
+    return { students, lastDoc: newLastDoc, hasMore };
   },
 
 

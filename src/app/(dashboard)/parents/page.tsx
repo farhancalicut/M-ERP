@@ -8,7 +8,9 @@ import { Parent, Student } from "@/features/students/types";
 import { useAuthStore } from "@/stores/authStore";
 import { RoleGuard } from "@/features/auth/components/RoleGuard";
 import { Input } from "@/components/ui/input";
-import { Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Loader2, Search } from "lucide-react";
+import { QueryDocumentSnapshot } from "firebase/firestore";
 import { toast } from "sonner";
 import { PageSkeleton } from "@/components/shared/PageSkeleton";
 import {
@@ -22,12 +24,17 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+const PARENTS_PAGE_SIZE = 200;
+
 export default function ParentsPage() {
   const { userData } = useAuthStore();
   const [parents, setParents] = useState<Parent[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [credMap, setCredMap] = useState<Record<string, ParentCredentialSummary>>({});
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [lastDoc, setLastDoc] = useState<QueryDocumentSnapshot | null>(null);
+  const [hasMore, setHasMore] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<Parent | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -36,8 +43,14 @@ export default function ParentsPage() {
     if (!userData?.madrassaId) return;
     setLoading(true);
     try {
-      const result = await parentService.searchParents(userData.madrassaId, { search });
+      const result = await parentService.searchParents(
+        userData.madrassaId,
+        { search },
+        PARENTS_PAGE_SIZE
+      );
       setParents(result.parents);
+      setLastDoc(result.lastDoc);
+      setHasMore(result.hasMore);
       
       const allStudentIds = new Set<string>();
       result.parents.forEach(p => {
@@ -60,6 +73,63 @@ export default function ParentsPage() {
       setLoading(false);
     }
   }, [userData?.madrassaId]);
+
+  const handleLoadMore = async (loadAll = false) => {
+    if (!userData?.madrassaId || !lastDoc || loadingMore || searchTerm.trim()) return;
+    setLoadingMore(true);
+    try {
+      let cursor: QueryDocumentSnapshot | null = lastDoc;
+      let more = true;
+      const accumulatedParents: Parent[] = [];
+      let safetyBatches = 0;
+
+      while (cursor && more && safetyBatches < (loadAll ? 25 : 1)) {
+        const res = await parentService.searchParents(
+          userData.madrassaId,
+          {},
+          PARENTS_PAGE_SIZE,
+          cursor
+        );
+        accumulatedParents.push(...res.parents);
+        cursor = res.lastDoc;
+        more = res.hasMore;
+        safetyBatches++;
+      }
+
+      if (accumulatedParents.length > 0) {
+        const existingStudentIds = new Set(students.map((s) => s.studentId));
+        const newStudentIds = new Set<string>();
+        accumulatedParents.forEach((p) => {
+          p.studentIds?.forEach((id) => {
+            if (!existingStudentIds.has(id)) newStudentIds.add(id);
+          });
+        });
+
+        const [newStudents, newCreds] = await Promise.all([
+          newStudentIds.size > 0
+            ? studentService.getStudentsByIds(userData.madrassaId, Array.from(newStudentIds))
+            : Promise.resolve([]),
+          parentService.getParentCredentialsMap(userData.madrassaId, accumulatedParents).catch(() => ({})),
+        ]);
+
+        setParents((prev) => {
+          const seen = new Set(prev.map((p) => p.parentId));
+          return [...prev, ...accumulatedParents.filter((p) => !seen.has(p.parentId))];
+        });
+        if (newStudents.length > 0) {
+          setStudents((prev) => [...prev, ...newStudents]);
+        }
+        setCredMap((prev) => ({ ...prev, ...newCreds }));
+      }
+      setLastDoc(cursor);
+      setHasMore(more);
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to load more parents");
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -119,7 +189,42 @@ export default function ParentsPage() {
             <PageSkeleton variant="list" />
           </div>
         ) : (
-          <ParentTable data={parents} students={students} credMap={credMap} onDelete={handleRequestDelete} />
+          <>
+            <ParentTable data={parents} students={students} credMap={credMap} onDelete={handleRequestDelete} />
+            {parents.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
+                <span>
+                  Showing <strong className="text-foreground">{parents.length}</strong> parent{parents.length === 1 ? "" : "s"}
+                  {hasMore ? " (more records available)" : ""}
+                </span>
+                {hasMore && (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={loadingMore}
+                      onClick={() => handleLoadMore(false)}
+                      className="h-8 rounded-xl text-xs font-semibold"
+                    >
+                      {loadingMore && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                      Load Next {PARENTS_PAGE_SIZE}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={loadingMore}
+                      onClick={() => handleLoadMore(true)}
+                      className="h-8 rounded-xl text-xs font-semibold"
+                    >
+                      Load All
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
         )}
 
         <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && !deleting && setDeleteTarget(null)}>

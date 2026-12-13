@@ -123,7 +123,7 @@ export function AttendanceReportGenerator({ preloadedClasses }: { preloadedClass
     setLoading(true);
     try {
       // 1. Get students for this class
-      const studentsRes = await studentService.searchStudents(madrassaId, { classId: selectedClassId, status: "ACTIVE" }, 100);
+      const studentsRes = await studentService.searchStudents(madrassaId, { classId: selectedClassId, status: "ACTIVE" }, 500);
       const students = studentsRes.students;
       
       let attendanceList = [];

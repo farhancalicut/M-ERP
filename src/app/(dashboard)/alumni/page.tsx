@@ -9,6 +9,7 @@ import { AlumniTable } from "@/features/promotion/components/AlumniTable";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { GraduationCap, Award, BookOpen, Clock, Loader2 } from "lucide-react";
+import { QueryDocumentSnapshot } from "firebase/firestore";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { NoticeBoardWidget } from "@/features/notifications/components/NoticeBoardWidget";
@@ -21,21 +22,45 @@ export default function AlumniDirectoryPage() {
   const madrassaId = userData?.madrassaId;
   const isAlumni = userData?.role === "ALUMNI";
   
+  const ALUMNI_PAGE_SIZE = 100;
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [alumni, setAlumni] = useState<Alumni[]>([]);
+  const [lastDoc, setLastDoc] = useState<QueryDocumentSnapshot | null>(null);
+  const [hasMore, setHasMore] = useState(false);
 
   const loadData = async () => {
     if (!madrassaId) return;
     try {
       setLoading(true);
       if (!isAlumni) {
-        const res = await alumniService.getAlumniList(madrassaId, undefined, 100);
+        const res = await alumniService.getAlumniList(madrassaId, undefined, ALUMNI_PAGE_SIZE);
         setAlumni(res.alumni);
+        setLastDoc(res.lastDoc);
+        setHasMore(res.alumni.length === ALUMNI_PAGE_SIZE);
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to load alumni");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleLoadMore = async () => {
+    if (!madrassaId || !lastDoc || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const res = await alumniService.getAlumniList(madrassaId, undefined, ALUMNI_PAGE_SIZE, lastDoc);
+      setAlumni((prev) => {
+        const seen = new Set(prev.map((a) => a.id));
+        return [...prev, ...res.alumni.filter((a) => !seen.has(a.id))];
+      });
+      setLastDoc(res.lastDoc);
+      setHasMore(res.alumni.length === ALUMNI_PAGE_SIZE);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to load more alumni");
+    } finally {
+      setLoadingMore(false);
     }
   };
 
@@ -119,7 +144,25 @@ export default function AlumniDirectoryPage() {
               {loading ? (
                  <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
               ) : (
-                 <AlumniTable data={alumni} onRefresh={loadData} />
+                 <>
+                   <AlumniTable data={alumni} onRefresh={loadData} />
+                   {hasMore && (
+                     <div className="flex items-center justify-between gap-3 mt-4 pt-3 border-t border-border/60 text-xs text-muted-foreground">
+                       <span>Showing {alumni.length} alumni records</span>
+                       <Button
+                         type="button"
+                         variant="outline"
+                         size="sm"
+                         disabled={loadingMore}
+                         onClick={handleLoadMore}
+                         className="h-8 rounded-xl text-xs font-semibold"
+                       >
+                         {loadingMore && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                         Load More Alumni
+                       </Button>
+                     </div>
+                   )}
+                 </>
               )}
             </CardContent>
           </Card>

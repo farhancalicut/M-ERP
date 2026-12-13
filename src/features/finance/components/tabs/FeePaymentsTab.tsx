@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
+import { QueryDocumentSnapshot } from "firebase/firestore";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { paymentService } from "@/features/fees/services/paymentService";
@@ -27,9 +28,13 @@ const ReceiptModal = dynamic(
 
 export function FeePaymentsTab() {
   const { userData, currentAcademicYear } = useAuthStore();
+  const PAYMENTS_PAGE_SIZE = 100;
   const [payments, setPayments] = useState<FeePayment[]>([]);
   const [categoriesMap, setCategoriesMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [lastDoc, setLastDoc] = useState<QueryDocumentSnapshot | null>(null);
+  const [hasMore, setHasMore] = useState(false);
   const [filterStatus, setFilterStatus] = useState("ALL");
   const [filterType, setFilterType] = useState("ALL");
   const [searchTerm, setSearchTerm] = useState("");
@@ -45,8 +50,8 @@ export function FeePaymentsTab() {
   const fetchData = () => {
     setLoading(true);
     Promise.all([
-      paymentService.getPayments(userData!.madrassaId, {}, 100),
-      feeCategoryService.getFeeCategories(userData!.madrassaId, {}, 100)
+      paymentService.getPayments(userData!.madrassaId, {}, PAYMENTS_PAGE_SIZE),
+      feeCategoryService.getFeeCategories(userData!.madrassaId, {}, 200)
     ]).then(([paymentsRes, categoriesRes]) => {
       const catMap: Record<string, string> = {
         "ADMISSION_FEE_GEN": "Admission Fee",
@@ -58,8 +63,33 @@ export function FeePaymentsTab() {
       });
       setCategoriesMap(catMap);
       setPayments(paymentsRes.payments);
+      setLastDoc(paymentsRes.lastDoc);
+      setHasMore(paymentsRes.payments.length === PAYMENTS_PAGE_SIZE);
       setLoading(false);
     });
+  };
+
+  const handleLoadMore = async () => {
+    if (!userData?.madrassaId || !lastDoc || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const res = await paymentService.getPayments(
+        userData.madrassaId,
+        {},
+        PAYMENTS_PAGE_SIZE,
+        lastDoc
+      );
+      setPayments((prev) => {
+        const seen = new Set(prev.map((p) => p.id));
+        return [...prev, ...res.payments.filter((p) => !seen.has(p.id))];
+      });
+      setLastDoc(res.lastDoc);
+      setHasMore(res.payments.length === PAYMENTS_PAGE_SIZE);
+    } catch {
+      toast.error("Failed to load more payments");
+    } finally {
+      setLoadingMore(false);
+    }
   };
 
   const handleVoidPayment = async (paymentId: string) => {
@@ -402,6 +432,23 @@ export function FeePaymentsTab() {
           <div className="hidden sm:block">
             <DataTable columns={columns} data={filteredPayments} />
           </div>
+
+          {hasMore && (
+            <div className="flex items-center justify-between gap-3 mt-4 pt-3 border-t border-border/60 text-xs text-muted-foreground">
+              <span>Showing latest {payments.length} payments</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={loadingMore}
+                onClick={handleLoadMore}
+                className="h-8 rounded-xl text-xs font-semibold"
+              >
+                {loadingMore && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                Load More Payments
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

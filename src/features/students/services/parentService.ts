@@ -7,9 +7,12 @@ import {
   query,
   where,
   limit,
+  startAfter,
   updateDoc,
   serverTimestamp,
   Timestamp,
+  QueryConstraint,
+  QueryDocumentSnapshot,
 } from "firebase/firestore";
 import { sendPasswordResetEmail } from "firebase/auth";
 import { db } from "@/lib/firebase/firestore";
@@ -130,14 +133,21 @@ export const parentService = {
   searchParents: async (
     madrassaId: string,
     filters: { search?: string } = {},
-    pageSize: number = 50
-  ): Promise<{ parents: Parent[] }> => {
-    // Simple implementation for fetching parents by madrassaId
-    // If search is needed, we could filter client-side or use a more complex query
-    const constraints = [
+    pageSize: number = 200,
+    lastDoc?: QueryDocumentSnapshot | null
+  ): Promise<{ parents: Parent[]; lastDoc: QueryDocumentSnapshot | null; hasMore: boolean }> => {
+    const trimmedSearch = filters.search?.trim().toLowerCase() || "";
+    const effectiveLimit = trimmedSearch ? Math.max(pageSize, 1000) : pageSize;
+
+    const constraints: QueryConstraint[] = [
       where("madrassaId", "==", madrassaId),
-      limit(pageSize)
     ];
+
+    if (!trimmedSearch && lastDoc) {
+      constraints.push(startAfter(lastDoc));
+    }
+
+    constraints.push(limit(effectiveLimit));
 
     const q = query(collection(db, COLLECTION), ...constraints);
     const snapshot = await getDocs(q);
@@ -146,17 +156,18 @@ export const parentService = {
       .map(doc => doc.data() as Parent)
       .filter(p => p.status !== "DELETED");
     
-    // basic client-side filtering if name/mobile search provided
-    if (filters.search) {
-      const s = filters.search.toLowerCase();
+    if (trimmedSearch) {
       parents = parents.filter(p => 
-        (p.fatherName && p.fatherName.toLowerCase().includes(s)) ||
-        (p.motherName && p.motherName.toLowerCase().includes(s)) ||
-        (p.mobile && p.mobile.includes(s))
+        (p.fatherName && p.fatherName.toLowerCase().includes(trimmedSearch)) ||
+        (p.motherName && p.motherName.toLowerCase().includes(trimmedSearch)) ||
+        (p.mobile && p.mobile.includes(trimmedSearch))
       );
     }
+
+    const newLastDoc = snapshot.docs.length > 0 ? (snapshot.docs[snapshot.docs.length - 1] || null) : null;
+    const hasMore = !trimmedSearch && snapshot.docs.length === effectiveLimit;
     
-    return { parents };
+    return { parents, lastDoc: newLastDoc, hasMore };
   },
 
   updateParent: async (parentId: string, data: Partial<Parent>): Promise<void> => {

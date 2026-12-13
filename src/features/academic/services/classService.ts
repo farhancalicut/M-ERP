@@ -45,7 +45,7 @@ export const classService = {
     madrassaId: string,
     statusFilter?: Status | "ALL",
     searchTerm?: string,
-    pageSize: number = 20,
+    pageSize: number = 200,
     lastDoc?: QueryDocumentSnapshot
   ): Promise<{ classes: Class[], lastDoc: QueryDocumentSnapshot | null }> => {
     const constraints: QueryConstraint[] = [

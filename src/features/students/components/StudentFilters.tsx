@@ -2,7 +2,7 @@
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Search, RotateCcw, SlidersHorizontal, ChevronDown, ChevronUp } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Class } from "@/types/schema";
@@ -17,16 +17,27 @@ export function StudentFilters({ onSearch, classes = [] }: StudentFiltersProps) 
   const [nameSearch, setNameSearch] = useState("");
   const [classId, setClassId] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const nameDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (nameDebounceRef.current) clearTimeout(nameDebounceRef.current);
+    };
+  }, []);
 
   const handleSearch = () => {
+    if (nameDebounceRef.current) clearTimeout(nameDebounceRef.current);
+    const trimmedAdm = admissionNo.trim();
+    const trimmedName = nameSearch.trim();
     onSearch({
-      ...(admissionNo && { admissionNo }),
-      ...(nameSearch && { nameSearch }),
+      ...(trimmedAdm && { admissionNo: trimmedAdm }),
+      ...(trimmedName && { nameSearch: trimmedName }),
       ...(classId && classId !== "ALL" && { classId }),
     });
   };
 
   const handleReset = () => {
+    if (nameDebounceRef.current) clearTimeout(nameDebounceRef.current);
     setAdmissionNo("");
     setNameSearch("");
     setClassId("");
@@ -34,10 +45,13 @@ export function StudentFilters({ onSearch, classes = [] }: StudentFiltersProps) 
   };
 
   const handleClassChange = (val: string) => {
+    if (nameDebounceRef.current) clearTimeout(nameDebounceRef.current);
     setClassId(val);
+    const trimmedAdm = admissionNo.trim();
+    const trimmedName = nameSearch.trim();
     onSearch({
-      ...(admissionNo && { admissionNo }),
-      ...(nameSearch && { nameSearch }),
+      ...(trimmedAdm && { admissionNo: trimmedAdm }),
+      ...(trimmedName && { nameSearch: trimmedName }),
       ...(val && val !== "ALL" && { classId: val }),
     });
   };
@@ -54,13 +68,18 @@ export function StudentFilters({ onSearch, classes = [] }: StudentFiltersProps) 
             placeholder="Search by student name..." 
             value={nameSearch} 
             onChange={(e) => {
-              setNameSearch(e.target.value);
-              // instant filter on name
-              onSearch({
-                ...(admissionNo && { admissionNo }),
-                nameSearch: e.target.value,
-                ...(classId && classId !== "ALL" && { classId }),
-              });
+              const nextVal = e.target.value;
+              setNameSearch(nextVal);
+              if (nameDebounceRef.current) clearTimeout(nameDebounceRef.current);
+              nameDebounceRef.current = setTimeout(() => {
+                const trimmedAdm = admissionNo.trim();
+                const trimmedName = nextVal.trim();
+                onSearch({
+                  ...(trimmedAdm && { admissionNo: trimmedAdm }),
+                  ...(trimmedName && { nameSearch: trimmedName }),
+                  ...(classId && classId !== "ALL" && { classId }),
+                });
+              }, 350);
             }} 
             className="h-10 pl-10 rounded-xl border-border bg-card text-sm"
           />

@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { Plus, Upload } from "lucide-react";
+import { Loader2, Plus, Upload } from "lucide-react";
+import { QueryDocumentSnapshot } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { StudentTable } from "@/features/students/components/StudentTable";
 import { StudentFilters } from "@/features/students/components/StudentFilters";
@@ -14,6 +15,7 @@ import { RoleGuard } from "@/features/auth/components/RoleGuard";
 import { classService } from "@/features/academic/services/classService";
 import { Class } from "@/types/schema";
 import { toast } from "sonner";
+import { getFriendlyErrorMessage } from "@/utils/errorUtils";
 import { PageSkeleton } from "@/components/shared/PageSkeleton";
 import {
   AlertDialog,
@@ -26,26 +28,31 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+const STUDENTS_PAGE_SIZE = 200;
+
 export default function StudentsPage() {
   const { userData } = useAuthStore();
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [lastDoc, setLastDoc] = useState<QueryDocumentSnapshot | null>(null);
+  const [hasMore, setHasMore] = useState(false);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [deleteTarget, setDeleteTarget] = useState<Student | null>(null);
   const [deleting, setDeleting] = useState(false);
-  
-  // Note: For a robust implementation, startAfter cursor and fetching more logic goes here.
 
   const fetchStudents = useCallback(async (currentFilters: Record<string, string>) => {
     if (!userData?.madrassaId) return;
     setLoading(true);
     try {
       const [studentResult, classesResult] = await Promise.all([
-        studentService.searchStudents(userData.madrassaId, currentFilters),
-        classService.getClasses(userData.madrassaId)
+        studentService.searchStudents(userData.madrassaId, currentFilters, STUDENTS_PAGE_SIZE),
+        classService.getClasses(userData.madrassaId, "ALL", undefined, 200)
       ]);
       setStudents(studentResult.students);
+      setLastDoc(studentResult.lastDoc);
+      setHasMore(studentResult.hasMore);
       setClasses(classesResult.classes);
     } catch (err) {
       console.error(err);
@@ -53,6 +60,45 @@ export default function StudentsPage() {
       setLoading(false);
     }
   }, [userData?.madrassaId]);
+
+  const handleLoadMore = async (loadAll = false) => {
+    if (!userData?.madrassaId || !lastDoc || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      let cursor: QueryDocumentSnapshot | null = lastDoc;
+      let more = true;
+      const accumulated: Student[] = [];
+      let safetyBatches = 0;
+
+      while (cursor && more && safetyBatches < (loadAll ? 25 : 1)) {
+        const res = await studentService.searchStudents(
+          userData.madrassaId,
+          filters,
+          STUDENTS_PAGE_SIZE,
+          cursor
+        );
+        accumulated.push(...res.students);
+        cursor = res.lastDoc;
+        more = res.hasMore;
+        safetyBatches++;
+      }
+
+      if (accumulated.length > 0) {
+        setStudents((prev) => {
+          const seen = new Set(prev.map((s) => s.studentId));
+          const uniqueNew = accumulated.filter((s) => !seen.has(s.studentId));
+          return [...prev, ...uniqueNew];
+        });
+      }
+      setLastDoc(cursor);
+      setHasMore(more);
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to load more students");
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   useEffect(() => {
     fetchStudents(filters);
@@ -62,7 +108,10 @@ export default function StudentsPage() {
     userData?.role === "MANAGEMENT" || userData?.role === "PRINCIPAL";
 
   const handleRequestDelete = (studentId: string) => {
-    const target = students.find((s) => s.studentId === studentId) || null;
+    const target =
+      students.find(
+        (s) => s.studentId === studentId || (s as Student & { id?: string }).id === studentId
+      ) || null;
     setDeleteTarget(target);
   };
 
@@ -72,12 +121,18 @@ export default function StudentsPage() {
 
     setDeleting(true);
     try {
-      await studentService.softDeleteStudent(deleteTarget.studentId, uid);
+      const targetDocId =
+        (deleteTarget as Student & { id?: string }).id || deleteTarget.studentId;
+      await studentService.softDeleteStudent(targetDocId, uid);
       toast.success("Student removed successfully");
       setDeleteTarget(null);
       fetchStudents(filters);
-    } catch {
-      toast.error("Failed to delete student");
+    } catch (err) {
+      console.error("Failed to delete student:", err);
+      const friendly = getFriendlyErrorMessage(err);
+      toast.error(friendly.title, {
+        description: friendly.description,
+      });
     } finally {
       setDeleting(false);
     }
@@ -116,11 +171,46 @@ export default function StudentsPage() {
             <PageSkeleton variant="list" />
           </div>
         ) : (
-          <StudentTable
-            data={students}
-            classes={classes}
-            {...(canManageStudents ? { onDelete: handleRequestDelete } : {})}
-          />
+          <>
+            <StudentTable
+              data={students}
+              classes={classes}
+              {...(canManageStudents ? { onDelete: handleRequestDelete } : {})}
+            />
+            {students.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
+                <span>
+                  Showing <strong className="text-foreground">{students.length}</strong> student{students.length === 1 ? "" : "s"}
+                  {hasMore ? " (more records available)" : ""}
+                </span>
+                {hasMore && (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={loadingMore}
+                      onClick={() => handleLoadMore(false)}
+                      className="h-8 rounded-xl text-xs font-semibold"
+                    >
+                      {loadingMore && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                      Load Next {STUDENTS_PAGE_SIZE}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={loadingMore}
+                      onClick={() => handleLoadMore(true)}
+                      className="h-8 rounded-xl text-xs font-semibold"
+                    >
+                      Load All
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
         )}
 
         <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && !deleting && setDeleteTarget(null)}>

@@ -29,7 +29,7 @@ export const subjectService = {
       madrassaId: string,
       statusFilter?: Status | "ALL",
       searchTerm?: string,
-      pageSize: number = 20,
+      pageSize: number = 200,
       lastDoc?: QueryDocumentSnapshot
     ): Promise<{ subjects: Subject[], lastDoc: QueryDocumentSnapshot | null }> => {
       const constraints: QueryConstraint[] = [

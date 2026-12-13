@@ -107,7 +107,7 @@ export default function ClassesPage() {
     }
     try {
       setLoading(true);
-      const res = await classService.getClasses(userData.madrassaId, "ALL", undefined, 50);
+      const res = await classService.getClasses(userData.madrassaId, "ALL", undefined, 200);
       setData(res.classes);
     } catch (error) {
       toast.error(
