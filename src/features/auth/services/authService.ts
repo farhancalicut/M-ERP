@@ -26,34 +26,67 @@ function clearStartupPopupFlags() {
   }
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, timeoutMessage: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new AppError(timeoutMessage));
+    }, ms);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 export const authService = {
   async login({ email, password }: { email?: string; password?: string }) {
-    if (!email || !password) throw new AppError("Email and password are required");
+    const cleanEmail = email?.trim() || "";
+    if (!cleanEmail || !password) throw new AppError("Email and password are required");
 
     try {
-      const userCred = await signInWithEmailAndPassword(auth, email, password);
+      const userCred = await withTimeout(
+        signInWithEmailAndPassword(auth, cleanEmail, password),
+        20000,
+        "Sign-in is taking too long. Please check your internet connection and try again."
+      );
       clearStartupPopupFlags();
 
-      // Self-heal missing userId for existing activated accounts
-      try {
-        const userDocRef = doc(db, "users", userCred.user.uid);
-        const userSnap = await getDoc(userDocRef);
-        if (userSnap.exists()) {
-          const data = userSnap.data();
-          if (!data.userId && (data.role === 'ALUMNI' || data.role === 'TEACHER' || data.role === 'PARENT')) {
-            await updateDoc(userDocRef, { userId: data.pendingUserId || email.toLowerCase() });
+      // Self-heal missing userId in background so slow Firestore cache never blocks login
+      const userDocRef = doc(db, "users", userCred.user.uid);
+      void getDoc(userDocRef)
+        .then((userSnap) => {
+          if (userSnap.exists()) {
+            const data = userSnap.data();
+            if (!data.userId && (data.role === 'ALUMNI' || data.role === 'TEACHER' || data.role === 'PARENT')) {
+              return updateDoc(userDocRef, { userId: data.pendingUserId || cleanEmail.toLowerCase() });
+            }
           }
-        }
-      } catch (e) {
-        console.error("Failed to self-heal userId:", e);
-      }
+          return undefined;
+        })
+        .catch((e) => {
+          console.error("Failed to self-heal userId:", e);
+        });
 
       return userCred;
     } catch (error: any) {
+      if (error instanceof AppError) {
+        throw error;
+      }
+
       if (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential' || error.code === 'auth/invalid-login-credentials' || error.code === 'auth/invalid-email') {
         // Check if they are a pending user
-        const pendingRef = doc(db, "pendingUsers", email.toLowerCase());
-        const pendingSnap = await getDoc(pendingRef);
+        const pendingRef = doc(db, "pendingUsers", cleanEmail.toLowerCase());
+        const pendingSnap = await withTimeout(
+          getDoc(pendingRef),
+          15000,
+          "Unable to verify account right now. Please check your internet connection or reopen the app."
+        );
 
         if (pendingSnap.exists()) {
           const pendingData = pendingSnap.data() as PendingUser;
@@ -75,7 +108,7 @@ export const authService = {
             // They need to activate their account by setting a new password (or completing parent onboarding wizard)
             const activationError: any = new Error("Activation Required");
             activationError.code = 'auth/requires-new-password';
-            activationError.email = email.trim().toLowerCase();
+            activationError.email = cleanEmail.toLowerCase();
             activationError.temporaryPassword = password;
             activationError.pendingUser = pendingData;
             throw activationError;
