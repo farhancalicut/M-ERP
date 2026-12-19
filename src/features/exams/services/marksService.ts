@@ -10,10 +10,121 @@ import {
   Timestamp
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
-import { Mark, SubjectMark, Exam } from "@/types/schema";
+import { Mark, SubjectMark, Exam, ExamSubject } from "@/types/schema";
 import { studentService } from "@/features/students/services/studentService";
+import { Student } from "@/features/students/types";
 
 const COLLECTION = "marks";
+
+function normalizeMarkValue(val: number | null | undefined): number | null {
+  return val === undefined || val === null || Number.isNaN(val) ? null : val;
+}
+
+function buildEmptyStudentMarks(
+  classSubjects: ExamSubject[],
+  userId: string
+): Record<string, SubjectMark> {
+  const studentMarks: Record<string, SubjectMark> = {};
+  classSubjects.forEach((subject) => {
+    studentMarks[subject.subjectName] = {
+      marksObtained: null,
+      absent: false,
+      remarks: "",
+      updatedBy: userId,
+      updatedAt: serverTimestamp() as unknown as Timestamp
+    };
+  });
+  return studentMarks;
+}
+
+function syncUnlockedMarkDoc(
+  markDoc: Mark,
+  activeStudents: Student[],
+  classSubjects: ExamSubject[],
+  userId: string
+): Mark {
+  if (markDoc.locked) return markDoc;
+
+  const existingIds = Array.isArray(markDoc.studentIds) ? markDoc.studentIds : [];
+  const mergedStudentIds = [...existingIds];
+  const existingSet = new Set(existingIds);
+  const mergedMarks: Record<string, Record<string, SubjectMark>> = {
+    ...(markDoc.marks || {})
+  };
+
+  for (const student of activeStudents) {
+    if (!existingSet.has(student.studentId)) {
+      mergedStudentIds.push(student.studentId);
+      existingSet.add(student.studentId);
+    }
+    if (!mergedMarks[student.studentId]) {
+      mergedMarks[student.studentId] = buildEmptyStudentMarks(classSubjects, userId);
+    } else if (classSubjects.length > 0) {
+      const currentSubjects = { ...mergedMarks[student.studentId] };
+      let changed = false;
+      for (const subject of classSubjects) {
+        if (!currentSubjects[subject.subjectName]) {
+          currentSubjects[subject.subjectName] = {
+            marksObtained: null,
+            absent: false,
+            remarks: "",
+            updatedBy: userId,
+            updatedAt: serverTimestamp() as unknown as Timestamp
+          };
+          changed = true;
+        }
+      }
+      if (changed) {
+        mergedMarks[student.studentId] = currentSubjects;
+      }
+    }
+  }
+
+  return {
+    ...markDoc,
+    studentIds: mergedStudentIds,
+    totalStudents: mergedStudentIds.length,
+    marks: mergedMarks
+  };
+}
+
+function mergeMarkUpdates(
+  existingMarks: Record<string, Record<string, SubjectMark>>,
+  existingStudentIds: string[],
+  updates: Record<string, Record<string, SubjectMark>>,
+  actorUserId: string,
+  markAsSubmitted: boolean
+): {
+  marks: Record<string, Record<string, SubjectMark>>;
+  studentIds: string[];
+  totalStudents: number;
+} {
+  const newMarks: Record<string, Record<string, SubjectMark>> = { ...existingMarks };
+  for (const [studentId, subjectData] of Object.entries(updates)) {
+    newMarks[studentId] = { ...(newMarks[studentId] || {}) };
+    for (const [subjectId, markData] of Object.entries(subjectData)) {
+      newMarks[studentId][subjectId] = {
+        ...markData,
+        absent: markData.absent || false,
+        marksObtained: normalizeMarkValue(markData.marksObtained),
+        ceMarksObtained: normalizeMarkValue(markData.ceMarksObtained),
+        ...(markAsSubmitted ? { submittedBy: actorUserId } : {}),
+        updatedBy: actorUserId,
+        updatedAt: serverTimestamp() as unknown as Timestamp
+      };
+    }
+  }
+
+  const studentIds = Array.from(
+    new Set([...(existingStudentIds || []), ...Object.keys(newMarks)])
+  );
+
+  return {
+    marks: newMarks,
+    studentIds,
+    totalStudents: studentIds.length
+  };
+}
 
 export const marksService = {
   
@@ -60,23 +171,26 @@ export const marksService = {
   initializeMarksDocument: async (
     exam: Exam, 
     classId: string, 
-    createdByUserId: string
+    createdByUserId: string,
+    preloadedActiveStudents?: Student[]
   ): Promise<Mark> => {
     const docId = marksService.getMarksDocumentId(exam.id as string, classId);
     const docRef = doc(db, COLLECTION, docId as string);
+    const classSubjects = exam.classSubjects?.[classId] || exam.subjects || [];
 
-    // Fetch active students in class
-    const { students } = await studentService.searchStudents(
+    // Use preloaded active students when available to avoid duplicate Firestore reads
+    const students = preloadedActiveStudents ?? (await studentService.searchStudents(
       exam.madrassaId, 
       { classId: classId, status: "ACTIVE" }, 
       500
-    );
+    )).students;
 
     try {
       return await runTransaction(db, async (transaction) => {
         const existingDoc = await transaction.get(docRef);
         if (existingDoc.exists()) {
-          return { id: existingDoc.id, ...existingDoc.data() } as Mark;
+          const existing = { id: existingDoc.id, ...existingDoc.data() } as Mark;
+          return syncUnlockedMarkDoc(existing, students, classSubjects, createdByUserId);
         }
 
         const totalStudents = students.length;
@@ -85,19 +199,7 @@ export const marksService = {
 
         students.forEach(student => {
           studentIds.push(student.studentId);
-          
-          const studentMarks: Record<string, SubjectMark> = {};
-          // Initialize subjects
-          exam.subjects.forEach(subject => {
-            studentMarks[subject.subjectName] = {
-              marksObtained: null,
-              absent: false,
-              remarks: "",
-              updatedBy: createdByUserId,
-              updatedAt: serverTimestamp() as unknown as Timestamp
-            };
-          });
-          marksMap[student.studentId] = studentMarks;
+          marksMap[student.studentId] = buildEmptyStudentMarks(classSubjects, createdByUserId);
         });
 
         const newMarkDoc: Omit<Mark, "id"> = {
@@ -125,11 +227,60 @@ export const marksService = {
         // Fallback: document was created by a racing request (like React strict mode)
         const snap = await getDoc(docRef);
         if (snap.exists()) {
-          return { id: snap.id, ...snap.data() } as Mark;
+          const existing = { id: snap.id, ...snap.data() } as Mark;
+          return syncUnlockedMarkDoc(existing, students, classSubjects, createdByUserId);
         }
       }
       throw error;
     }
+  },
+
+  /**
+   * Build a read-only marks preview (used when a read-only role views an uninitialized mark sheet)
+   */
+  buildReadonlyMarksSnapshot: (
+    exam: Exam,
+    classId: string,
+    activeStudents: Student[]
+  ): Mark => {
+    const classSubjects = exam.classSubjects?.[classId] || exam.subjects || [];
+    const marksMap: Record<string, Record<string, SubjectMark>> = {};
+    const studentIds: string[] = [];
+    activeStudents.forEach((student) => {
+      studentIds.push(student.studentId);
+      marksMap[student.studentId] = buildEmptyStudentMarks(classSubjects, "SYSTEM");
+    });
+    return {
+      id: marksService.getMarksDocumentId(exam.id as string, classId),
+      madrassaId: exam.madrassaId,
+      academicYearId: exam.academicYearId,
+      examId: exam.id as string,
+      classId,
+      totalStudents: studentIds.length,
+      submitted: false,
+      locked: false,
+      status: "DRAFT",
+      studentIds,
+      marks: marksMap,
+      createdBy: "SYSTEM",
+      createdAt: Timestamp.now(),
+      updatedBy: "SYSTEM",
+      updatedAt: Timestamp.now()
+    };
+  },
+
+  /**
+   * Merge active students into an existing unlocked mark document in memory
+   */
+  syncUnlockedStudentsInMemory: (
+    markDoc: Mark,
+    exam: Exam,
+    classId: string,
+    activeStudents: Student[],
+    userId: string
+  ): Mark => {
+    const classSubjects = exam.classSubjects?.[classId] || exam.subjects || [];
+    return syncUnlockedMarkDoc(markDoc, activeStudents, classSubjects, userId);
   },
 
   /**
@@ -153,23 +304,18 @@ export const marksService = {
       if (data.locked) throw new Error("Cannot edit locked marks.");
       if (data.status === "SUBMITTED" && data.submitted) throw new Error("Cannot edit submitted marks unless unlocked/drafted.");
 
-      const newMarks = { ...data.marks };
-      for (const [studentId, subjectData] of Object.entries(updates)) {
-        if (!newMarks[studentId]) newMarks[studentId] = {};
-        for (const [subjectId, markData] of Object.entries(subjectData)) {
-          newMarks[studentId][subjectId] = {
-            ...markData,
-            absent: markData.absent || false,
-            marksObtained: markData.marksObtained === undefined ? null : markData.marksObtained,
-            ceMarksObtained: markData.ceMarksObtained === undefined ? null : markData.ceMarksObtained,
-            updatedBy: updatedByUserId,
-            updatedAt: serverTimestamp() as unknown as Timestamp
-          };
-        }
-      }
+      const merged = mergeMarkUpdates(
+        data.marks,
+        data.studentIds,
+        updates,
+        updatedByUserId,
+        false
+      );
 
       transaction.update(docRef, {
-        marks: newMarks,
+        marks: merged.marks,
+        studentIds: merged.studentIds,
+        totalStudents: merged.totalStudents,
         updatedBy: updatedByUserId,
         updatedAt: serverTimestamp()
       });
@@ -195,23 +341,18 @@ export const marksService = {
       
       if (data.locked) throw new Error("Cannot edit locked marks. Unlock first.");
 
-      const newMarks = { ...data.marks };
-      for (const [studentId, subjectData] of Object.entries(updates)) {
-        if (!newMarks[studentId]) newMarks[studentId] = {};
-        for (const [subjectId, markData] of Object.entries(subjectData)) {
-          newMarks[studentId][subjectId] = {
-            ...markData,
-            absent: markData.absent || false,
-            marksObtained: markData.marksObtained === undefined ? null : markData.marksObtained,
-            ceMarksObtained: markData.ceMarksObtained === undefined ? null : markData.ceMarksObtained,
-            updatedBy: updatedByUserId,
-            updatedAt: serverTimestamp() as unknown as Timestamp
-          };
-        }
-      }
+      const merged = mergeMarkUpdates(
+        data.marks,
+        data.studentIds,
+        updates,
+        updatedByUserId,
+        false
+      );
 
       transaction.update(docRef, {
-        marks: newMarks,
+        marks: merged.marks,
+        studentIds: merged.studentIds,
+        totalStudents: merged.totalStudents,
         updatedBy: updatedByUserId,
         updatedAt: serverTimestamp()
       });
@@ -231,26 +372,18 @@ export const marksService = {
       const data = snap.data() as Mark;
       if (data.locked) throw new Error("Cannot modify locked marks");
 
-      // Apply updates and mark submittedBy on all entries
-      const newMarks = { ...data.marks };
-      
-      for (const [studentId, subjectData] of Object.entries(updates)) {
-        if (!newMarks[studentId]) newMarks[studentId] = {};
-        for (const [subjectId, markData] of Object.entries(subjectData)) {
-          newMarks[studentId][subjectId] = {
-            ...markData,
-            absent: markData.absent || false,
-            marksObtained: markData.marksObtained === undefined ? null : markData.marksObtained,
-            ceMarksObtained: markData.ceMarksObtained === undefined ? null : markData.ceMarksObtained,
-            submittedBy: submittedByUserId,
-            updatedBy: submittedByUserId,
-            updatedAt: serverTimestamp() as unknown as Timestamp
-          };
-        }
-      }
+      const merged = mergeMarkUpdates(
+        data.marks,
+        data.studentIds,
+        updates,
+        submittedByUserId,
+        true
+      );
       
       transaction.update(docRef, {
-        marks: newMarks,
+        marks: merged.marks,
+        studentIds: merged.studentIds,
+        totalStudents: merged.totalStudents,
         submitted: true,
         submittedAt: serverTimestamp(),
         status: "SUBMITTED",
@@ -273,25 +406,18 @@ export const marksService = {
       const data = snap.data() as Mark;
       if (data.locked) throw new Error("Cannot modify locked marks");
 
-      // Apply updates
-      const newMarks = { ...data.marks };
-      for (const [studentId, subjectData] of Object.entries(updates)) {
-        if (!newMarks[studentId]) newMarks[studentId] = {};
-        for (const [subjectId, markData] of Object.entries(subjectData)) {
-          newMarks[studentId][subjectId] = {
-            ...markData,
-            absent: markData.absent || false,
-            marksObtained: markData.marksObtained === undefined ? null : markData.marksObtained,
-            ceMarksObtained: markData.ceMarksObtained === undefined ? null : markData.ceMarksObtained,
-            submittedBy: processedByUserId,
-            updatedBy: processedByUserId,
-            updatedAt: serverTimestamp() as unknown as Timestamp
-          };
-        }
-      }
+      const merged = mergeMarkUpdates(
+        data.marks,
+        data.studentIds,
+        updates,
+        processedByUserId,
+        true
+      );
 
       transaction.update(docRef, {
-        marks: newMarks,
+        marks: merged.marks,
+        studentIds: merged.studentIds,
+        totalStudents: merged.totalStudents,
         submitted: true,
         submittedAt: serverTimestamp(),
         locked: true,

@@ -51,11 +51,11 @@ export default function TeacherHomeworkSubmissionsPage({ params }: { params: { i
         setHomework(hw);
         
         // Fetch submissions
-        const subRes = await submissionService.getSubmissionsByHomework((userData as any).madrassaId, params.id, undefined, 100);
+        const subRes = await submissionService.getSubmissionsByHomework((userData as any).madrassaId, params.id, undefined, 500);
         setSubmissions(subRes.submissions);
 
         // Fetch students in this class to map names
-        const stuRes = await studentService.searchStudents((userData as any).madrassaId, { classId: hw.classId }, 200);
+        const stuRes = await studentService.searchStudents((userData as any).madrassaId, { classId: hw.classId }, 500);
         const sMap: Record<string, any> = {};
         stuRes.students.forEach((s: any) => { sMap[s.id] = s; });
         setStudentsMap(sMap);

@@ -54,7 +54,7 @@ export default function ExamsDashboardPage() {
     }
     try {
       setLoading(true);
-      const res = await examService.getExams(userData.madrassaId, selectedYearId, "ALL", undefined, 50);
+      const res = await examService.getExams(userData.madrassaId, selectedYearId, "ALL", undefined, 200);
       setData(res.exams);
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : "Failed to load exams");
@@ -72,8 +72,9 @@ export default function ExamsDashboardPage() {
     if (!userData?.madrassaId) return;
     if (!confirm("Are you sure you want to archive this exam?")) return;
     
+    const uid = userData.uid || (userData as { id?: string }).id || "SYSTEM";
     try {
-      await examService.archiveExam(exam.id as string, userData.uid);
+      await examService.archiveExam(exam.id as string, uid);
       toast.success("Exam archived successfully");
       loadData();
     } catch (error: unknown) {
@@ -82,12 +83,18 @@ export default function ExamsDashboardPage() {
   };
 
   const handleStatusChange = async (exam: Exam, newStatus: Exam["status"]) => {
-    if (!userData?.uid) return;
-    if (!confirm(`Are you sure you want to mark this exam as ${newStatus}?`)) return;
+    if (!userData?.madrassaId) return;
+    const actionLabel = exam.status === "ARCHIVED" ? `restore this exam to ${newStatus}` : `mark this exam as ${newStatus}`;
+    if (!confirm(`Are you sure you want to ${actionLabel}?`)) return;
 
+    const uid = userData.uid || (userData as { id?: string }).id || "SYSTEM";
     try {
-      await examService.updateExam(exam.id as string, { status: newStatus }, userData.uid);
-      toast.success(`Exam status updated to ${newStatus}`);
+      await examService.updateExam(exam.id as string, { status: newStatus }, uid);
+      toast.success(
+        exam.status === "ARCHIVED"
+          ? `Exam restored to ${newStatus}`
+          : `Exam status updated to ${newStatus}`
+      );
       loadData();
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : "Failed to update status");
@@ -175,6 +182,17 @@ export default function ExamsDashboardPage() {
                     <DropdownMenuItem onClick={() => handleStatusChange(exam, "ACTIVE")}>
                       Reopen (Active)
                     </DropdownMenuItem>
+                  )}
+
+                  {exam.status === "ARCHIVED" && (
+                    <>
+                      <DropdownMenuItem onClick={() => handleStatusChange(exam, "ACTIVE")}>
+                        Restore to Active
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleStatusChange(exam, "DRAFT")}>
+                        Restore to Draft
+                      </DropdownMenuItem>
+                    </>
                   )}
                   
                   {exam.status !== "ARCHIVED" && (

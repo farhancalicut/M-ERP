@@ -30,7 +30,7 @@ export const academicYearService = {
     madrassaId: string,
     statusFilter?: AcademicYearStatus | "ALL",
     searchTerm?: string,
-    pageSize: number = 20,
+    pageSize: number = 100,
     lastDoc?: QueryDocumentSnapshot
   ): Promise<{ years: AcademicYear[], lastDoc: QueryDocumentSnapshot | null }> => {
     const constraints: QueryConstraint[] = [

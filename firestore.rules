@@ -363,7 +363,7 @@ service cloud.firestore {
           canAccess(resource.data.madrassaId) && (
             isManagement() ||
             isPrincipal() ||
-            (isTeacher() && isAssignedClass(resource.data.get('classId', ''))) ||
+            (isTeacher() && userDoc().get('assignedClassIds', []) is list && userDoc().get('assignedClassIds', []).size() > 0) ||
             (isParent() && (
               userDoc().get('domainId', '') == id ||
               resource.data.get('userId', '') == request.auth.uid ||

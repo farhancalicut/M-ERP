@@ -94,7 +94,15 @@ export const attendanceService = {
       where("status", "==", "ACTIVE")
     );
     const studentsSnap = await getDocs(studentsQuery);
-    const students: Student[] = studentsSnap.docs.map(d => d.data() as Student);
+    const students: Student[] = studentsSnap.docs.map((d) => {
+      const data = d.data();
+      return {
+        ...data,
+        id: d.id,
+        studentId: d.id,
+        admissionNo: data.admissionNo || data.studentId || d.id,
+      } as unknown as Student;
+    });
 
     // 2. Prepare the map and IDs snapshot
     const studentIds: string[] = [];
@@ -188,8 +196,11 @@ export const attendanceService = {
       throw new Error("Attendance is locked and cannot be modified.");
     }
 
+    const studentIds = Object.keys(attendanceMap);
     await updateDoc(docRef, {
       attendance: attendanceMap,
+      studentIds,
+      totalStudents: studentIds.length,
       lastUpdatedRole: role,
       updatedBy,
       updatedAt: serverTimestamp()
@@ -229,8 +240,11 @@ export const attendanceService = {
       else if (record.status === "LEAVE") leaveCount++;
     });
 
+    const studentIds = Object.keys(attendanceMap);
     await updateDoc(docRef, {
       attendance: attendanceMap,
+      studentIds,
+      totalStudents: studentIds.length,
       presentCount,
       absentCount,
       leaveCount,

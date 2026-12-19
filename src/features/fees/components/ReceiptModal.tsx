@@ -1,12 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase/firestore";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { FeePayment } from "@/types/schema";
 import { format } from "date-fns";
-import { Download, X, ChevronLeft, ChevronRight, Layers, Loader2 } from "lucide-react";
+import { Download, X, ChevronLeft, ChevronRight, Layers, Loader2, MessageCircle } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
+import {
+  buildFeeReceiptMessage,
+  formatWhatsAppPhone,
+  openWhatsAppChat,
+} from "@/utils/whatsapp";
 // jsPDF and autoTable are NOT imported here at module level.
 // They are loaded dynamically inside generateReceiptPdf() so they never
 // appear in the initial bundle. This saves ~3 MB from every page that
@@ -15,7 +22,8 @@ import { toast } from "sonner";
 
 interface ReceiptModalProps {
   payment: FeePayment | FeePayment[] | null;
-  studentName?: string;
+  studentName?: string | undefined;
+  parentMobile?: string | undefined;
   onClose: () => void;
 }
 
@@ -252,19 +260,60 @@ export async function generateReceiptPdf(
   doc.save(filename);
 }
 
-export function ReceiptModal({ payment, studentName, onClose }: ReceiptModalProps) {
-  const { madrassa } = useAuthStore();
+export function ReceiptModal({ payment, studentName, parentMobile, onClose }: ReceiptModalProps) {
+  const { madrassa, userData } = useAuthStore();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [downloading, setDownloading] = useState(false);
+  const [resolvedParentMobile, setResolvedParentMobile] = useState<string | undefined>(parentMobile);
+  const parentPhoneCacheRef = useRef<Map<string, string>>(new Map());
 
-  if (!payment) return null;
+  const paymentList: FeePayment[] = payment ? (Array.isArray(payment) ? payment : [payment]) : [];
+  const activeIdx = paymentList.length > 0 ? Math.min(Math.max(0, currentIndex), paymentList.length - 1) : 0;
+  const activePayment = paymentList[activeIdx];
+  const activeParentId = activePayment?.parentId;
+  const activeTxType = (activePayment as unknown as { transactionType?: string } | undefined)?.transactionType || "FEE";
 
-  const paymentList: FeePayment[] = Array.isArray(payment) ? payment : [payment];
-  if (paymentList.length === 0) return null;
+  useEffect(() => {
+    if (parentMobile) {
+      setResolvedParentMobile(parentMobile);
+      return;
+    }
+    if (
+      !activePayment ||
+      userData?.role === "PARENT" ||
+      activeTxType !== "FEE" ||
+      !activeParentId ||
+      activeParentId === "N/A"
+    ) {
+      setResolvedParentMobile(undefined);
+      return;
+    }
 
-  // Bound index safely
-  const activeIdx = Math.min(Math.max(0, currentIndex), paymentList.length - 1);
-  const currentPayment = paymentList[activeIdx]!;
+    const cached = parentPhoneCacheRef.current.get(activeParentId);
+    if (cached !== undefined) {
+      setResolvedParentMobile(cached || undefined);
+      return;
+    }
+
+    let cancelled = false;
+    getDoc(doc(db, "parents", activeParentId))
+      .then((snap) => {
+        const mob = snap.exists() ? String(snap.data()?.mobile || "") : "";
+        parentPhoneCacheRef.current.set(activeParentId, mob);
+        if (!cancelled) setResolvedParentMobile(mob || undefined);
+      })
+      .catch(() => {
+        if (!cancelled) setResolvedParentMobile(undefined);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [parentMobile, activePayment, activeParentId, activeTxType, userData?.role]);
+
+  if (!payment || paymentList.length === 0 || !activePayment) return null;
+
+  const currentPayment = activePayment;
   const hasMultiple = paymentList.length > 1;
 
   const totalCollectedAll = paymentList.reduce((sum, p) => sum + (p.amount || 0), 0);
@@ -279,6 +328,28 @@ export function ReceiptModal({ payment, studentName, onClose }: ReceiptModalProp
 
   const institutionName = madrassa?.name || "Institution";
   const displayFeeName = formatFeeTitle(currentPayment);
+  const effectivePhone = parentMobile || resolvedParentMobile;
+  const canShareWhatsApp =
+    userData?.role !== "PARENT" &&
+    txType === "FEE" &&
+    Boolean(formatWhatsAppPhone(effectivePhone));
+
+  const handleShareWhatsApp = () => {
+    if (!effectivePhone) return;
+    const msg = buildFeeReceiptMessage({
+      madrassaName: institutionName,
+      ...(studentName ? { studentName } : {}),
+      receiptNo: currentPayment.receiptNo || currentPayment.paymentNo || currentPayment.id || "Receipt",
+      feeTitle: displayFeeName,
+      amount: currentPayment.amount,
+      dateText: payDate,
+      ...(currentPayment.paymentMethod ? { paymentMethod: currentPayment.paymentMethod } : {}),
+      ...(currentPayment.status ? { status: currentPayment.status } : {}),
+    });
+    if (!openWhatsAppChat(effectivePhone, msg)) {
+      toast.error("No valid parent WhatsApp number available");
+    }
+  };
 
   const handleDownloadPdf = async () => {
     try {
@@ -413,10 +484,21 @@ export function ReceiptModal({ payment, studentName, onClose }: ReceiptModalProp
           </div>
 
           {/* Footer - Only Close and Direct Download PDF (No print button) */}
-          <div className="flex gap-2 px-5 pb-5 justify-end border-t border-border pt-3 bg-muted/20">
+          <div className="flex flex-wrap gap-2 px-5 pb-5 justify-end border-t border-border pt-3 bg-muted/20">
             <Button variant="outline" onClick={onClose} size="sm" className="rounded-xl border-border">
               <X className="h-4 w-4 mr-1" /> Close
             </Button>
+            {canShareWhatsApp && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleShareWhatsApp}
+                className="bg-[#25D366] hover:bg-[#20BD5A] text-white font-semibold rounded-xl shadow-xs"
+              >
+                <MessageCircle className="h-4 w-4 mr-1.5" />
+                WhatsApp
+              </Button>
+            )}
             <Button
               onClick={handleDownloadPdf}
               disabled={downloading}

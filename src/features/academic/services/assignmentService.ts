@@ -70,7 +70,7 @@ export const assignmentService = {
     academicYearId: string, 
     filters?: { classId?: string; subjectId?: string; status?: AcademicAssignment['status'] },
     lastDoc?: QueryDocumentSnapshot<DocumentData>,
-    pageSize = 20
+    pageSize = 200
   ) => {
     let q = query(
       collection(db, COLLECTION_NAME),

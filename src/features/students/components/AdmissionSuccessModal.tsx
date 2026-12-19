@@ -1,18 +1,35 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { MessageCircle } from "lucide-react";
+import {
+  buildLoginCredentialsMessage,
+  formatWhatsAppPhone,
+  openWhatsAppChat,
+} from "@/utils/whatsapp";
 
 interface AdmissionSuccessModalProps {
   isOpen: boolean;
   onClose: () => void;
   studentName: string;
+  parentMobile?: string | undefined;
+  madrassaName?: string | undefined;
   credentials?: {
     email?: string;
     password: string;
   } | null;
 }
 
-export function AdmissionSuccessModal({ isOpen, onClose, studentName, credentials }: AdmissionSuccessModalProps) {
+export function AdmissionSuccessModal({
+  isOpen,
+  onClose,
+  studentName,
+  parentMobile,
+  madrassaName,
+  credentials,
+}: AdmissionSuccessModalProps) {
+  const canSendWhatsApp = Boolean(credentials && formatWhatsAppPhone(parentMobile));
+
   const handleCopy = async () => {
     if (!credentials) return;
     const text = `Welcome to HikmaERP!
@@ -26,6 +43,20 @@ Open https://hikmaerp.vercel.app and sign in with these details to set your pass
       toast.success("Credentials copied to clipboard");
     } catch {
       toast.error("Failed to copy credentials");
+    }
+  };
+
+  const handleSendWhatsApp = () => {
+    if (!credentials || !parentMobile) return;
+    const msg = buildLoginCredentialsMessage({
+      ...(madrassaName ? { madrassaName } : {}),
+      studentNames: studentName,
+      loginId: credentials.email || "N/A",
+      tempPassword: credentials.password,
+      roleLabel: "Parent",
+    });
+    if (!openWhatsAppChat(parentMobile, msg)) {
+      toast.error("Parent mobile number is invalid for WhatsApp");
     }
   };
 
@@ -56,9 +87,19 @@ Open https://hikmaerp.vercel.app and sign in with these details to set your pass
           </div>
         )}
 
-        <DialogFooter className="flex space-x-2 justify-end">
+        <DialogFooter className="flex flex-wrap gap-2 justify-end">
           {credentials && (
             <>
+              {canSendWhatsApp && (
+                <Button
+                  type="button"
+                  onClick={handleSendWhatsApp}
+                  className="bg-[#25D366] hover:bg-[#20BD5A] text-white font-semibold"
+                >
+                  <MessageCircle className="w-4 h-4 mr-1.5" />
+                  WhatsApp
+                </Button>
+              )}
               <Button variant="outline" onClick={handleCopy}>
                 Copy
               </Button>

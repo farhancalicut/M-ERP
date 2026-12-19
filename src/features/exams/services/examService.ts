@@ -15,7 +15,7 @@ import {
   QueryConstraint
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
-import { Exam, Class, Subject } from "@/types/schema";
+import { Exam, ExamSubject, Class, Subject } from "@/types/schema";
 import { ExamStatus } from "@/types/enums";
 import { classService } from "@/features/academic/services/classService";
 import { subjectService } from "@/features/academic/services/subjectService";
@@ -32,7 +32,7 @@ export const examService = {
     academicYearId: string,
     statusFilter?: ExamStatus | "ALL",
     searchTerm?: string,
-    pageSize: number = 20,
+    pageSize: number = 200,
     lastDoc?: QueryDocumentSnapshot
   ): Promise<{ exams: Exam[], lastDoc: QueryDocumentSnapshot | null }> => {
     const constraints: QueryConstraint[] = [
@@ -88,7 +88,7 @@ export const examService = {
     if (!exam.classIds || exam.classIds.length === 0) return [];
     // Just fetch all classes for the academic year and filter locally to save heavy querying
     // Alternatively, use chunked `in` queries if classService supports it.
-    const { classes } = await classService.getClasses(madrassaId, "ALL", undefined, 100);
+    const { classes } = await classService.getClasses(madrassaId, "ALL", undefined, 200);
     return classes.filter(c => exam.classIds.includes(c.id as string));
   },
 
@@ -199,5 +199,35 @@ export const examService = {
 
   archiveExam: async (id: string, updatedBy: string): Promise<void> => {
     await examService.updateExam(id, { status: 'ARCHIVED' }, updatedBy);
+  },
+
+  /**
+   * Resolve subjects for a class in an exam.
+   * Uses the exam's stored classSubjects/subjects snapshot first (0 extra reads),
+   * and falls back to active Master Subjects linked to that class if none were snapshotted yet.
+   */
+  resolveClassSubjects: async (exam: Exam, classId: string): Promise<ExamSubject[]> => {
+    const existing = exam.classSubjects?.[classId];
+    if (existing && existing.length > 0) {
+      return existing;
+    }
+    if (exam.subjects && exam.subjects.length > 0) {
+      return exam.subjects;
+    }
+    if (!exam.madrassaId) return [];
+
+    const { subjects: masterSubjects } = await subjectService.getSubjects(
+      exam.madrassaId,
+      "ACTIVE",
+      undefined,
+      200
+    );
+    return masterSubjects
+      .filter((sub) => Array.isArray(sub.classIds) && sub.classIds.includes(classId))
+      .map((sub) => ({
+        subjectName: sub.name,
+        totalMarks: sub.defaultTotalMarks || 100,
+        passMarks: sub.defaultPassMarks || 40
+      }));
   }
 };

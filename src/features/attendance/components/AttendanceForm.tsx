@@ -187,7 +187,7 @@ export function AttendanceForm({ attendance, students, onSaveDraft, onSubmit, is
                         </span>
                         <div>
                           <p className="font-bold text-base text-foreground">{student.name}</p>
-                          <p className="text-xs text-muted-foreground font-mono">{student.studentId}</p>
+                          <p className="text-xs text-muted-foreground font-mono">{student.admissionNo || student.studentId}</p>
                         </div>
                       </div>
                       
@@ -281,7 +281,7 @@ export function AttendanceForm({ attendance, students, onSaveDraft, onSubmit, is
                     <td className="py-3 px-4 text-xs font-bold text-muted-foreground">{index + 1}</td>
                     <td className="py-3 px-4">
                       <p className="font-bold text-foreground text-sm">{student.name}</p>
-                      <p className="text-xs text-muted-foreground font-mono">{student.studentId}</p>
+                      <p className="text-xs text-muted-foreground font-mono">{student.admissionNo || student.studentId}</p>
                     </td>
                     <td className="py-3 px-4">
                       <Controller

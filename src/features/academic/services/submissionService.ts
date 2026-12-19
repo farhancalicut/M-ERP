@@ -56,7 +56,7 @@ export const submissionService = {
     madrassaId: string, 
     homeworkId: string,
     lastDoc?: QueryDocumentSnapshot<DocumentData>,
-    pageSize = 50
+    pageSize = 500
   ) => {
     let q = query(
       collection(db, COLLECTION_NAME),

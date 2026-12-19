@@ -17,6 +17,7 @@ import {
   Copy,
   Check,
   KeyRound,
+  MessageCircle,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -33,10 +34,16 @@ import {
   ParentCredentialSummary,
   parentService,
 } from "@/features/students/services/parentService";
+import {
+  buildLoginCredentialsMessage,
+  formatWhatsAppPhone,
+  openWhatsAppChat,
+} from "@/utils/whatsapp";
 
 interface GetParentColumnsOptions {
   studentMap: Record<string, Student>;
   credMap: Record<string, ParentCredentialSummary>;
+  madrassaName?: string | undefined;
   revealedTempPasswords: Record<string, string>;
   copiedKey: string | null;
   busyRowId: string | null;
@@ -48,6 +55,7 @@ interface GetParentColumnsOptions {
 export const getParentColumns = ({
   studentMap,
   credMap,
+  madrassaName,
   revealedTempPasswords,
   copiedKey,
   busyRowId,
@@ -148,6 +156,32 @@ export const getParentColumns = ({
                   <Copy className="h-3.5 w-3.5" />
                 )}
               </Button>
+              {formatWhatsAppPhone(p.mobile) && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 shrink-0 text-[#25D366] hover:text-[#20BD5A] hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                  onClick={() => {
+                    const childNames = (p.studentIds || [])
+                      .map((id) => studentMap[id]?.name)
+                      .filter(Boolean)
+                      .join(", ");
+                    const msg = buildLoginCredentialsMessage({
+                      ...(madrassaName ? { madrassaName } : {}),
+                      recipientName: p.fatherName || p.motherName,
+                      ...(childNames ? { studentNames: childNames } : {}),
+                      loginId: cred.loginId,
+                      tempPassword: tempPass,
+                      roleLabel: "Parent",
+                    });
+                    openWhatsAppChat(p.mobile, msg);
+                  }}
+                  title="Send Login via WhatsApp"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                </Button>
+              )}
             </div>
           );
         }
@@ -318,6 +352,7 @@ export function ParentTable({
       getParentColumns({
         studentMap,
         credMap,
+        madrassaName: madrassa?.name,
         revealedTempPasswords,
         copiedKey,
         busyRowId,
@@ -326,7 +361,7 @@ export function ParentTable({
         onDelete,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [studentMap, credMap, revealedTempPasswords, copiedKey, busyRowId, onDelete]
+    [studentMap, credMap, madrassa?.name, revealedTempPasswords, copiedKey, busyRowId, onDelete]
   );
 
   const exportData = useMemo(() => {
@@ -530,6 +565,30 @@ export function ParentTable({
                                   <Copy className="h-3.5 w-3.5 text-muted-foreground" />
                                 )}
                               </button>
+                              {formatWhatsAppPhone(parent.mobile) && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const childNames = (parent.studentIds || [])
+                                      .map((id) => studentMap[id]?.name)
+                                      .filter(Boolean)
+                                      .join(", ");
+                                    const msg = buildLoginCredentialsMessage({
+                                      ...(madrassa?.name ? { madrassaName: madrassa.name } : {}),
+                                      recipientName: parent.fatherName || parent.motherName,
+                                      ...(childNames ? { studentNames: childNames } : {}),
+                                      loginId: cred.loginId,
+                                      tempPassword: tempPass,
+                                      roleLabel: "Parent",
+                                    });
+                                    openWhatsAppChat(parent.mobile, msg);
+                                  }}
+                                  className="p-1 rounded hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[#25D366]"
+                                  title="Send via WhatsApp"
+                                >
+                                  <MessageCircle className="h-3.5 w-3.5" />
+                                </button>
+                              )}
                             </div>
                           ) : (
                             <Button

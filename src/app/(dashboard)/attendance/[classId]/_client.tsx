@@ -12,8 +12,12 @@ import { attendanceSettingsService } from "@/features/settings/services/attendan
 import { AttendanceForm } from "@/features/attendance/components/AttendanceForm";
 import { AttendanceStatusBadge } from "@/features/attendance/components/AttendanceStatusBadge";
 import { AttendanceLockDialog } from "@/features/attendance/components/AttendanceLockDialog";
+import {
+  AbsentWhatsAppModal,
+  AbsentStudentItem,
+} from "@/features/attendance/components/AbsentWhatsAppModal";
 import { Button } from "@/components/ui/button";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, MessageCircle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LockIcon, UnlockIcon, ArrowLeftIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -25,7 +29,7 @@ export default function AttendanceMarkingPage({ params }: { params: { classId: s
   const searchParams = useSearchParams();
   const dateStr = searchParams.get("date");
   
-  const { userData } = useAuthStore();
+  const { userData, madrassa } = useAuthStore();
   const currentAcademicYear = useAuthStore(state => state.currentAcademicYear);
   const madrassaId = userData?.madrassaId;
   const user = userData;
@@ -39,6 +43,9 @@ export default function AttendanceMarkingPage({ params }: { params: { classId: s
   const [settings, setSettings] = useState<any>(null);
   
   const [lockDialogOpen, setLockDialogOpen] = useState(false);
+  const [absentModalOpen, setAbsentModalOpen] = useState(false);
+  const [absentStudentsForModal, setAbsentStudentsForModal] = useState<AbsentStudentItem[]>([]);
+  const [navigateAfterModal, setNavigateAfterModal] = useState(false);
 
   useEffect(() => {
     if (!madrassaId || !currentAcademicYear || !user || !dateStr) return;
@@ -84,9 +91,39 @@ export default function AttendanceMarkingPage({ params }: { params: { classId: s
         
         setAttendance(doc);
 
-        // 3. Fetch Students snapshot for this attendance doc
-        if (doc.studentIds && doc.studentIds.length > 0) {
-          const loadedStudents = await studentService.getStudentsByIds(madrassaId, doc.studentIds);
+        // 3. Fetch Students for this attendance doc.
+        // When unlocked, also merge active class students so newly admitted students
+        // appear immediately even if a draft was initialized earlier.
+        const snapshotIds = doc.studentIds || [];
+        if (!doc.locked) {
+          const activeClassRes = await studentService.searchStudents(
+            madrassaId,
+            { classId: params.classId, status: "ACTIVE" },
+            500
+          );
+          const mergedById = new Map<string, Student>();
+          activeClassRes.students.forEach((s) => {
+            mergedById.set(s.studentId, s);
+          });
+
+          const missingRecordedIds = snapshotIds.filter(
+            (id) => !mergedById.has(id) && Boolean(doc.attendance?.[id])
+          );
+          if (missingRecordedIds.length > 0) {
+            const extraStudents = await studentService.getStudentsByIds(
+              madrassaId,
+              missingRecordedIds
+            );
+            extraStudents.forEach((s) => {
+              if (s.status !== "DELETED") {
+                mergedById.set(s.studentId, s);
+              }
+            });
+          }
+
+          setStudents(Array.from(mergedById.values()));
+        } else if (snapshotIds.length > 0) {
+          const loadedStudents = await studentService.getStudentsByIds(madrassaId, snapshotIds);
           setStudents(loadedStudents);
         } else {
           setStudents([]);
@@ -153,11 +190,58 @@ export default function AttendanceMarkingPage({ params }: { params: { classId: s
       toast.success("Attendance submitted successfully", {
         description: cls?.name ? `Attendance recorded for ${cls.name}.` : "Attendance has been recorded.",
       });
+
+      const absentList: AbsentStudentItem[] = students
+        .filter((s) => {
+          const sid = s.studentId || (s as unknown as { id?: string }).id || "";
+          return records[sid]?.status === "ABSENT";
+        })
+        .map((s) => ({
+          studentId: s.studentId || (s as unknown as { id?: string }).id || "",
+          name: s.name,
+          ...(s.admissionNo ? { admissionNo: s.admissionNo } : {}),
+          ...(s.parentId ? { parentId: s.parentId } : {}),
+        }));
+
+      setAttendance((prev) =>
+        prev ? { ...prev, status: "SUBMITTED", attendance: records } : null
+      );
+
+      if (absentList.length > 0) {
+        setAbsentStudentsForModal(absentList);
+        setNavigateAfterModal(true);
+        setAbsentModalOpen(true);
+        setIsSubmitting(false);
+        return;
+      }
+
       router.push(`/attendance?date=${dateStr}`);
     } catch (error: unknown) {
       toast.error((error instanceof Error ? error.message : "") || "Failed to submit attendance");
       setIsSubmitting(false);
     }
+  };
+
+  const savedAbsentCount = Object.values(attendance?.attendance || {}).filter(
+    (r) => r.status === "ABSENT"
+  ).length;
+
+  const handleOpenSavedAbsentees = () => {
+    const recMap = attendance?.attendance || {};
+    const absentList: AbsentStudentItem[] = students
+      .filter((s) => {
+        const sid = s.studentId || (s as unknown as { id?: string }).id || "";
+        return recMap[sid]?.status === "ABSENT";
+      })
+      .map((s) => ({
+        studentId: s.studentId || (s as unknown as { id?: string }).id || "",
+        name: s.name,
+        ...(s.admissionNo ? { admissionNo: s.admissionNo } : {}),
+        ...(s.parentId ? { parentId: s.parentId } : {}),
+      }));
+    setAbsentStudentsForModal(absentList);
+    setNavigateAfterModal(false);
+    setAbsentModalOpen(true);
   };
 
   const handleToggleLock = async () => {
@@ -211,8 +295,19 @@ export default function AttendanceMarkingPage({ params }: { params: { classId: s
             <p className="text-xs sm:text-sm text-muted-foreground">{format(parseISO(dateStr), 'EEEE, MMMM d, yyyy')}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
           {attendance && <AttendanceStatusBadge status={attendance.status} />}
+          {attendance && (attendance.status === "SUBMITTED" || attendance.status === "LOCKED") && savedAbsentCount > 0 && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleOpenSavedAbsentees}
+              className="rounded-xl bg-[#25D366] hover:bg-[#20BD5A] text-white font-semibold"
+            >
+              <MessageCircle className="w-4 h-4 mr-1.5" />
+              Notify Absentees ({savedAbsentCount})
+            </Button>
+          )}
           {isPrincipalOrAdmin && attendance && (
             <Button 
               size="sm"
@@ -248,6 +343,7 @@ export default function AttendanceMarkingPage({ params }: { params: { classId: s
 
       {attendance && (
         <AttendanceForm
+          key={`${attendance.id}_${students.length}`}
           attendance={attendance}
           students={students}
           onSaveDraft={handleSaveDraft}
@@ -265,6 +361,20 @@ export default function AttendanceMarkingPage({ params }: { params: { classId: s
         onConfirm={handleToggleLock}
         isLoading={isSubmitting}
       />
+
+      {madrassaId && (
+        <AbsentWhatsAppModal
+          open={absentModalOpen}
+          onOpenChange={setAbsentModalOpen}
+          madrassaId={madrassaId}
+          madrassaName={madrassa?.name}
+          classId={params.classId}
+          className={cls?.name || "Class"}
+          dateStr={dateStr}
+          absentStudents={absentStudentsForModal}
+          onDone={navigateAfterModal ? () => router.push(`/attendance?date=${dateStr}`) : undefined}
+        />
+      )}
     </div>
   );
 }

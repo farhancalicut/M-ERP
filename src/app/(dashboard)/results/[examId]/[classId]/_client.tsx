@@ -61,7 +61,19 @@ export default function ResultsGenerationPage({ params }: { params: { examId: st
          studentList = studentRes.students.filter(s => targetStudentIds.includes(s.studentId));
       }
 
-      setExam(examDoc);
+      const effectiveSubjects = await examService.resolveClassSubjects(examDoc, params.classId);
+      const resolvedExam: Exam =
+        effectiveSubjects.length > 0 && !(examDoc.classSubjects?.[params.classId]?.length)
+          ? {
+              ...examDoc,
+              classSubjects: {
+                ...(examDoc.classSubjects || {}),
+                [params.classId]: effectiveSubjects
+              }
+            }
+          : examDoc;
+
+      setExam(resolvedExam);
       setCls(classDoc);
       setResultDoc(resDoc);
       setMarkDoc(mDoc);

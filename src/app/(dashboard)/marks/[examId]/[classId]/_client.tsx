@@ -56,17 +56,41 @@ export default function MarksEntryPage({ params }: { params: { examId: string; c
         }
       }
 
-      // Initialize or load Mark Document (Transactional)
-      const uid = userData.uid || (userData as any).id || "SYSTEM";
-      const initializedMarkDoc = await marksService.initializeMarksDocument(examDoc, params.classId, uid);
+      // Resolve class subjects (uses exam snapshot first, falls back to active Master Subjects)
+      const effectiveSubjects = await examService.resolveClassSubjects(examDoc, params.classId);
+      const resolvedExam: Exam =
+        effectiveSubjects.length > 0 && !(examDoc.classSubjects?.[params.classId]?.length)
+          ? {
+              ...examDoc,
+              classSubjects: {
+                ...(examDoc.classSubjects || {}),
+                [params.classId]: effectiveSubjects
+              }
+            }
+          : examDoc;
 
-      // Load Students
+      // Load class students once (shared for mark initialization and display)
       const studentRes = await studentService.searchStudents(userData.madrassaId, { classId: params.classId }, 500);
-      
-      // Filter strictly to the snapshot stored in `markDoc.studentIds`
-      const snapStudents = studentRes.students.filter(s => initializedMarkDoc.studentIds.includes(s.studentId));
+      const activeClassStudents = studentRes.students.filter(s => s.status === "ACTIVE");
 
-      setExam(examDoc);
+      // Initialize or load Mark Document (Management is read-only on marks in Firestore rules)
+      const uid = userData.uid || (userData as any).id || "SYSTEM";
+      let initializedMarkDoc: Mark;
+      if (userData.role === "MANAGEMENT") {
+        const existingMarks = await marksService.getMarks(params.examId, params.classId);
+        initializedMarkDoc = existingMarks
+          ? marksService.syncUnlockedStudentsInMemory(existingMarks, resolvedExam, params.classId, activeClassStudents, uid)
+          : marksService.buildReadonlyMarksSnapshot(resolvedExam, params.classId, activeClassStudents);
+      } else {
+        initializedMarkDoc = await marksService.initializeMarksDocument(resolvedExam, params.classId, uid, activeClassStudents);
+      }
+
+      // Include all students in the marks document (including newly added active students when unlocked), sorted alphabetically
+      const snapStudents = studentRes.students
+        .filter(s => initializedMarkDoc.studentIds.includes(s.studentId))
+        .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+
+      setExam(resolvedExam);
       setCls(classDoc);
       setMarkDoc(initializedMarkDoc);
       setStudents(snapStudents);

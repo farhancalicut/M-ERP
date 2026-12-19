@@ -79,8 +79,16 @@ export const studentService = {
         );
         const snap = await getDocs(q);
         return snap.docs
-          .map(d => ({ ...d.data(), id: d.id } as unknown as Student))
-          .filter(s => s.madrassaId === madrassaId);
+          .map((d) => {
+            const data = d.data();
+            return {
+              ...data,
+              id: d.id,
+              studentId: d.id,
+              admissionNo: data.admissionNo || data.studentId || d.id,
+            } as unknown as Student;
+          })
+          .filter((s) => s.madrassaId === madrassaId);
       } catch (err) {
         // Fallback to parallel individual getDoc if rule restrictions prevent 'in'
         const individual = await Promise.all(
@@ -88,9 +96,14 @@ export const studentService = {
             const docRef = doc(db, COLLECTION, id);
             const docSnap = await getDoc(docRef);
             if (docSnap.exists()) {
-              const data = docSnap.data() as Student;
+              const data = docSnap.data();
               if (data.madrassaId === madrassaId) {
-                return { ...data, id: docSnap.id } as unknown as Student;
+                return {
+                  ...data,
+                  id: docSnap.id,
+                  studentId: docSnap.id,
+                  admissionNo: data.admissionNo || data.studentId || docSnap.id,
+                } as unknown as Student;
               }
             }
             return null;
@@ -104,7 +117,7 @@ export const studentService = {
     const resultMap = new Map<string, Student>();
     for (const list of chunkResults) {
       for (const s of list) {
-        const sid = s.studentId || (s as any).id;
+        const sid = (s as unknown as { id?: string }).id || s.studentId;
         if (sid) resultMap.set(sid, s);
       }
     }

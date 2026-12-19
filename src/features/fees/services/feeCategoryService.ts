@@ -92,7 +92,7 @@ export const feeCategoryService = {
       status?: Status;
       feeType?: FeeType;
     },
-    pageSize: number = 20,
+    pageSize: number = 200,
     lastDoc?: QueryDocumentSnapshot | null
   ): Promise<{ categories: FeeCategory[]; lastDoc: QueryDocumentSnapshot | null }> => {
     const constraints: QueryConstraint[] = [where("madrassaId", "==", madrassaId)];

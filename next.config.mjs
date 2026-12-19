@@ -3,18 +3,6 @@ import withPWAInit from "@ducanh2912/next-pwa";
 
 const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 
-const isFirebaseUrl = (url) => {
-  const host = url?.hostname || "";
-  return (
-    host.endsWith("firestore.googleapis.com") ||
-    host.endsWith("identitytoolkit.googleapis.com") ||
-    host.endsWith("securetoken.googleapis.com") ||
-    host.endsWith("firebaseinstallations.googleapis.com") ||
-    host.endsWith("firebase.googleapis.com") ||
-    host.endsWith("firebaseio.com")
-  );
-};
-
 const withPWA = withPWAInit({
   dest: "public",
   // Disable PWA SW in dev and in demo mode so frequent demo updates never cause stale ChunkLoadErrors
@@ -27,14 +15,23 @@ const withPWA = withPWAInit({
       /.*identitytoolkit\.googleapis\.com.*/,
     ],
     runtimeCaching: [
-      // Never intercept or cache live Firebase Auth / Firestore channels in the Service Worker
+      // Never intercept or cache live Firebase Auth / Firestore channels in the Service Worker.
+      // IMPORTANT: urlPattern functions are serialized verbatim into sw.js, so they must be self-contained.
       {
-        urlPattern: ({ url }) => isFirebaseUrl(url),
+        urlPattern: ({ url }) =>
+          /(^|\.)(firestore|identitytoolkit|securetoken|firebaseinstallations|firebase)\.googleapis\.com$/i.test(
+            url.hostname
+          ) || /(^|\.)firebaseio\.com$/i.test(url.hostname),
         handler: "NetworkOnly",
       },
       // Override next-pwa's default cross-origin rule so Firebase is excluded at runtime too
       {
-        urlPattern: ({ sameOrigin, url }) => !sameOrigin && !isFirebaseUrl(url),
+        urlPattern: ({ sameOrigin, url }) =>
+          !sameOrigin &&
+          !/(^|\.)(firestore|identitytoolkit|securetoken|firebaseinstallations|firebase)\.googleapis\.com$/i.test(
+            url.hostname
+          ) &&
+          !/(^|\.)firebaseio\.com$/i.test(url.hostname),
         handler: "NetworkFirst",
         options: {
           cacheName: "cross-origin",

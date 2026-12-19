@@ -52,7 +52,7 @@ export default function NewExamPage() {
       setIsSubmitting(true);
 
       // Auto-populate classSubjects based on Master Subjects
-      const { subjects: masterSubjects } = await subjectService.getSubjects(userData.madrassaId, "ACTIVE", undefined, 100);
+      const { subjects: masterSubjects } = await subjectService.getSubjects(userData.madrassaId, "ACTIVE", undefined, 200);
       const classSubjects: Record<string, ExamSubject[]> = {};
       
       data.classIds.forEach(classId => {

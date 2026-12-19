@@ -6,7 +6,12 @@ import { useAuthStore } from "@/stores/authStore";
 import { Class, Attendance } from "@/types/schema";
 import { classService } from "@/features/academic/services/classService";
 import { attendanceService } from "@/features/attendance/services/attendanceService";
+import { studentService } from "@/features/students/services/studentService";
 import { academicYearService } from "@/features/academic/services/academicYearService";
+import {
+  AbsentWhatsAppModal,
+  AbsentStudentItem,
+} from "@/features/attendance/components/AbsentWhatsAppModal";
 import { attendanceSettingsService } from "@/features/settings/services/attendanceSettingsService";
 import { Role } from "@/types/enums";
 import { AttendanceSettings } from "@/types/schema";
@@ -16,7 +21,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { format, subDays } from "date-fns";
 import { toast } from "sonner";
-import { Loader2, CheckCircle2, Lock, Unlock, Edit, AlertCircle, Users, Calendar, ChevronLeft, ChevronRight, RotateCcw, BarChart3 } from "lucide-react";
+import { Loader2, CheckCircle2, Lock, Unlock, Edit, AlertCircle, Users, Calendar, ChevronLeft, ChevronRight, RotateCcw, BarChart3, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type ClassWithAttendance = Class & {
@@ -29,7 +34,7 @@ function AttendanceDashboardContent() {
   const searchParams = useSearchParams();
   const dateParam = searchParams.get("date");
 
-  const { userData, currentAcademicYear, isInitialized } = useAuthStore();
+  const { userData, currentAcademicYear, isInitialized, madrassa } = useAuthStore();
   const madrassaId = userData?.madrassaId;
   const user = userData;
 
@@ -38,6 +43,13 @@ function AttendanceDashboardContent() {
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [openingClassId, setOpeningClassId] = useState<string | null>(null);
+  const [loadingNotifyClassId, setLoadingNotifyClassId] = useState<string | null>(null);
+  const [notifyModalState, setNotifyModalState] = useState<{
+    open: boolean;
+    classId: string;
+    className: string;
+    absentStudents: AbsentStudentItem[];
+  }>({ open: false, classId: "", className: "", absentStudents: [] });
 
   useEffect(() => {
     if (dateParam && dateParam !== selectedDate) {
@@ -73,7 +85,7 @@ function AttendanceDashboardContent() {
       setLoading(true);
       try {
         const [classesRes, settingsRes] = await Promise.all([
-          classService.getClasses(madrassaId, "ALL", undefined, 100),
+          classService.getClasses(madrassaId, "ALL", undefined, 200),
           attendanceSettingsService.getAttendanceSettings(madrassaId),
         ]);
 
@@ -158,6 +170,39 @@ function AttendanceDashboardContent() {
       toast.error(error.message || "Failed to toggle lock");
     } finally {
       setProcessingId(null);
+    }
+  };
+
+  const handleNotifyClassAbsentees = async (classItem: ClassWithAttendance) => {
+    if (!madrassaId || !classItem.id || !classItem.attendanceRecord?.attendance) return;
+    const absentIds = Object.entries(classItem.attendanceRecord.attendance)
+      .filter(([, rec]) => rec.status === "ABSENT")
+      .map(([sid]) => sid);
+
+    if (absentIds.length === 0) {
+      toast.info("No absent students recorded for this class.");
+      return;
+    }
+
+    setLoadingNotifyClassId(classItem.id);
+    try {
+      const students = await studentService.getStudentsByIds(madrassaId, absentIds);
+      const items: AbsentStudentItem[] = students.map((s) => ({
+        studentId: s.studentId || (s as unknown as { id?: string }).id || "",
+        name: s.name,
+        ...(s.admissionNo ? { admissionNo: s.admissionNo } : {}),
+        ...(s.parentId ? { parentId: s.parentId } : {}),
+      }));
+      setNotifyModalState({
+        open: true,
+        classId: classItem.id,
+        className: classItem.name,
+        absentStudents: items,
+      });
+    } catch {
+      toast.error("Failed to load absent student details");
+    } finally {
+      setLoadingNotifyClassId(null);
     }
   };
 
@@ -443,6 +488,23 @@ function AttendanceDashboardContent() {
                         )}
                       </Button>
 
+                      {rec && (rec.absentCount || 0) > 0 && (rec.status === "SUBMITTED" || rec.status === "LOCKED") && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={loadingNotifyClassId === c.id || isProcessing}
+                          onClick={() => handleNotifyClassAbsentees(c)}
+                          className="h-8 text-xs gap-1 bg-[#25D366] hover:bg-[#20BD5A] text-white font-semibold"
+                        >
+                          {loadingNotifyClassId === c.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <MessageCircle className="h-3.5 w-3.5" />
+                          )}
+                          Notify ({rec.absentCount})
+                        </Button>
+                      )}
+
                       {rec && isPrincipalOrAdmin && (
                         <Button
                           variant="outline"
@@ -468,6 +530,19 @@ function AttendanceDashboardContent() {
           </>
         )}
       </div>
+
+      {madrassaId && (
+        <AbsentWhatsAppModal
+          open={notifyModalState.open}
+          onOpenChange={(open) => setNotifyModalState((prev) => ({ ...prev, open }))}
+          madrassaId={madrassaId}
+          madrassaName={madrassa?.name}
+          classId={notifyModalState.classId}
+          className={notifyModalState.className}
+          dateStr={selectedDate}
+          absentStudents={notifyModalState.absentStudents}
+        />
+      )}
     </div>
   );
 }

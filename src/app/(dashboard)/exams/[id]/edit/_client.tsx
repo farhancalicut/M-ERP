@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ExamForm, ExamFormValues } from "@/features/exams/components/ExamForm";
 import { examService } from "@/features/exams/services/examService";
@@ -58,7 +58,7 @@ export default function EditExamPage({ params }: { params: { id: string } }) {
       setIsSubmitting(true);
 
       // Auto-populate classSubjects based on Master Subjects
-      const { subjects: masterSubjects } = await subjectService.getSubjects(userData.madrassaId, "ACTIVE", undefined, 100);
+      const { subjects: masterSubjects } = await subjectService.getSubjects(userData.madrassaId, "ACTIVE", undefined, 200);
       const classSubjects: Record<string, ExamSubject[]> = {};
       
       data.classIds.forEach(classId => {
@@ -94,23 +94,54 @@ export default function EditExamPage({ params }: { params: { id: string } }) {
   };
 
   const isReadonly = exam?.status === "ARCHIVED" || userData?.role === "TEACHER";
+  const canRestore = exam?.status === "ARCHIVED" && (userData?.role === "PRINCIPAL" || userData?.role === "MANAGEMENT");
+
+  const handleRestore = async () => {
+    if (!exam?.id || !userData?.madrassaId) return;
+    if (!confirm("Restore this exam to Active so it can be edited and used again?")) return;
+    try {
+      setIsSubmitting(true);
+      const uid = userData.uid || (userData as { id?: string }).id || "SYSTEM";
+      await examService.updateExam(exam.id, { status: "ACTIVE" }, uid);
+      setExam({ ...exam, status: "ACTIVE" });
+      toast.success("Exam restored to Active");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Failed to restore exam");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <div className="space-y-6 pb-10 max-w-7xl mx-auto">
-      <div className="flex items-center gap-3">
-        <Button variant="outline" size="sm" asChild className="rounded-xl">
-          <Link href="/exams">
-            <ArrowLeft className="h-4 w-4 mr-1.5" /> Back
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-            {isReadonly ? "View Exam" : "Edit Exam"}
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            {isReadonly ? "Examination details (Read Only)" : "Modify examination details, dates, and subjects"}
-          </p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Button variant="outline" size="sm" asChild className="rounded-xl">
+            <Link href="/exams">
+              <ArrowLeft className="h-4 w-4 mr-1.5" /> Back
+            </Link>
+          </Button>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
+              {isReadonly ? "View Exam" : "Edit Exam"}
+            </h1>
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              {isReadonly ? "Examination details (Read Only)" : "Modify examination details, dates, and subjects"}
+            </p>
+          </div>
         </div>
+        {canRestore && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleRestore}
+            disabled={isSubmitting}
+            className="rounded-xl self-start sm:self-auto"
+          >
+            <RotateCcw className="h-4 w-4 mr-1.5" />
+            {isSubmitting ? "Restoring..." : "Restore Exam"}
+          </Button>
+        )}
       </div>
 
       <div className="bg-card text-card-foreground rounded-xl border shadow-xs p-4 sm:p-6">

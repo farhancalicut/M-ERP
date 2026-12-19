@@ -1,27 +1,34 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect, useMemo } from "react";
 import { useAuthStore } from "@/stores/authStore";
 import { studentFeeService } from "@/features/fees/services/studentFeeService";
 import { studentService } from "@/features/students/services/studentService";
+import { parentService } from "@/features/students/services/parentService";
 import { classService } from "@/features/academic/services/classService";
 import { exportUtils } from "@/lib/exportUtils";
+import {
+  buildFeeDueReminderMessage,
+  formatWhatsAppPhone,
+  openWhatsAppChat,
+} from "@/utils/whatsapp";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Download, AlertTriangle } from "lucide-react";
+import { Loader2, Download, AlertTriangle, MessageCircle, Check } from "lucide-react";
 import { toast } from "sonner";
 
 export function DefaulterReportTab() {
-  const { userData, currentAcademicYear } = useAuthStore();
+  const { userData, currentAcademicYear, madrassa } = useAuthStore();
   const [isLoading, setIsLoading] = useState(true);
   const [defaulters, setDefaulters] = useState<any[]>([]);
   const [classFilter, setClassFilter] = useState("ALL");
   const [classes, setClasses] = useState<any[]>([]);
   const [search, setSearch] = useState("");
+  const [remindedIds, setRemindedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (!userData?.madrassaId || !currentAcademicYear?.id) return;
@@ -32,17 +39,21 @@ export function DefaulterReportTab() {
     if (!userData?.madrassaId || !currentAcademicYear?.id) return;
     try {
       setIsLoading(true);
-      // 3 queries total: students, fees, classes
-      const [{ students }, allFees, classRes] = await Promise.all([
+      // 4 queries total: students, fees, classes, parents (single batch)
+      const [{ students }, allFees, classRes, parentRes] = await Promise.all([
         studentService.searchStudents(userData.madrassaId, { status: "ACTIVE" }, 5000),
         studentFeeService.getAllStudentFees(userData.madrassaId, currentAcademicYear.id),
-        classService.getClasses(userData.madrassaId, "ACTIVE", undefined, 100),
+        classService.getClasses(userData.madrassaId, "ACTIVE", undefined, 200),
+        parentService.searchParents(userData.madrassaId, {}, 2000).catch(() => ({ parents: [] })),
       ]);
 
       setClasses(classRes.classes);
 
       const classMap = new Map(classRes.classes.map((c: any) => [c.id, c.name]));
       const feesMap = new Map(allFees.map(f => [f.studentId, f]));
+      const parentMobileMap = new Map(
+        (parentRes.parents || []).map((p: any) => [p.parentId, p.mobile || ""])
+      );
 
       const result = students
         .map((s: any) => {
@@ -52,6 +63,7 @@ export function DefaulterReportTab() {
             studentName: s.name,
             classId: s.classId,
             className: classMap.get(s.classId) || s.classId || "-",
+            parentMobile: parentMobileMap.get(s.parentId) || "",
             totalFee: fee?.totalAmount ?? 0,
             paidAmount: fee?.paidAmount ?? 0,
             dueAmount: fee?.dueAmount ?? 0,
@@ -151,27 +163,69 @@ export function DefaulterReportTab() {
                 <TableHead className="text-right">Paid</TableHead>
                 <TableHead className="text-right">Due</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead className="text-right">Remind</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.length === 0 ? (
-                <TableRow><TableCell colSpan={7} className="text-center p-8 text-muted-foreground">No defaulters found.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={8} className="text-center p-8 text-muted-foreground">No defaulters found.</TableCell></TableRow>
               ) : (
-                filtered.map((d, i) => (
-                  <TableRow key={d.studentId}>
-                    <TableCell className="text-muted-foreground text-sm">{i + 1}</TableCell>
-                    <TableCell className="font-medium">{d.studentName}</TableCell>
-                    <TableCell className="text-muted-foreground text-sm">{d.className}</TableCell>
-                    <TableCell className="text-right text-sm">Rs.{d.totalFee.toLocaleString("en-IN")}</TableCell>
-                    <TableCell className="text-right text-sm text-green-600">Rs.{d.paidAmount.toLocaleString("en-IN")}</TableCell>
-                    <TableCell className="text-right font-bold text-amber-600">Rs.{d.dueAmount.toLocaleString("en-IN")}</TableCell>
-                    <TableCell>
-                      <Badge variant={d.dueAmount > 5000 ? "destructive" : "outline"} className="text-xs">
-                        {d.status === "PARTIAL" ? "Partial" : "Pending"}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))
+                filtered.map((d, i) => {
+                  const validPhone = formatWhatsAppPhone(d.parentMobile);
+                  const isReminded = remindedIds.has(d.studentId);
+                  return (
+                    <TableRow key={d.studentId}>
+                      <TableCell className="text-muted-foreground text-sm">{i + 1}</TableCell>
+                      <TableCell className="font-medium">{d.studentName}</TableCell>
+                      <TableCell className="text-muted-foreground text-sm">{d.className}</TableCell>
+                      <TableCell className="text-right text-sm">Rs.{d.totalFee.toLocaleString("en-IN")}</TableCell>
+                      <TableCell className="text-right text-sm text-green-600">Rs.{d.paidAmount.toLocaleString("en-IN")}</TableCell>
+                      <TableCell className="text-right font-bold text-amber-600">Rs.{d.dueAmount.toLocaleString("en-IN")}</TableCell>
+                      <TableCell>
+                        <Badge variant={d.dueAmount > 5000 ? "destructive" : "outline"} className="text-xs">
+                          {d.status === "PARTIAL" ? "Partial" : "Pending"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {validPhone ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                              const msg = buildFeeDueReminderMessage({
+                                ...(madrassa?.name ? { madrassaName: madrassa.name } : {}),
+                                studentName: d.studentName,
+                                className: d.className,
+                                dueAmount: d.dueAmount,
+                                ...(currentAcademicYear?.name ? { academicYearName: currentAcademicYear.name } : {}),
+                              });
+                              if (openWhatsAppChat(d.parentMobile, msg)) {
+                                setRemindedIds((prev) => new Set(prev).add(d.studentId));
+                              }
+                            }}
+                            className={
+                              isReminded
+                                ? "h-7 px-2.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                : "h-7 px-2.5 rounded-lg text-xs font-semibold bg-[#25D366] hover:bg-[#20BD5A] text-white"
+                            }
+                          >
+                            {isReminded ? (
+                              <>
+                                <Check className="w-3 h-3 mr-1" /> Sent
+                              </>
+                            ) : (
+                              <>
+                                <MessageCircle className="w-3 h-3 mr-1" /> Remind
+                              </>
+                            )}
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
               )}
             </TableBody>
             {filtered.length > 0 && (
@@ -179,7 +233,7 @@ export function DefaulterReportTab() {
                 <TableRow className="bg-muted/50 font-semibold border-t-2">
                   <TableCell colSpan={5} className="text-sm">Total Outstanding Dues</TableCell>
                   <TableCell className="text-right font-bold text-amber-600">Rs.{totalDue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</TableCell>
-                  <TableCell />
+                  <TableCell colSpan={2} />
                 </TableRow>
               </tfoot>
             )}

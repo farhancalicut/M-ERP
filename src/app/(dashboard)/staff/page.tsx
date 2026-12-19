@@ -16,7 +16,13 @@ import {
   FileText,
   BookOpen,
   Trash2,
+  MessageCircle,
 } from "lucide-react";
+import {
+  buildLoginCredentialsMessage,
+  formatWhatsAppPhone,
+  openWhatsAppChat,
+} from "@/utils/whatsapp";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -289,6 +295,27 @@ export default function StaffPage() {
                     <Copy className="h-3.5 w-3.5" />
                   )}
                 </Button>
+                {formatWhatsAppPhone(s.contactNumber) && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 shrink-0 text-[#25D366] hover:text-[#20BD5A] hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                    onClick={() => {
+                      const msg = buildLoginCredentialsMessage({
+                        ...(madrassa?.name ? { madrassaName: madrassa.name } : {}),
+                        recipientName: s.displayName,
+                        loginId: s.email,
+                        tempPassword: tempPass,
+                        roleLabel: s.role === "PRINCIPAL" ? "Principal" : "Teacher",
+                      });
+                      openWhatsAppChat(s.contactNumber, msg);
+                    }}
+                    title="Send Login via WhatsApp"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                  </Button>
+                )}
               </div>
             );
           }
@@ -745,6 +772,25 @@ export default function StaffPage() {
                                     <Copy className="h-3.5 w-3.5 text-muted-foreground" />
                                   )}
                                 </button>
+                                {formatWhatsAppPhone(staff.contactNumber) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const msg = buildLoginCredentialsMessage({
+                                        ...(madrassa?.name ? { madrassaName: madrassa.name } : {}),
+                                        recipientName: staff.displayName,
+                                        loginId: staff.email,
+                                        tempPassword: tempPass,
+                                        roleLabel: staff.role === "PRINCIPAL" ? "Principal" : "Teacher",
+                                      });
+                                      openWhatsAppChat(staff.contactNumber, msg);
+                                    }}
+                                    className="p-1 rounded hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[#25D366]"
+                                    title="Send via WhatsApp"
+                                  >
+                                    <MessageCircle className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
                               </div>
                             ) : (
                               <Button

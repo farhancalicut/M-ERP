@@ -4,17 +4,24 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
   Download,
   FileSpreadsheet,
   FileText,
   Loader2,
+  MessageCircle,
   Plus,
   Trash2,
   Upload,
   AlertCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  buildLoginCredentialsMessage,
+  formatWhatsAppPhone,
+  openWhatsAppChat,
+} from "@/utils/whatsapp";
 
 import { RoleGuard } from "@/features/auth/components/RoleGuard";
 import { useAuthStore } from "@/stores/authStore";
@@ -89,6 +96,7 @@ export default function ImportStudentsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [importError, setImportError] = useState<{ title: string; description: string; actionHint?: string } | null>(null);
   const [result, setResult] = useState<BulkAdmissionResult | null>(null);
+  const [sentWhatsAppIds, setSentWhatsAppIds] = useState<Set<string>>(new Set());
 
   // Quick Entry state
   const [quickRows, setQuickRows] = useState<QuickRow[]>(() => [
@@ -490,20 +498,63 @@ export default function ImportStudentsPage() {
                           <th className="px-3 py-2.5">Mobile</th>
                           <th className="px-3 py-2.5">Dummy User ID</th>
                           <th className="px-3 py-2.5">Temp Password</th>
+                          <th className="px-3 py-2.5 text-right">Share</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y">
-                        {result.credentials.map((c) => (
-                          <tr key={c.parentId}>
-                            <td className="px-3 py-2.5 font-medium">{c.childrenNames}</td>
-                            <td className="px-3 py-2.5 text-muted-foreground">{c.classNames}</td>
-                            <td className="px-3 py-2.5 font-mono text-xs">{c.mobile}</td>
-                            <td className="px-3 py-2.5 font-mono font-bold text-primary">
-                              {c.dummyUserId}
-                            </td>
-                            <td className="px-3 py-2.5 font-mono font-bold">{c.tempPassword}</td>
-                          </tr>
-                        ))}
+                        {result.credentials.map((c) => {
+                          const validPhone = formatWhatsAppPhone(c.mobile);
+                          const isSent = sentWhatsAppIds.has(c.parentId);
+                          return (
+                            <tr key={c.parentId}>
+                              <td className="px-3 py-2.5 font-medium">{c.childrenNames}</td>
+                              <td className="px-3 py-2.5 text-muted-foreground">{c.classNames}</td>
+                              <td className="px-3 py-2.5 font-mono text-xs">{c.mobile}</td>
+                              <td className="px-3 py-2.5 font-mono font-bold text-primary">
+                                {c.dummyUserId}
+                              </td>
+                              <td className="px-3 py-2.5 font-mono font-bold">{c.tempPassword}</td>
+                              <td className="px-3 py-2.5 text-right">
+                                {validPhone ? (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => {
+                                      const msg = buildLoginCredentialsMessage({
+                                        ...(madrassa?.name ? { madrassaName: madrassa.name } : {}),
+                                        recipientName: c.fatherName,
+                                        studentNames: c.childrenNames,
+                                        loginId: c.dummyUserId,
+                                        tempPassword: c.tempPassword,
+                                        roleLabel: "Parent",
+                                      });
+                                      if (openWhatsAppChat(c.mobile, msg)) {
+                                        setSentWhatsAppIds((prev) => new Set(prev).add(c.parentId));
+                                      }
+                                    }}
+                                    className={
+                                      isSent
+                                        ? "h-7 px-2.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                        : "h-7 px-2.5 rounded-lg text-xs font-semibold bg-[#25D366] hover:bg-[#20BD5A] text-white"
+                                    }
+                                  >
+                                    {isSent ? (
+                                      <>
+                                        <Check className="w-3 h-3 mr-1" /> Sent
+                                      </>
+                                    ) : (
+                                      <>
+                                        <MessageCircle className="w-3 h-3 mr-1" /> WhatsApp
+                                      </>
+                                    )}
+                                  </Button>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">—</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>

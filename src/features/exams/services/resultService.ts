@@ -135,10 +135,13 @@ export const resultService = {
     let passCount = 0;
     let failCount = 0;
 
-    const activeSubjects = examDoc.classSubjects?.[classId] || examDoc.subjects || [];
+    const activeSubjects = await examService.resolveClassSubjects(examDoc, classId);
     const isFinalExam = examDoc.examType === "Final";
+    const resultStudentIds = Array.from(
+      new Set([...(marksDoc.studentIds || []), ...Object.keys(marksDoc.marks || {})])
+    );
 
-    for (const studentId of marksDoc.studentIds) {
+    for (const studentId of resultStudentIds) {
       const studentMarks = marksDoc.marks[studentId] || {};
       const mappedConfig = gradeConfig ? {
         passPercentage: 33,
@@ -163,7 +166,7 @@ export const resultService = {
       academicYearId: examDoc.academicYearId,
       examId: examId,
       classId,
-      totalStudents: marksDoc.totalStudents,
+      totalStudents: resultStudentIds.length,
       passCount,
       failCount,
       status: "ACTIVE",

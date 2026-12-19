@@ -25,12 +25,13 @@ const StudentAdmissionWizard = dynamic(
 
 export default function NewStudentPage() {
   const router = useRouter();
-  const { userData } = useAuthStore();
+  const { userData, madrassa } = useAuthStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<{ title: string; description: string; actionHint?: string } | string | undefined>();
   
   const [modalOpen, setModalOpen] = useState(false);
   const [admittedStudentName, setAdmittedStudentName] = useState("");
+  const [admittedParentMobile, setAdmittedParentMobile] = useState<string | undefined>(undefined);
   const [credentials, setCredentials] = useState<{ email?: string; password: string; } | null>(null);
 
   const handleSubmit = async (data: StudentAdmissionData) => {
@@ -63,6 +64,7 @@ export default function NewStudentPage() {
       });
 
       setAdmittedStudentName(result.student.name);
+      setAdmittedParentMobile(result.parent?.mobile || data.parentMobile);
       setCredentials(result.credentials || null);
       localStorage.removeItem("student_admission_draft");
       setModalOpen(true);
@@ -104,6 +106,8 @@ export default function NewStudentPage() {
           isOpen={modalOpen}
           onClose={handleModalClose}
           studentName={admittedStudentName}
+          parentMobile={admittedParentMobile}
+          madrassaName={madrassa?.name}
           credentials={credentials}
         />
       </div>
