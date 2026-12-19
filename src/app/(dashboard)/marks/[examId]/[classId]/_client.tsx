@@ -121,19 +121,25 @@ export default function MarksEntryPage({ params }: { params: { examId: string; c
 
   return (
     <div className="space-y-6 pb-10 max-w-7xl mx-auto">
-      <div className="flex items-center gap-3">
-        <Button variant="outline" size="sm" asChild className="rounded-xl">
-          <Link href={`/marks/${exam.id}`}>
-            <ArrowLeft className="h-4 w-4 mr-1.5" /> Back to Classes
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Marks Entry — {cls.name}</h1>
-          <p className="text-xs sm:text-sm text-muted-foreground">{exam.name}</p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Button variant="outline" size="sm" asChild className="rounded-xl shrink-0">
+            <Link href={`/marks/${exam.id}`}>
+              <ArrowLeft className="h-4 w-4 mr-1.5" /> Back
+            </Link>
+          </Button>
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-2xl font-bold tracking-tight truncate">
+              Marks Entry — {cls.name}
+            </h1>
+            <p className="text-xs sm:text-sm text-muted-foreground truncate">
+              {exam.name} · {students.length} {students.length === 1 ? "Student" : "Students"}
+            </p>
+          </div>
         </div>
       </div>
 
-      <div className="bg-card text-card-foreground rounded-xl border shadow-xs p-3 sm:p-6 overflow-x-auto">
+      <div className="bg-card text-card-foreground rounded-2xl border shadow-xs p-3 sm:p-6">
         <MarksEntryForm 
           exam={exam}
           markDoc={markDoc}
