@@ -298,7 +298,13 @@ export default function ParentHomeworkPage() {
                     >
                       <Link href={`/parent/homework/${hw.id}?studentId=${selectedStudentId}`}>
                         <Eye className="h-3.5 w-3.5" />
-                        {sub ? "View Submission" : allowSub && hw.status === "PUBLISHED" ? "View / Submit" : "View Details"}
+                        {sub
+                          ? !sub.reviewed && hw.status === "PUBLISHED" && allowSub
+                            ? "View / Edit"
+                            : "View Submission"
+                          : allowSub && hw.status === "PUBLISHED"
+                            ? "View / Submit"
+                            : "View Details"}
                       </Link>
                     </Button>
                   </div>

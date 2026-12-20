@@ -756,7 +756,7 @@ export default function ParentDashboard() {
                     return (
                       <Link 
                         key={hw.id} 
-                        href={`/parent/homework/${hw.id}`} 
+                        href={`/parent/homework/${hw.id}${selectedChild?.studentId ? `?studentId=${selectedChild.studentId}` : ""}`} 
                         className="flex items-start justify-between gap-3 py-3 hover:bg-muted/30 px-2 rounded-xl transition-colors group"
                       >
                         <div className="min-w-0">

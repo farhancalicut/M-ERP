@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useForm, useFieldArray } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { homeworkFormSchema, HomeworkFormValues } from "../schemas/academicSchemas";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -39,18 +39,26 @@ export function HomeworkForm({ initialData, onSubmit, isLoading, classes, subjec
     },
   });
 
-  const { fields, append, remove } = useFieldArray({
-    control: form.control,
-    name: "attachments",
-  });
+  const attachments: AttachmentData[] = form.watch("attachments") || [];
 
   const handleUpload = (attachment: AttachmentData) => {
-    if (fields.length >= 5) {
+    if (attachments.length >= 5) {
       form.setError("attachments", { message: "Maximum 5 attachments allowed" });
       return;
     }
     form.clearErrors("attachments");
-    append(attachment);
+    form.setValue("attachments", [...attachments, attachment], {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  };
+
+  const handleRemoveAttachment = (indexToRemove: number) => {
+    const next = attachments.filter((_, idx) => idx !== indexToRemove);
+    form.setValue("attachments", next, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
   };
 
   const [extraClassIds, setExtraClassIds] = useState<string[]>([]);
@@ -295,13 +303,13 @@ export function HomeworkForm({ initialData, onSubmit, isLoading, classes, subjec
             <p className="text-sm text-destructive">{form.formState.errors.attachments.message as string}</p>
           )}
           
-          {fields.length > 0 ? (
+          {attachments.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-4">
-              {fields.map((field, index) => (
+              {attachments.map((att, index) => (
                 <FilePreview 
-                  key={field.id} 
-                  attachment={field as any} 
-                  onRemove={() => remove(index)} 
+                  key={`${att.fileUrl}-${index}`} 
+                  attachment={att} 
+                  onRemove={() => handleRemoveAttachment(index)} 
                   showDownload={false} 
                 />
               ))}

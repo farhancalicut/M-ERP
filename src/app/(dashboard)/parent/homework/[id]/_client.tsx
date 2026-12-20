@@ -94,6 +94,7 @@ export default function ParentHomeworkDetailsPage({ params }: { params: { id: st
   const isClosed = homework.status === "CLOSED";
   const canSubmit = (homework.allowSubmission ?? true) && !isClosed;
   const isResubmitRequested = submission?.status === "RESUBMIT";
+  const isReviewedLocked = Boolean(submission?.reviewed) && !isResubmitRequested;
   const isOfflineChecked = Boolean(
     studentId && Array.isArray(homework.offlineCheckedIds) && homework.offlineCheckedIds.includes(studentId)
   );
@@ -169,6 +170,12 @@ export default function ParentHomeworkDetailsPage({ params }: { params: { id: st
               </div>
             )}
             
+            {!isResubmitRequested && submission && canSubmit && !isReviewedLocked && (
+              <div className="p-3 bg-primary/10 border border-primary/20 text-foreground rounded-xl text-xs font-medium">
+                Submitted — you can edit your answers or attachments below and click <strong>Update Submission</strong> anytime before {formatDate(homework.dueDate)} (unless already reviewed).
+              </div>
+            )}
+            
             {isClosed && !submission && !isOfflineChecked && (
               <div className="p-4 bg-muted text-muted-foreground rounded text-center">
                 Homework is closed. No submission was made.
@@ -180,7 +187,7 @@ export default function ParentHomeworkDetailsPage({ params }: { params: { id: st
                 initialData={submission} 
                 onSubmit={handleSubmit} 
                 isLoading={submitting} 
-                disabled={!canSubmit || (submission?.reviewed && !isResubmitRequested)} 
+                disabled={!canSubmit || isReviewedLocked} 
               />
             )}
           </div>

@@ -95,7 +95,18 @@ export function FilePreview({ attachment, onRemove, showDownload = true }: FileP
           )}
 
           {onRemove && (
-            <Button variant="ghost" size="icon" onClick={onRemove} type="button" className="h-8 w-8" title="Remove attachment">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                onRemove();
+              }}
+              type="button"
+              className="h-8 w-8 shrink-0 hover:bg-destructive/10"
+              title="Remove attachment"
+            >
               <X className="w-4 h-4 text-destructive" />
             </Button>
           )}

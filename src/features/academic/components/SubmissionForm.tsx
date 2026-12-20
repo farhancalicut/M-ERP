@@ -1,6 +1,7 @@
 "use client";
 
-import { useForm, useFieldArray } from "react-hook-form";
+import { useEffect } from "react";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { homeworkSubmissionSchema, HomeworkSubmissionValues } from "../schemas/academicSchemas";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -26,19 +27,34 @@ export function SubmissionForm({ initialData, onSubmit, isLoading, disabled }: S
     },
   });
 
-  const { fields, append, remove } = useFieldArray({
-    control: form.control,
-    name: "attachments",
-  });
+  useEffect(() => {
+    form.reset({
+      submissionText: initialData?.submissionText || "",
+      attachments: Array.isArray(initialData?.attachments) ? initialData.attachments : [],
+    });
+  }, [initialData, form]);
+
+  const attachments: AttachmentData[] = form.watch("attachments") || [];
 
   const handleUpload = (attachment: AttachmentData) => {
-    if (fields.length >= 5) {
+    if (attachments.length >= 5) {
       form.setError("attachments", { message: "Maximum 5 attachments allowed" });
       return;
     }
     form.clearErrors("attachments");
     form.clearErrors("submissionText"); // clear the top-level refine error
-    append(attachment);
+    form.setValue("attachments", [...attachments, attachment], {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  };
+
+  const handleRemoveAttachment = (indexToRemove: number) => {
+    const next = attachments.filter((_, idx) => idx !== indexToRemove);
+    form.setValue("attachments", next, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
   };
 
   return (
@@ -74,20 +90,20 @@ export function SubmissionForm({ initialData, onSubmit, isLoading, disabled }: S
             <p className="text-sm text-destructive">{form.formState.errors.attachments.message as string}</p>
           )}
           
-          {fields.length > 0 ? (
+          {attachments.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-4">
-              {fields.map((field, index) => (
+              {attachments.map((att, index) => (
                 disabled ? (
                   <FilePreview 
-                    key={field.id} 
-                    attachment={field as any} 
+                    key={`${att.fileUrl}-${index}`} 
+                    attachment={att} 
                     showDownload={true} 
                   />
                 ) : (
                   <FilePreview 
-                    key={field.id} 
-                    attachment={field as any} 
-                    onRemove={() => remove(index)} 
+                    key={`${att.fileUrl}-${index}`} 
+                    attachment={att} 
+                    onRemove={() => handleRemoveAttachment(index)} 
                     showDownload={true} 
                   />
                 )
