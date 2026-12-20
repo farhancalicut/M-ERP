@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { ParentTable } from "@/features/students/components/ParentTable";
 import { parentService, ParentCredentialSummary } from "@/features/students/services/parentService";
 import { studentService } from "@/features/students/services/studentService";
+import { classService } from "@/features/academic/services/classService";
 import { Parent, Student } from "@/features/students/types";
 import { useAuthStore } from "@/stores/authStore";
 import { RoleGuard } from "@/features/auth/components/RoleGuard";
@@ -30,6 +31,7 @@ export default function ParentsPage() {
   const { userData } = useAuthStore();
   const [parents, setParents] = useState<Parent[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
+  const [classMap, setClassMap] = useState<Record<string, string>>({});
   const [credMap, setCredMap] = useState<Record<string, ParentCredentialSummary>>({});
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -132,6 +134,20 @@ export default function ParentsPage() {
   };
 
   useEffect(() => {
+    if (!userData?.madrassaId) return;
+    classService
+      .getClasses(userData.madrassaId, "ALL", undefined, 200)
+      .then(({ classes }) => {
+        const map: Record<string, string> = {};
+        classes.forEach((c) => {
+          if (c.id) map[c.id] = c.name;
+        });
+        setClassMap(map);
+      })
+      .catch(() => {});
+  }, [userData?.madrassaId]);
+
+  useEffect(() => {
     const timer = setTimeout(() => {
       fetchParents(searchTerm);
     }, 500);
@@ -190,7 +206,7 @@ export default function ParentsPage() {
           </div>
         ) : (
           <>
-            <ParentTable data={parents} students={students} credMap={credMap} onDelete={handleRequestDelete} />
+            <ParentTable data={parents} students={students} classMap={classMap} credMap={credMap} onDelete={handleRequestDelete} />
             {parents.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
                 <span>

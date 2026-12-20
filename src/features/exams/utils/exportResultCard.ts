@@ -1,4 +1,5 @@
 import { ExamSubject, StudentResult, SubjectMark } from "@/types/schema";
+import { formatDate } from "@/utils/date";
 
 export interface ExportResultCardPayload {
   madrassaName: string;
@@ -11,6 +12,7 @@ export interface ExportResultCardPayload {
   examType: string;
   examDateLabel: string;
   studentResult: StudentResult;
+  rank?: number | undefined;
   subjects: ExamSubject[];
   subjectMarks?: Record<string, SubjectMark> | undefined;
   includeCE?: boolean | undefined;
@@ -91,6 +93,7 @@ function buildResultCardCanvas(payload: ExportResultCardPayload): HTMLCanvasElem
     examType,
     examDateLabel,
     studentResult,
+    rank,
     subjects,
     subjectMarks,
     includeCE,
@@ -123,7 +126,15 @@ function buildResultCardCanvas(payload: ExportResultCardPayload): HTMLCanvasElem
 
   const hasPromoBanner = studentResult.isPromoted !== undefined;
   const hasFailNote = studentResult.failedSubjects.length > 0;
-  const calloutHeight = (hasPromoBanner ? 58 : 0) + (hasFailNote ? 68 : 0) + (hasPromoBanner && hasFailNote ? 12 : 0);
+  const hasRemark = Boolean(studentResult.remark && studentResult.remark.trim().length > 0);
+  const calloutParts = [
+    hasFailNote ? 68 : 0,
+    hasRemark ? 68 : 0,
+    hasPromoBanner ? 58 : 0,
+  ].filter((h) => h > 0);
+  const calloutHeight =
+    calloutParts.reduce((sum, h) => sum + h, 0) +
+    Math.max(0, calloutParts.length - 1) * 12;
 
   const footerHeight = 68;
   const totalHeight =
@@ -251,7 +262,11 @@ function buildResultCardCanvas(payload: ExportResultCardPayload): HTMLCanvasElem
   const examLine = wrapText(ctx, examMeta, colLeftMaxW, 1)[0] || examName;
   ctx.fillText(examLine, colLeftX, cursorY + 144);
 
-  const classLine = wrapText(ctx, className || "—", colRightMaxW, 1)[0] || "—";
+  const classText =
+    rank && isPassed
+      ? `${className || "—"}  •  Rank #${rank}`
+      : className || "—";
+  const classLine = wrapText(ctx, classText, colRightMaxW, 1)[0] || "—";
   ctx.fillText(classLine, colRightX, cursorY + 144);
 
   // 4 Summary KPI Boxes
@@ -439,10 +454,12 @@ function buildResultCardCanvas(payload: ExportResultCardPayload): HTMLCanvasElem
 
   ctx.restore();
 
-  // Promotion / Failed Subjects Callout Banners
+  // Promotion / Failed Subjects / Teacher Remark Callout Banners
   cursorY += tableHeight;
+  let hasDrawnCallout = false;
   if (hasFailNote) {
     cursorY += 24;
+    hasDrawnCallout = true;
     drawRoundedRect(ctx, paddingX, cursorY, contentWidth, 68, 14);
     ctx.fillStyle = "#FFF4EC";
     ctx.fill();
@@ -461,8 +478,29 @@ function buildResultCardCanvas(payload: ExportResultCardPayload): HTMLCanvasElem
     cursorY += 68;
   }
 
+  if (hasRemark && studentResult.remark) {
+    cursorY += hasDrawnCallout ? 12 : 24;
+    hasDrawnCallout = true;
+    drawRoundedRect(ctx, paddingX, cursorY, contentWidth, 68, 14);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fill();
+    ctx.strokeStyle = "#D6D0C4";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = "#57534E";
+    ctx.font = "bold 13px Inter, system-ui, -apple-system, sans-serif";
+    ctx.fillText("TEACHER'S REMARK:", paddingX + 20, cursorY + 25);
+
+    ctx.fillStyle = "#1F2937";
+    ctx.font = "600 16px Inter, system-ui, -apple-system, sans-serif";
+    const remarkLine = wrapText(ctx, studentResult.remark, contentWidth - 40, 1)[0] || studentResult.remark;
+    ctx.fillText(remarkLine, paddingX + 20, cursorY + 50);
+    cursorY += 68;
+  }
+
   if (hasPromoBanner) {
-    cursorY += hasFailNote ? 12 : 24;
+    cursorY += hasDrawnCallout ? 12 : 24;
     const promoOk = studentResult.isPromoted === true;
     drawRoundedRect(ctx, paddingX, cursorY, contentWidth, 58, 14);
     ctx.fillStyle = promoOk ? "#EEF5DF" : "#FFF4EC";
@@ -487,11 +525,7 @@ function buildResultCardCanvas(payload: ExportResultCardPayload): HTMLCanvasElem
   ctx.font = "500 14px Inter, system-ui, -apple-system, sans-serif";
   ctx.fillText("Generated via HikmaERP", paddingX, footerY);
 
-  const generatedOn = `Downloaded: ${new Date().toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  })}`;
+  const generatedOn = `Downloaded: ${formatDate(new Date())}`;
   const gw = ctx.measureText(generatedOn).width;
   ctx.fillText(generatedOn, width - paddingX - gw, footerY);
 

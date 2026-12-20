@@ -292,7 +292,7 @@ export default function AttendanceMarkingPage({ params }: { params: { classId: s
           </Button>
           <div>
             <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight">Attendance: {cls?.name}</h1>
-            <p className="text-xs sm:text-sm text-muted-foreground">{format(parseISO(dateStr), 'EEEE, MMMM d, yyyy')}</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">{format(parseISO(dateStr), 'EEEE, dd/MM/yyyy')}</p>
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
@@ -357,7 +357,7 @@ export default function AttendanceMarkingPage({ params }: { params: { classId: s
         open={lockDialogOpen}
         onOpenChange={setLockDialogOpen}
         isLocked={isLocked}
-        date={format(parseISO(dateStr), 'MMM d, yyyy')}
+        date={format(parseISO(dateStr), 'dd/MM/yyyy')}
         onConfirm={handleToggleLock}
         isLoading={isSubmitting}
       />

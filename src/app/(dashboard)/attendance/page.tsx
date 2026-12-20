@@ -275,7 +275,7 @@ function AttendanceDashboardContent() {
           <div className="relative flex items-center gap-1.5 px-2 cursor-pointer group">
             <Calendar className="h-4 w-4 text-muted-foreground" />
             <span className="text-sm font-medium min-w-[100px] text-center">
-              {selectedDate === today ? "Today" : format(new Date(selectedDate), "MMM d, yyyy")}
+              {selectedDate === today ? "Today" : format(new Date(selectedDate), "dd/MM/yyyy")}
             </span>
             <input
               type="date"
@@ -382,7 +382,7 @@ function AttendanceDashboardContent() {
                 {submittedCount}/{classes.length} classes recorded
               </span>
               <span className="text-xs text-muted-foreground">
-                {format(new Date(selectedDate), "EEEE, MMMM d, yyyy")}
+                {format(new Date(selectedDate), "EEEE, dd/MM/yyyy")}
               </span>
             </div>
 

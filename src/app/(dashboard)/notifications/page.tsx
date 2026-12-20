@@ -213,7 +213,7 @@ export default function NotificationsPage() {
                     </p>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="text-[11px] text-muted-foreground/60 whitespace-nowrap">
-                        {format(createdAt, "MMM d, h:mm a")}
+                        {format(createdAt, "dd/MM/yyyy, h:mm a")}
                       </span>
                       {unread && (
                         <span className="h-2 w-2 rounded-full bg-primary shrink-0" />

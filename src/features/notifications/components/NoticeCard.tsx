@@ -46,7 +46,7 @@ export function NoticeCard({ notice }: { notice: Notice }) {
               <CardTitle className="text-base font-bold text-foreground leading-snug">{notice.title}</CardTitle>
               <CardDescription className="flex items-center space-x-2 mt-1 text-xs text-muted-foreground font-medium">
                 <Calendar className="h-3.5 w-3.5 text-[#ABC270]" />
-                <span>{publishedDate ? format(publishedDate, "MMM dd, yyyy") : "Not published"}</span>
+                <span>{publishedDate ? format(publishedDate, "dd/MM/yyyy") : "Not published"}</span>
               </CardDescription>
             </div>
           </div>

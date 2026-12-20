@@ -124,7 +124,7 @@ export function FeePaymentsTab() {
       header: "Date",
       cell: ({ row }) => {
         const date: any = row.getValue("paymentDate");
-        return <div>{date ? format((date as any).toDate(), "dd MMM yyyy") : "-"}</div>;
+        return <div>{date ? format((date as any).toDate(), "dd/MM/yyyy") : "-"}</div>;
       }
     },
     {
@@ -212,7 +212,7 @@ export function FeePaymentsTab() {
   const handleExport = async () => {
     const data = filteredPayments.map(p => ({
       "Receipt No": p.paymentNo,
-      "Date": typeof (p.paymentDate as any)?.toDate === 'function' ? format((p.paymentDate as any).toDate(), "dd MMM yyyy") : "-",
+      "Date": typeof (p.paymentDate as any)?.toDate === 'function' ? format((p.paymentDate as any).toDate(), "dd/MM/yyyy") : "-",
       "Type": (p as any).transactionType || "FEE",
       "Student ID": p.studentId,
       "Fee / Month": (p as any).feeName || categoriesMap[p.feeCategoryId] || p.feeCategoryId,
@@ -376,7 +376,7 @@ export function FeePaymentsTab() {
                           </span>
                         </div>
                         <div className="text-xs text-muted-foreground mt-0.5">
-                          {dateVal ? format(typeof dateVal.toDate === "function" ? dateVal.toDate() : new Date(dateVal), "dd MMM yyyy") : "-"}
+                          {dateVal ? format(typeof dateVal.toDate === "function" ? dateVal.toDate() : new Date(dateVal), "dd/MM/yyyy") : "-"}
                           {p.studentId && ` • ID: ${p.studentId}`}
                         </div>
                       </div>

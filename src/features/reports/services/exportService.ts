@@ -95,16 +95,16 @@ export function formatReportValue(value: unknown): string {
 
   if (typeof value === "object") {
     if (value instanceof Date) {
-      return isNaN(value.getTime()) ? "-" : format(value, "dd MMM yyyy");
+      return isNaN(value.getTime()) ? "-" : format(value, "dd/MM/yyyy");
     }
     const maybeTs = value as { toDate?: () => Date; seconds?: number };
     if (typeof maybeTs.toDate === "function") {
       const date = maybeTs.toDate();
-      return isNaN(date.getTime()) ? "-" : format(date, "dd MMM yyyy");
+      return isNaN(date.getTime()) ? "-" : format(date, "dd/MM/yyyy");
     }
     if (typeof maybeTs.seconds === "number") {
       const date = new Date(maybeTs.seconds * 1000);
-      return isNaN(date.getTime()) ? "-" : format(date, "dd MMM yyyy");
+      return isNaN(date.getTime()) ? "-" : format(date, "dd/MM/yyyy");
     }
   }
 
@@ -186,7 +186,7 @@ export const exportService = {
     const pageHeight = doc.internal.pageSize.getHeight();
     const marginX = options.dense ? 10 : 13;
     const contentWidth = pageWidth - marginX * 2;
-    const generatedAt = format(new Date(), "dd MMM yyyy, hh:mm a");
+    const generatedAt = format(new Date(), "dd/MM/yyyy, hh:mm a");
 
     // Simple, clean institutional neutral palette (no loud colors)
     const INK_PRIMARY: [number, number, number] = [24, 24, 27];
@@ -527,8 +527,8 @@ export const exportService = {
     doc.text(`Receipt No: ${String(payment.receiptNo || payment.paymentNo || payment.id || "-")}`, 20, 45);
 
     const dateStr = payment.createdAt?.toMillis
-      ? new Date(payment.createdAt.toMillis()).toLocaleDateString()
-      : new Date().toLocaleDateString();
+      ? format(new Date(payment.createdAt.toMillis()), "dd/MM/yyyy")
+      : format(new Date(), "dd/MM/yyyy");
     doc.text(`Date: ${dateStr}`, 140, 45);
 
     doc.text(`Student Name: ${sanitizePdfText(student?.name || "Unknown")}`, 20, 55);

@@ -18,6 +18,29 @@ export const gradeSettingsService = {
     return null;
   },
 
+  resolvePassPercentage(settings?: GradeSettings | null): number {
+    if (
+      settings &&
+      typeof settings.passPercentage === "number" &&
+      !Number.isNaN(settings.passPercentage) &&
+      settings.passPercentage >= 0 &&
+      settings.passPercentage <= 100
+    ) {
+      return settings.passPercentage;
+    }
+    const grades = settings?.grades || [];
+    if (grades.length > 0) {
+      const passingMins = grades
+        .filter((g) => g.gradePoint > 0 && !/fail/i.test(g.remarks || ""))
+        .map((g) => g.minPercentage)
+        .filter((n) => typeof n === "number" && !Number.isNaN(n));
+      if (passingMins.length > 0) {
+        return Math.min(...passingMins);
+      }
+    }
+    return 35;
+  },
+
   validateGrades(grades: SettingsGradeBoundary[]) {
     // Check min < max
     for (const g of grades) {

@@ -157,7 +157,7 @@ export default function BillingPage() {
                       </td>
                       <td className="px-4 py-3">{inv.billingPeriod}</td>
                       <td className="px-4 py-3 text-muted-foreground">
-                        {inv.dueDate ? format((inv.dueDate as any).toDate(), "MMM dd, yyyy") : "-"}
+                        {inv.dueDate ? format((inv.dueDate as any).toDate(), "dd/MM/yyyy") : "-"}
                       </td>
                       <td className="px-4 py-3 font-medium text-right">
                         {inv.amount.toLocaleString()}
@@ -187,7 +187,7 @@ export default function BillingPage() {
                           </Button>
                         ) : (
                           <span className="text-xs text-muted-foreground italic">
-                            {inv.status === "PAID" ? `Paid on ${format((inv.paidAt as any)?.toDate(), "MMM dd, yyyy")}` : "-"}
+                            {inv.status === "PAID" ? `Paid on ${format((inv.paidAt as any)?.toDate(), "dd/MM/yyyy")}` : "-"}
                           </span>
                         )}
                       </td>

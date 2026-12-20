@@ -2,6 +2,7 @@ import { doc, getDoc, getDocFromServer } from "firebase/firestore";
 import { auth } from "@/lib/firebase/auth";
 import { db } from "@/lib/firebase/firestore";
 import { Madrassa, User } from "@/types/schema";
+import { formatDate } from "@/utils/date";
 
 function isOfflineOrUnavailable(err: unknown): boolean {
   const code =
@@ -124,11 +125,7 @@ export async function verifyAdmissionWriteAccess(
   if (madrassa.subscriptionExpiry?.toDate) {
     const expiryDate = madrassa.subscriptionExpiry.toDate();
     if (expiryDate.getTime() < Date.now()) {
-      const formatted = expiryDate.toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      });
+      const formatted = formatDate(expiryDate);
       throw new Error(
         `Your institution's subscription expired on ${formatted} (read-only grace period). Please contact Super Admin to renew before adding students.`
       );

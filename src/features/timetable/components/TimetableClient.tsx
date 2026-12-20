@@ -23,6 +23,7 @@ import { db } from "@/lib/firebase/firestore";
 import { useAuthStore } from "@/stores/authStore";
 import { Class, ClassTimetable, Subject, TimetableDayKey, TimetableSlot, User } from "@/types/schema";
 import { Student } from "@/features/students/types";
+import { formatDate } from "@/utils/date";
 import { classService } from "@/features/academic/services/classService";
 import { subjectService } from "@/features/academic/services/subjectService";
 import { staffService } from "@/features/staff/services/staffService";
@@ -308,7 +309,7 @@ export function TimetableClient() {
 
           if (isExpired && expiryDate) {
             throw new Error(
-              `Read-Only Mode: Institution subscription expired on ${expiryDate.toLocaleDateString()}. Please renew subscription to save timetables.`
+              `Read-Only Mode: Institution subscription expired on ${formatDate(expiryDate)}. Please renew subscription to save timetables.`
             );
           }
           if (freshUser && freshUser.subscriptionStatus === "LOCKED") {

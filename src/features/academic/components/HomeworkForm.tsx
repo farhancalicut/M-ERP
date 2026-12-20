@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { homeworkFormSchema, HomeworkFormValues } from "../schemas/academicSchemas";
@@ -7,7 +8,9 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Loader2, Check } from "lucide-react";
+import { format } from "date-fns";
 import { FileUpload, AttachmentData } from "@/components/shared/FileUpload";
 import { FilePreview } from "@/components/shared/FilePreview";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -15,7 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 
 interface HomeworkFormProps {
   initialData?: any; // To allow edits
-  onSubmit: (data: HomeworkFormValues) => Promise<void>;
+  onSubmit: (data: HomeworkFormValues, targetClassIds?: string[]) => Promise<void>;
   isLoading: boolean;
   classes: any[];
   subjects: any[];
@@ -50,13 +53,43 @@ export function HomeworkForm({ initialData, onSubmit, isLoading, classes, subjec
     append(attachment);
   };
 
+  const [extraClassIds, setExtraClassIds] = useState<string[]>([]);
   const watchClassId = form.watch("classId");
-  // Filter subjects based on selected class if classIds is mapped
-  const availableSubjects = subjects.filter(s => !s.classIds || s.classIds.includes(watchClassId));
+  const targetClassIds = initialData
+    ? [watchClassId].filter(Boolean)
+    : Array.from(new Set([watchClassId, ...extraClassIds].filter(Boolean)));
+
+  // Filter subjects applicable to any selected class (or primary class)
+  const availableSubjects = subjects.filter(
+    (s) =>
+      !s.classIds ||
+      targetClassIds.some((cid) => s.classIds.includes(cid))
+  );
+
+  const formatInputDate = (val: unknown): string => {
+    if (!val) return "";
+    const d = val instanceof Date ? val : new Date(val as string);
+    return isNaN(d.getTime()) ? "" : format(d, "yyyy-MM-dd");
+  };
+
+  const handleFormSubmit = async (data: HomeworkFormValues) => {
+    if (data.assignedDate && data.dueDate && data.dueDate.getTime() < data.assignedDate.getTime() - 86400000) {
+      form.setError("dueDate", { message: "Due date cannot be earlier than assigned date" });
+      return;
+    }
+    await onSubmit(data, initialData ? [data.classId] : targetClassIds);
+  };
+
+  const toggleExtraClass = (cid: string) => {
+    if (cid === watchClassId) return;
+    setExtraClassIds((prev) =>
+      prev.includes(cid) ? prev.filter((id) => id !== cid) : [...prev, cid]
+    );
+  };
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <form onSubmit={form.handleSubmit(handleFormSubmit)} className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField
             control={form.control as any}
@@ -64,7 +97,21 @@ export function HomeworkForm({ initialData, onSubmit, isLoading, classes, subjec
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Class</FormLabel>
-                <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoading || classes.length === 0}>
+                <Select
+                  value={field.value}
+                  onValueChange={(val) => {
+                    field.onChange(val);
+                    setExtraClassIds((prev) => prev.filter((id) => id !== val));
+                    const currentSubId = form.getValues("subjectId");
+                    if (currentSubId) {
+                      const stillValid = subjects.some(
+                        (s) => s.id === currentSubId && (!s.classIds || s.classIds.includes(val))
+                      );
+                      if (!stillValid) form.setValue("subjectId", "");
+                    }
+                  }}
+                  disabled={isLoading || classes.length === 0}
+                >
                   <FormControl>
                     <SelectTrigger>
                       <SelectValue placeholder={classes.length === 0 ? "No assigned classes available" : "Select class"} />
@@ -92,7 +139,7 @@ export function HomeworkForm({ initialData, onSubmit, isLoading, classes, subjec
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Subject</FormLabel>
-                <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoading || !watchClassId}>
+                <Select value={field.value} onValueChange={field.onChange} disabled={isLoading || !watchClassId}>
                   <FormControl>
                     <SelectTrigger>
                       <SelectValue placeholder="Select subject" />
@@ -109,6 +156,35 @@ export function HomeworkForm({ initialData, onSubmit, isLoading, classes, subjec
             )}
           />
         </div>
+
+        {!initialData && classes.length > 1 && watchClassId && (
+          <div className="rounded-xl border bg-muted/20 p-3.5 space-y-2">
+            <div className="text-xs font-semibold text-foreground">
+              Also assign to other classes (optional)
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Select additional divisions/classes to publish this same homework to multiple classes at once.
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {classes
+                .filter((c) => c.id !== watchClassId)
+                .map((c) => {
+                  const selected = extraClassIds.includes(c.id);
+                  return (
+                    <Badge
+                      key={c.id}
+                      variant={selected ? "default" : "outline"}
+                      onClick={() => !isLoading && toggleExtraClass(c.id)}
+                      className="cursor-pointer py-1 px-3 rounded-lg text-xs gap-1"
+                    >
+                      {selected && <Check className="h-3 w-3" />}
+                      {c.name}
+                    </Badge>
+                  );
+                })}
+            </div>
+          </div>
+        )}
 
         <FormField
           control={form.control as any}
@@ -146,7 +222,16 @@ export function HomeworkForm({ initialData, onSubmit, isLoading, classes, subjec
               <FormItem>
                 <FormLabel>Assigned Date</FormLabel>
                 <FormControl>
-                  <Input type="date" value={field.value ? field.value.toISOString().split('T')[0] : ''} onChange={(e) => field.onChange(new Date(e.target.value))} disabled={isLoading} />
+                  <Input
+                    type="date"
+                    value={formatInputDate(field.value)}
+                    onChange={(e) => {
+                      if (!e.target.value) return;
+                      const parsed = new Date(`${e.target.value}T00:00:00`);
+                      if (!isNaN(parsed.getTime())) field.onChange(parsed);
+                    }}
+                    disabled={isLoading}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -160,7 +245,16 @@ export function HomeworkForm({ initialData, onSubmit, isLoading, classes, subjec
               <FormItem>
                 <FormLabel>Due Date</FormLabel>
                 <FormControl>
-                  <Input type="date" value={field.value ? field.value.toISOString().split('T')[0] : ''} onChange={(e) => field.onChange(new Date(e.target.value))} disabled={isLoading} />
+                  <Input
+                    type="date"
+                    value={formatInputDate(field.value)}
+                    onChange={(e) => {
+                      if (!e.target.value) return;
+                      const parsed = new Date(`${e.target.value}T00:00:00`);
+                      if (!isNaN(parsed.getTime())) field.onChange(parsed);
+                    }}
+                    disabled={isLoading}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>

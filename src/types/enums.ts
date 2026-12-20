@@ -21,7 +21,7 @@ export type PromotionStatus = 'COMPLETED' | 'ROLLED_BACK';
 export type HomeworkStatus = 'DRAFT' | 'PUBLISHED' | 'CLOSED' | 'ARCHIVED';
 export type AcademicAssignmentStatus = 'DRAFT' | 'PUBLISHED' | 'CLOSED' | 'ARCHIVED';
 export type StudyMaterialStatus = 'ACTIVE' | 'ARCHIVED';
-export type SubmissionStatus = 'SUBMITTED' | 'REVIEWED';
+export type SubmissionStatus = 'SUBMITTED' | 'REVIEWED' | 'RESUBMIT';
 
 export type ReceiverType = 'ALL' | 'MANAGEMENT' | 'PRINCIPAL' | 'TEACHER' | 'PARENT' | 'ALUMNI' | 'CLASS' | 'STUDENT' | 'USER';
 export type NoticeStatus = 'DRAFT' | 'PUBLISHED' | 'EXPIRED' | 'ARCHIVED';

@@ -133,7 +133,7 @@ export default function MarksDashboardPage() {
                   <CardTitle className="text-lg">{exam.name}</CardTitle>
                   <CardDescription className="flex items-center gap-1 text-xs">
                     <Calendar className="w-3.5 h-3.5" />
-                    {format(exam.startDate.toDate(), "MMM d")} – {format(exam.endDate.toDate(), "MMM d, yyyy")}
+                    {format(exam.startDate.toDate(), "dd/MM/yyyy")} – {format(exam.endDate.toDate(), "dd/MM/yyyy")}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="flex-1">

@@ -26,7 +26,7 @@ export const dashboardService = {
       ]),
       getCollectionCount("users", [
         { field: "madrassaId", operator: "==", value: madrassaId },
-        { field: "role", operator: "==", value: "TEACHER" },
+        { field: "role", operator: "in", value: ["PRINCIPAL", "TEACHER"] },
         { field: "status", operator: "==", value: "ACTIVE" }
       ]),
       getCollectionCount("users", [
@@ -50,6 +50,7 @@ export const dashboardService = {
       totalAlumni,
       totalClasses,
       totalSubjects,
+      staffIncludesPrincipal: true,
       updatedAt: new Date().toISOString()
     };
     
@@ -106,9 +107,12 @@ export const dashboardService = {
     }
     const snap = await getDoc(ref);
     if (snap.exists()) {
-      return snap.data();
+      const data = snap.data();
+      if (data?.staffIncludesPrincipal === true) {
+        return data;
+      }
     }
-    // Fallback if not initialized
+    // Fallback if not initialized or missing Principal in legacy cached count
     return await this.runAggregationFallback(madrassaId);
   },
 

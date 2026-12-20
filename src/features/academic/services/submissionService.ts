@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc, query, where, orderBy, limit, startAfter, Timestamp, DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc, query, where, limit, Timestamp, DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
 import { HomeworkSubmission } from "@/types/schema";
 import { HomeworkSubmissionValues, SubmissionReviewValues } from "../schemas/academicSchemas";
@@ -32,14 +32,20 @@ export const submissionService = {
     return id;
   },
 
-  reviewSubmission: async (id: string, data: SubmissionReviewValues, teacherId: string): Promise<void> => {
+  reviewSubmission: async (
+    id: string,
+    data: SubmissionReviewValues,
+    teacherId: string,
+    outcome: "REVIEWED" | "RESUBMIT" = "REVIEWED"
+  ): Promise<void> => {
     const docRef = doc(db, COLLECTION_NAME, id);
+    const isApproved = outcome === "REVIEWED";
     await updateDoc(docRef, {
-      reviewed: true,
+      reviewed: isApproved,
       reviewedAt: Timestamp.now(),
       reviewedBy: teacherId,
-      remarks: data.remarks || "",
-      status: 'REVIEWED',
+      remarks: data.remarks?.trim() || (isApproved ? "" : "Please review teacher feedback and resubmit."),
+      status: outcome,
       updatedAt: Timestamp.now(),
     });
   },
@@ -55,50 +61,42 @@ export const submissionService = {
   getSubmissionsByHomework: async (
     madrassaId: string, 
     homeworkId: string,
-    lastDoc?: QueryDocumentSnapshot<DocumentData>,
+    _lastDoc?: QueryDocumentSnapshot<DocumentData>,
     pageSize = 500
   ) => {
-    let q = query(
+    const q = query(
       collection(db, COLLECTION_NAME),
       where("madrassaId", "==", madrassaId),
       where("homeworkId", "==", homeworkId),
-      orderBy("submittedAt", "desc")
+      limit(pageSize)
     );
 
-    if (lastDoc) {
-      q = query(q, startAfter(lastDoc));
-    }
-    q = query(q, limit(pageSize));
-
     const querySnapshot = await getDocs(q);
-    const submissions = querySnapshot.docs.map(doc => doc.data() as HomeworkSubmission);
-    const newLastDoc = querySnapshot.docs[querySnapshot.docs.length - 1];
+    const submissions = querySnapshot.docs
+      .map(doc => doc.data() as HomeworkSubmission)
+      .sort((a, b) => (b.submittedAt?.toMillis?.() || 0) - (a.submittedAt?.toMillis?.() || 0));
 
-    return { submissions, lastDoc: newLastDoc };
+    return { submissions, lastDoc: null };
   },
 
   getStudentSubmissions: async (
     madrassaId: string, 
     studentId: string,
-    lastDoc?: QueryDocumentSnapshot<DocumentData>,
-    pageSize = 20
+    _lastDoc?: QueryDocumentSnapshot<DocumentData>,
+    pageSize = 200
   ) => {
-    let q = query(
+    const q = query(
       collection(db, COLLECTION_NAME),
       where("madrassaId", "==", madrassaId),
       where("studentId", "==", studentId),
-      orderBy("submittedAt", "desc")
+      limit(pageSize)
     );
 
-    if (lastDoc) {
-      q = query(q, startAfter(lastDoc));
-    }
-    q = query(q, limit(pageSize));
-
     const querySnapshot = await getDocs(q);
-    const submissions = querySnapshot.docs.map(doc => doc.data() as HomeworkSubmission);
-    const newLastDoc = querySnapshot.docs[querySnapshot.docs.length - 1];
+    const submissions = querySnapshot.docs
+      .map(doc => doc.data() as HomeworkSubmission)
+      .sort((a, b) => (b.submittedAt?.toMillis?.() || 0) - (a.submittedAt?.toMillis?.() || 0));
 
-    return { submissions, lastDoc: newLastDoc };
+    return { submissions, lastDoc: null };
   }
 };

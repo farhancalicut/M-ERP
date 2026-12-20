@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Student, StudyMaterial, PlatformQuestionPaper } from "@/types/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
+import { downloadFileSafely } from "@/lib/fileUtils";
 
 export default function ParentStudyMaterialPage() {
   const { userData, currentAcademicYear, madrassa } = useAuth();
@@ -129,32 +130,19 @@ export default function ParentStudyMaterialPage() {
       return;
     }
 
-    if (fileUrl.includes("console.firebase.google.com")) {
-      toast.error(
-        "Invalid document link: A Firebase Console URL was saved instead of a PDF file. Please update this question paper with an actual PDF file in Super Admin → Question Papers."
-      );
-      return;
-    }
-
     const title = paper.title || `${paper.subject || "paper"}_${paper.year || ""}`;
     const sanitizedTitle = title.replace(/[^a-zA-Z0-9_\- ]/g, "").trim() || "question_paper";
 
-    try {
-      const res = await fetch(fileUrl);
-      if (!res.ok) throw new Error("Fetch failed");
-      const blob = await res.blob();
-      const blobUrl = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = blobUrl;
-      a.download = `${sanitizedTitle}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(blobUrl);
+    const res = await downloadFileSafely({
+      fileUrl,
+      fileName: `${sanitizedTitle}.pdf`,
+      fileType: "application/pdf",
+    });
+
+    if (res.ok) {
       toast.success("Download started");
-    } catch {
-      // Fallback: open directly in a new tab
-      window.open(fileUrl, "_blank", "noopener,noreferrer");
+    } else {
+      toast.error(res.error || "Failed to download file.");
     }
   };
 

@@ -52,7 +52,7 @@ export function NoticeTable({ data, isLoading, onDelete, onRefresh, baseRoute }:
     {
       header: "Expiry Date",
       accessorKey: "expiryDate",
-      cell: ({ row }: { row: { original: Notice } }) => format(row.original.expiryDate.toDate(), "MMM dd, yyyy")
+      cell: ({ row }: { row: { original: Notice } }) => format(row.original.expiryDate.toDate(), "dd/MM/yyyy")
     },
     {
       header: "Status",

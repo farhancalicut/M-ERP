@@ -236,7 +236,7 @@ export function PrincipalProfileClient() {
                         <Calendar className="w-3 h-3" /> Joining Date
                       </p>
                       <p className="font-medium text-sm">
-                        {userData.joiningDate ? format(userData.joiningDate.toDate(), "dd MMM yyyy") : "Not provided"}
+                        {userData.joiningDate ? format(userData.joiningDate.toDate(), "dd/MM/yyyy") : "Not provided"}
                       </p>
                     </div>
                     <div className="space-y-1 sm:col-span-2">
@@ -292,15 +292,15 @@ export function PrincipalProfileClient() {
                             <TableCell className="font-medium">{leave.leaveType.replace(/_/g, ' ')}</TableCell>
                             <TableCell className="text-sm">
                               <div className="flex flex-col">
-                                <span>{format(leave.fromDate.toDate(), "dd MMM yy")}</span>
-                                <span className="text-xs text-muted-foreground">to {format(leave.toDate.toDate(), "dd MMM yy")}</span>
+                                <span>{format(leave.fromDate.toDate(), "dd/MM/yyyy")}</span>
+                                <span className="text-xs text-muted-foreground">to {format(leave.toDate.toDate(), "dd/MM/yyyy")}</span>
                               </div>
                             </TableCell>
                             <TableCell className="max-w-[200px] truncate text-sm" title={leave.reason}>
                               {leave.reason}
                             </TableCell>
                             <TableCell className="text-sm text-muted-foreground">
-                              {leave.createdAt ? format(leave.createdAt.toDate(), "dd MMM yy") : "-"}
+                              {leave.createdAt ? format(leave.createdAt.toDate(), "dd/MM/yyyy") : "-"}
                             </TableCell>
                             <TableCell className="text-right">
                               <Badge variant="outline" className={`gap-1 pr-2.5 font-medium ${getLeaveStatusColor(leave.status)}`}>
@@ -421,7 +421,7 @@ export function PrincipalProfileClient() {
                                 {format(new Date(payment.year, payment.month - 1), "MMMM yyyy")}
                               </TableCell>
                               <TableCell className="text-sm">
-                                {format((payment.paymentDate as any).toDate(), "dd MMM yyyy")}
+                                {format((payment.paymentDate as any).toDate(), "dd/MM/yyyy")}
                               </TableCell>
                               <TableCell className="text-sm">
                                 {payment.paymentMethod}

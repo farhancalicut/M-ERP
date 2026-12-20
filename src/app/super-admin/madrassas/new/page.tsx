@@ -823,7 +823,7 @@ Open https://hikmaerp.vercel.app and log in with your Email and Temporary Passwo
                     <p className="text-muted-foreground">Plan:</p>
                     <p className="font-medium capitalize sm:text-right">{form.getValues().subscriptionPlan?.toLowerCase()}</p>
                     <p className="text-muted-foreground">Expiry Date:</p>
-                    <p className="sm:text-right">{form.getValues().subscriptionExpiry ? format(form.getValues().subscriptionExpiry, 'PP') : 'N/A'}</p>
+                    <p className="sm:text-right">{form.getValues().subscriptionExpiry ? format(form.getValues().subscriptionExpiry, 'dd/MM/yyyy') : 'N/A'}</p>
                     <p className="text-muted-foreground">Onboarding Amount:</p>
                     <p className="font-semibold sm:text-right">₹{Number(form.getValues().paymentAmount || 0).toLocaleString()}</p>
                     {Number(form.getValues().paymentAmount || 0) > 0 && (

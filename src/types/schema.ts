@@ -237,13 +237,24 @@ export interface ExamSubject {
   subjectName: string;
   totalMarks: number;
   passMarks: number;
+  examDate?: string; // Optional YYYY-MM-DD
+  startTime?: string; // Optional HH:mm
+  endTime?: string; // Optional HH:mm
 }
 
 export interface Exam extends Omit<BaseEntity, 'status'> {
   madrassaId: string;
   academicYearId: string;
   name: string;
-  examType: "Quarterly" | "Half-Yearly" | "Final";
+  examType:
+    | "Monthly"
+    | "Unit Test"
+    | "Quarterly"
+    | "First Term"
+    | "Half-Yearly"
+    | "Second Term"
+    | "Model Exam"
+    | "Final";
   classIds: string[];
   subjects: ExamSubject[]; // Legacy global subjects
   classSubjects?: Record<string, ExamSubject[]>; // New per-class subject snapshot
@@ -280,6 +291,7 @@ export interface Mark extends Omit<BaseEntity, 'status'> {
   status: MarksStatus;
   studentIds: string[];
   marks: Record<string, Record<string, SubjectMark>>;
+  studentRemarks?: Record<string, string>;
   ceMarks?: Record<string, number>; // Mapping studentId -> CE mark
 }
 
@@ -291,6 +303,9 @@ export interface StudentResult {
   grade: string;
   gradePoint: number;
   failedSubjects: string[];
+  absentSubjects?: string[];
+  rank?: number;
+  remark?: string;
   resultStatus: ResultStatus;
   isPromoted?: boolean;
 }
@@ -303,6 +318,7 @@ export interface Result extends BaseEntity {
   totalStudents: number;
   passCount: number;
   failCount: number;
+  absentCount?: number;
   published: boolean;
   publishedAt?: Timestamp;
   generatedAt: Timestamp;
@@ -473,7 +489,10 @@ export interface Homework extends Omit<BaseEntity, 'status'> {
   title: string;
   description: string;
   attachments?: Attachment[];
+  assignedDate?: Timestamp;
   dueDate: Timestamp;
+  allowSubmission?: boolean;
+  offlineCheckedIds?: string[];
   status: HomeworkStatus;
 }
 
@@ -698,6 +717,8 @@ export interface SettingsGradeBoundary {
 
 export interface GradeSettings {
   madrassaId: string;
+  passPercentage?: number;
+  showRank?: boolean;
   grades: SettingsGradeBoundary[];
   updatedBy: string;
   updatedAt: Timestamp;

@@ -201,7 +201,7 @@ export function ParentRoutineForm() {
                 className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")}
               >
                 <CalendarIcon className="mr-2 h-4 w-4" />
-                <span>{date ? format(date, "PPP") : "Pick a date"}</span>
+                <span>{date ? format(date, "dd/MM/yyyy") : "Pick a date"}</span>
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">

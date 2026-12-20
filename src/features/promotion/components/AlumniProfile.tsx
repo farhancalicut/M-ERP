@@ -54,7 +54,7 @@ export function AlumniProfile({ alumni }: AlumniProfileProps) {
             <span>{alumni.completionYear}</span>
 
             <span className="font-medium text-muted-foreground">Generated Date</span>
-            <span>{alumni.createdAt ? format((alumni.createdAt as { toDate: () => Date }).toDate(), "PP") : "N/A"}</span>
+            <span>{alumni.createdAt ? format((alumni.createdAt as { toDate: () => Date }).toDate(), "dd/MM/yyyy") : "N/A"}</span>
           </div>
         </CardContent>
       </Card>

@@ -114,8 +114,12 @@ export function ExamReportGenerator({
 
       const unsorted = Object.entries(resultDoc.students).map(([studentId, res]) => {
         const student = studentMap.get(studentId);
+        const absentSet = new Set(res.absentSubjects || []);
+        const failedLabels = (res.failedSubjects || []).map((subName) =>
+          absentSet.has(subName) ? `${subName} (AB)` : subName
+        );
         return {
-          rank: 0,
+          rank: res.rank || 0,
           studentId,
           admissionNo: student?.admissionNo || "-",
           studentName: student?.name || studentId,
@@ -124,13 +128,41 @@ export function ExamReportGenerator({
           marksSummary: `${res.obtainedMarks} / ${res.totalMarks}`,
           percentage: res.percentage,
           grade: res.grade,
-          failedSubjects: res.failedSubjects?.length ? res.failedSubjects.join(", ") : "-",
+          failedSubjects: failedLabels.length ? failedLabels.join(", ") : "-",
           resultStatus: res.resultStatus,
         };
       });
 
-      unsorted.sort((a, b) => b.percentage - a.percentage);
-      const ranked = unsorted.map((item, idx) => ({ ...item, rank: idx + 1 }));
+      // Compute tie-aware ranks for PASS students (using stored rank or fallback for older results)
+      const passedSorted = unsorted
+        .filter((r) => r.resultStatus === "PASS")
+        .sort((a, b) => b.obtainedMarks - a.obtainedMarks || b.percentage - a.percentage);
+      let prevMarks: number | null = null;
+      let tieRank = 0;
+      const computedRankMap = new Map<string, number>();
+      passedSorted.forEach((item, idx) => {
+        if (item.rank > 0) {
+          computedRankMap.set(item.studentId, item.rank);
+        } else {
+          if (prevMarks === null || item.obtainedMarks !== prevMarks) {
+            tieRank = idx + 1;
+            prevMarks = item.obtainedMarks;
+          }
+          computedRankMap.set(item.studentId, tieRank);
+        }
+      });
+
+      const ranked = unsorted
+        .map((item) => ({
+          ...item,
+          rank: item.resultStatus === "PASS" ? computedRankMap.get(item.studentId) || 0 : 0,
+        }))
+        .sort((a, b) => {
+          if (a.rank > 0 && b.rank > 0) return a.rank - b.rank;
+          if (a.rank > 0) return -1;
+          if (b.rank > 0) return 1;
+          return b.percentage - a.percentage;
+        });
 
       setResultMeta({
         published: resultDoc.published,
@@ -155,7 +187,13 @@ export function ExamReportGenerator({
   const columns: (PdfColumn<ExamResultRow> & {
     cell?: (row: ExamResultRow) => React.ReactNode;
   })[] = [
-    { header: "Rank", dataKey: "rank", align: "center" },
+    {
+      header: "Rank",
+      dataKey: "rank",
+      align: "center",
+      cell: (r) => (r.rank > 0 ? `#${r.rank}` : "—"),
+      formatValue: (r) => (r.rank > 0 ? `#${r.rank}` : "-"),
+    },
     { header: "Adm No", dataKey: "admissionNo" },
     { header: "Student Name", dataKey: "studentName" },
     { header: "Marks", dataKey: "marksSummary", align: "right" },

@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, MoreHorizontal, Loader2, CheckSquare, Award } from "lucide-react";
+import { Plus, MoreHorizontal, Loader2, CheckSquare, Award, CalendarDays } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DataTable } from "@/components/table/DataTable";
 import { ColumnDef } from "@tanstack/react-table";
-import { Exam } from "@/types/schema";
+import { Exam, Class } from "@/types/schema";
 import { examService } from "@/features/exams/services/examService";
+import { classService } from "@/features/academic/services/classService";
+import { ExamScheduleDialog } from "@/features/exams/components/ExamScheduleDialog";
 import { useAuthStore } from "@/stores/authStore";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
@@ -21,9 +23,11 @@ import { cn } from "@/lib/utils";
 
 export default function ExamsDashboardPage() {
   const [data, setData] = useState<Exam[]>([]);
+  const [classes, setClasses] = useState<Class[]>([]);
+  const [scheduleExam, setScheduleExam] = useState<Exam | null>(null);
   const [loading, setLoading] = useState(true);
   const [academicYears, setAcademicYears] = useState<AcademicYear[]>([]);
-  const { userData, currentAcademicYear } = useAuthStore();
+  const { userData, currentAcademicYear, madrassa } = useAuthStore();
   const [selectedYearId, setSelectedYearId] = useState<string>(currentAcademicYear?.id || "");
   const router = useRouter();
   const isManagementOrPrincipal = userData?.role === "MANAGEMENT" || userData?.role === "PRINCIPAL";
@@ -54,8 +58,14 @@ export default function ExamsDashboardPage() {
     }
     try {
       setLoading(true);
-      const res = await examService.getExams(userData.madrassaId, selectedYearId, "ALL", undefined, 200);
+      const [res, clsRes] = await Promise.all([
+        examService.getExams(userData.madrassaId, selectedYearId, "ALL", undefined, 200),
+        classes.length > 0
+          ? Promise.resolve({ classes })
+          : classService.getClasses(userData.madrassaId, "ALL", undefined, 200),
+      ]);
       setData(res.exams);
+      if (clsRes.classes.length > 0) setClasses(clsRes.classes);
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : "Failed to load exams");
     } finally {
@@ -114,12 +124,12 @@ export default function ExamsDashboardPage() {
     {
       accessorKey: "startDate",
       header: "Start Date",
-      cell: ({ row }) => format(row.original.startDate.toDate(), "dd MMM yyyy")
+      cell: ({ row }) => format(row.original.startDate.toDate(), "dd/MM/yyyy")
     },
     {
       accessorKey: "endDate",
       header: "End Date",
-      cell: ({ row }) => format(row.original.endDate.toDate(), "dd MMM yyyy")
+      cell: ({ row }) => format(row.original.endDate.toDate(), "dd/MM/yyyy")
     },
     {
       accessorKey: "status",
@@ -140,6 +150,11 @@ export default function ExamsDashboardPage() {
         const exam = row.original;
         return (
           <div className="flex gap-1.5 justify-end items-center">
+            <Button variant="outline" size="sm" onClick={() => setScheduleExam(exam)} className="h-8 text-xs hidden sm:inline-flex rounded-lg gap-1">
+              <CalendarDays className="h-3.5 w-3.5" />
+              Schedule
+            </Button>
+
             <Button variant="outline" size="sm" onClick={() => router.push(`/marks/${exam.id}`)} className="h-8 text-xs hidden md:inline-flex rounded-lg">
               Marks
             </Button>
@@ -157,6 +172,9 @@ export default function ExamsDashboardPage() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuItem onClick={() => setScheduleExam(exam)} className="sm:hidden">
+                    View Schedule
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => router.push(`/marks/${exam.id}`)} className="md:hidden">
                     Enter Marks
                   </DropdownMenuItem>
@@ -277,6 +295,14 @@ export default function ExamsDashboardPage() {
           />
         )}
       </div>
+
+      <ExamScheduleDialog
+        open={Boolean(scheduleExam)}
+        onOpenChange={(open) => !open && setScheduleExam(null)}
+        exam={scheduleExam}
+        classes={classes}
+        madrassaName={madrassa?.name}
+      />
     </div>
   );
 }

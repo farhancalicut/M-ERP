@@ -20,6 +20,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { academicYearService } from "@/features/academic/services/academicYearService";
+import { gradeSettingsService } from "@/features/settings/services/gradeSettingsService";
+import { ExamScheduleDialog } from "@/features/exams/components/ExamScheduleDialog";
+import { formatDate } from "@/utils/date";
 import {
   FileText,
   CheckCircle2,
@@ -32,6 +35,8 @@ import {
   Download,
   Share2,
   FileDown,
+  CalendarDays,
+  MessageSquareText,
 } from "lucide-react";
 import { format } from "date-fns";
 
@@ -42,6 +47,7 @@ interface ResultCardProps {
   madrassaName: string;
   madrassaLocation?: string | undefined;
   academicYearName?: string | undefined;
+  showRank?: boolean | undefined;
 }
 
 function ResultCard({
@@ -51,6 +57,7 @@ function ResultCard({
   madrassaName,
   madrassaLocation,
   academicYearName,
+  showRank = true,
 }: ResultCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [markDoc, setMarkDoc] = useState<Mark | null | undefined>(undefined);
@@ -115,6 +122,9 @@ function ResultCard({
       examType: exam.examType,
       examDateLabel,
       studentResult: studentRes,
+      ...(showRank && studentRes.resultStatus === "PASS" && studentRes.rank
+        ? { rank: studentRes.rank }
+        : {}),
       subjects,
       subjectMarks: loadedMarks?.marks?.[studentId],
       includeCE: exam.includeCE,
@@ -191,7 +201,14 @@ function ResultCard({
 
         {/* Student & Class strip inside the card */}
         <div className="mt-3 pt-2.5 border-t border-border/50 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-semibold text-foreground">{student.name}</span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-semibold text-foreground">{student.name}</span>
+            {showRank && isPassed && studentRes.rank && (
+              <Badge className="bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-300 border-0 text-[11px] font-bold px-2 py-0">
+                Rank #{studentRes.rank}
+              </Badge>
+            )}
+          </div>
           <span className="text-muted-foreground">
             {student.className ? `${student.className} · ` : ""}Adm: {student.admissionNo || student.studentId}
           </span>
@@ -254,6 +271,16 @@ function ResultCard({
                 No subject breakdown available for this exam.
               </p>
             )}
+          </div>
+        )}
+
+        {studentRes.remark && (
+          <div className="text-xs bg-muted/40 border border-border/70 rounded-xl p-3 flex items-start gap-2">
+            <MessageSquareText className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold text-foreground">Teacher&apos;s Remark: </span>
+              <span className="text-muted-foreground">{studentRes.remark}</span>
+            </div>
           </div>
         )}
 
@@ -331,14 +358,21 @@ export default function ParentResultsPage() {
   const [children, setChildren] = useState<Student[]>([]);
   const [results, setResults] = useState<Result[]>([]);
   const [examMap, setExamMap] = useState<Record<string, Exam>>({});
+  const [scheduledExams, setScheduledExams] = useState<{ exam: Exam; classId: string; className: string }[]>([]);
+  const [scheduleTarget, setScheduleTarget] = useState<{ exam: Exam; classId: string } | null>(null);
+  const [showRank, setShowRank] = useState<boolean>(true);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchYears = async () => {
       if (!userData?.madrassaId) return;
       try {
-        const res = await academicYearService.getAcademicYears(userData.madrassaId, "ALL", undefined, 50);
+        const [res, gradeCfg] = await Promise.all([
+          academicYearService.getAcademicYears(userData.madrassaId, "ALL", undefined, 50),
+          gradeSettingsService.getGradeSettings(userData.madrassaId).catch(() => null),
+        ]);
         setAcademicYears(res.years);
+        setShowRank(gradeCfg?.showRank ?? true);
       } catch {}
     };
     fetchYears();
@@ -354,13 +388,34 @@ export default function ParentResultsPage() {
         setChildren(myChildren);
         const childIds = myChildren.map((c: Student) => c.studentId);
         if (childIds.length === 0) { setLoading(false); return; }
-        const publishedResults = await resultService.getStudentPublishedResults(userData.madrassaId, selectedYearId, childIds);
+        const [publishedResults, activeExamsRes] = await Promise.all([
+          resultService.getStudentPublishedResults(userData.madrassaId, selectedYearId, childIds),
+          examService.getExams(userData.madrassaId, selectedYearId, "ACTIVE", undefined, 20).catch(() => ({ exams: [] as Exam[] })),
+        ]);
         setResults(publishedResults);
         const examIds = Array.from(new Set(publishedResults.map(r => r.examId)));
         const examDocs = (await Promise.all(examIds.map(id => examService.getExam(id)))).filter(Boolean) as Exam[];
         const eMap: Record<string, Exam> = {};
         examDocs.forEach(e => { eMap[e.id!] = e; });
         setExamMap(eMap);
+
+        // Identify active exams with scheduled subject dates/times for parent's children
+        const upcoming: { exam: Exam; classId: string; className: string }[] = [];
+        for (const activeExam of activeExamsRes.exams) {
+          for (const child of myChildren) {
+            if (!activeExam.classIds?.includes(child.classId)) continue;
+            const subs = activeExam.classSubjects?.[child.classId] || activeExam.subjects || [];
+            const hasSchedule = subs.some((s) => Boolean(s.examDate || s.startTime));
+            if (hasSchedule && !upcoming.some((u) => u.exam.id === activeExam.id && u.classId === child.classId)) {
+              upcoming.push({
+                exam: activeExam,
+                classId: child.classId,
+                className: child.className || child.classId,
+              });
+            }
+          }
+        }
+        setScheduledExams(upcoming);
       } catch (error: unknown) {
         toast.error(error instanceof Error ? error.message : "Failed to load results.");
       } finally {
@@ -399,6 +454,39 @@ export default function ParentResultsPage() {
           </Select>
         </div>
       </div>
+
+      {scheduledExams.length > 0 && (
+        <div className="rounded-2xl border border-[#ABC270]/40 bg-[#ABC270]/10 p-4 space-y-3">
+          <div className="flex items-center gap-2 text-sm font-bold text-[#473C33] dark:text-[#ABC270]">
+            <CalendarDays className="h-4 w-4" />
+            Upcoming Exam Timetable
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {scheduledExams.map(({ exam, classId, className }) => (
+              <div
+                key={`${exam.id}-${classId}`}
+                className="flex items-center justify-between gap-3 bg-card border rounded-xl p-3"
+              >
+                <div className="min-w-0">
+                  <p className="font-bold text-sm text-foreground truncate">{exam.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {className} · {formatDate(exam.startDate)} – {formatDate(exam.endDate)}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setScheduleTarget({ exam, classId })}
+                  className="rounded-xl text-xs font-semibold shrink-0"
+                >
+                  View Timetable
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-16 gap-3">
@@ -445,6 +533,7 @@ export default function ParentResultsPage() {
                         madrassaName={madrassa?.name || "Madrassa"}
                         madrassaLocation={[madrassa?.city, madrassa?.state].filter(Boolean).join(", ") || undefined}
                         academicYearName={academicYears.find(y => y.id === selectedYearId)?.name}
+                        showRank={showRank}
                       />
                     ))}
                 </div>
@@ -453,6 +542,15 @@ export default function ParentResultsPage() {
           })}
         </div>
       )}
+
+      <ExamScheduleDialog
+        open={Boolean(scheduleTarget)}
+        onOpenChange={(open) => !open && setScheduleTarget(null)}
+        exam={scheduleTarget?.exam || null}
+        classes={children.map((c) => ({ id: c.classId, name: c.className || c.classId } as any))}
+        madrassaName={madrassa?.name}
+        restrictClassId={scheduleTarget?.classId}
+      />
     </div>
   );
 }

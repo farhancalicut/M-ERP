@@ -282,7 +282,7 @@ export function AttendanceReportGenerator({ preloadedClasses }: { preloadedClass
       
       daysInView.forEach(day => {
         const dateStr = format(day, 'yyyy-MM-dd');
-        data[format(day, 'MMM d')] = row.days[dateStr];
+        data[format(day, 'dd/MM')] = row.days[dateStr];
       });
 
       return data;
@@ -302,7 +302,7 @@ export function AttendanceReportGenerator({ preloadedClasses }: { preloadedClass
       return `${mLabel} ${selectedYear}`;
     }
     try {
-      return `${format(parseISO(startDate), "dd MMM yyyy")} to ${format(parseISO(endDate), "dd MMM yyyy")}`;
+      return `${format(parseISO(startDate), "dd/MM/yyyy")} to ${format(parseISO(endDate), "dd/MM/yyyy")}`;
     } catch {
       return `${startDate} to ${endDate}`;
     }

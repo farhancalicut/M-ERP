@@ -32,6 +32,7 @@ export const navigationConfig: Partial<Record<Role, { title: string; href: strin
     { title: "Parents", href: "/parents", icon: Users },
     { title: "Attendance", href: "/attendance", icon: UserCheck },
     { title: "Routines", href: "/routines", icon: ListTodo },
+    { title: "Homework", href: "/homework", icon: FileText },
     { title: "Finance", href: "/finance", icon: CreditCard },
     { title: "Exams", href: "/exams", icon: FileText },
     { title: "Marks", href: "/marks", icon: ClipboardList },

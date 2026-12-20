@@ -94,9 +94,9 @@ export function FeesReportGenerator({ preloadedClasses }: { preloadedClasses?: C
     {
       header: "Date",
       dataKey: "paymentDate",
-      cell: (row: EnrichedFeePayment) => (row.paymentDate ? format(row.paymentDate.toDate(), "PP") : "-"),
+      cell: (row: EnrichedFeePayment) => (row.paymentDate ? format(row.paymentDate.toDate(), "dd/MM/yyyy") : "-"),
       formatValue: (row: EnrichedFeePayment) =>
-        row.paymentDate?.toDate ? format(row.paymentDate.toDate(), "dd MMM yyyy") : "-",
+        row.paymentDate?.toDate ? format(row.paymentDate.toDate(), "dd/MM/yyyy") : "-",
     },
     { header: "Receipt No", dataKey: "receiptNo", cell: (row: EnrichedFeePayment) => row.receiptNo || "-" },
     { header: "Student", dataKey: "studentName" },

@@ -126,6 +126,25 @@ function mergeMarkUpdates(
   };
 }
 
+function mergeStudentRemarks(
+  existingRemarks?: Record<string, string>,
+  updates?: Record<string, string>
+): Record<string, string> | undefined {
+  if (!updates && !existingRemarks) return undefined;
+  const merged: Record<string, string> = { ...(existingRemarks || {}) };
+  if (updates) {
+    for (const [sid, val] of Object.entries(updates)) {
+      const trimmed = (val || "").trim();
+      if (trimmed) {
+        merged[sid] = trimmed;
+      } else {
+        delete merged[sid];
+      }
+    }
+  }
+  return merged;
+}
+
 export const marksService = {
   
   /**
@@ -291,7 +310,8 @@ export const marksService = {
     examId: string, 
     classId: string, 
     updates: Record<string, Record<string, SubjectMark>>,
-    updatedByUserId: string
+    updatedByUserId: string,
+    studentRemarks?: Record<string, string>
   ): Promise<void> => {
     const docId = marksService.getMarksDocumentId(examId, classId);
     const docRef = doc(db, COLLECTION, docId as string);
@@ -311,11 +331,13 @@ export const marksService = {
         updatedByUserId,
         false
       );
+      const mergedRemarks = mergeStudentRemarks(data.studentRemarks, studentRemarks);
 
       transaction.update(docRef, {
         marks: merged.marks,
         studentIds: merged.studentIds,
         totalStudents: merged.totalStudents,
+        ...(mergedRemarks !== undefined ? { studentRemarks: mergedRemarks } : {}),
         updatedBy: updatedByUserId,
         updatedAt: serverTimestamp()
       });
@@ -329,7 +351,8 @@ export const marksService = {
     examId: string, 
     classId: string, 
     updates: Record<string, Record<string, SubjectMark>>,
-    updatedByUserId: string
+    updatedByUserId: string,
+    studentRemarks?: Record<string, string>
   ): Promise<void> => {
     const docId = marksService.getMarksDocumentId(examId, classId);
     const docRef = doc(db, COLLECTION, docId as string);
@@ -348,11 +371,13 @@ export const marksService = {
         updatedByUserId,
         false
       );
+      const mergedRemarks = mergeStudentRemarks(data.studentRemarks, studentRemarks);
 
       transaction.update(docRef, {
         marks: merged.marks,
         studentIds: merged.studentIds,
         totalStudents: merged.totalStudents,
+        ...(mergedRemarks !== undefined ? { studentRemarks: mergedRemarks } : {}),
         updatedBy: updatedByUserId,
         updatedAt: serverTimestamp()
       });
@@ -362,7 +387,13 @@ export const marksService = {
   /**
    * Submit marks
    */
-  submitMarks: async (examId: string, classId: string, updates: Record<string, Record<string, SubjectMark>>, submittedByUserId: string): Promise<void> => {
+  submitMarks: async (
+    examId: string,
+    classId: string,
+    updates: Record<string, Record<string, SubjectMark>>,
+    submittedByUserId: string,
+    studentRemarks?: Record<string, string>
+  ): Promise<void> => {
     const docId = marksService.getMarksDocumentId(examId, classId);
     const docRef = doc(db, COLLECTION, docId as string);
 
@@ -379,11 +410,13 @@ export const marksService = {
         submittedByUserId,
         true
       );
+      const mergedRemarks = mergeStudentRemarks(data.studentRemarks, studentRemarks);
       
       transaction.update(docRef, {
         marks: merged.marks,
         studentIds: merged.studentIds,
         totalStudents: merged.totalStudents,
+        ...(mergedRemarks !== undefined ? { studentRemarks: mergedRemarks } : {}),
         submitted: true,
         submittedAt: serverTimestamp(),
         status: "SUBMITTED",
@@ -396,7 +429,13 @@ export const marksService = {
   /**
    * Submit and Lock marks in one step (used by principals)
    */
-  submitAndLockMarks: async (examId: string, classId: string, updates: Record<string, Record<string, SubjectMark>>, processedByUserId: string): Promise<void> => {
+  submitAndLockMarks: async (
+    examId: string,
+    classId: string,
+    updates: Record<string, Record<string, SubjectMark>>,
+    processedByUserId: string,
+    studentRemarks?: Record<string, string>
+  ): Promise<void> => {
     const docId = marksService.getMarksDocumentId(examId, classId);
     const docRef = doc(db, COLLECTION, docId as string);
 
@@ -413,11 +452,13 @@ export const marksService = {
         processedByUserId,
         true
       );
+      const mergedRemarks = mergeStudentRemarks(data.studentRemarks, studentRemarks);
 
       transaction.update(docRef, {
         marks: merged.marks,
         studentIds: merged.studentIds,
         totalStudents: merged.totalStudents,
+        ...(mergedRemarks !== undefined ? { studentRemarks: mergedRemarks } : {}),
         submitted: true,
         submittedAt: serverTimestamp(),
         locked: true,

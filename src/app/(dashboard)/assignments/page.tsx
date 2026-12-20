@@ -8,6 +8,7 @@ import { Plus, Edit, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { DataTable } from "@/components/table/DataTable";
 import { Badge } from "@/components/ui/badge";
+import { formatDate } from "@/utils/date";
 
 export default function AssignmentListPage() {
   const { userData, currentAcademicYear } = useAuthStore();
@@ -51,22 +52,12 @@ export default function AssignmentListPage() {
     {
       header: "Assigned Date",
       accessorKey: "assignedDate",
-      cell: ({ row }: any) => {
-        const d = row.original.assignedDate;
-        if (!d) return "-";
-        const dateObj = typeof d.toDate === "function" ? d.toDate() : d.seconds ? new Date(d.seconds * 1000) : new Date(d);
-        return dateObj.toLocaleDateString();
-      }
+      cell: ({ row }: any) => formatDate(row.original.assignedDate)
     },
     {
       header: "Due Date",
       accessorKey: "dueDate",
-      cell: ({ row }: any) => {
-        const d = row.original.dueDate;
-        if (!d) return "-";
-        const dateObj = typeof d.toDate === "function" ? d.toDate() : d.seconds ? new Date(d.seconds * 1000) : new Date(d);
-        return dateObj.toLocaleDateString();
-      }
+      cell: ({ row }: any) => formatDate(row.original.dueDate)
     },
     {
       header: "Total Marks",

@@ -8,6 +8,7 @@ import { Plus, Sparkles, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { DataTable } from "@/components/table/DataTable";
 import { Badge } from "@/components/ui/badge";
+import { formatDate } from "@/utils/date";
 
 export default function StudyMaterialListPage() {
   const { userData, currentAcademicYear } = useAuthStore();
@@ -54,7 +55,7 @@ export default function StudyMaterialListPage() {
     {
       header: "Created At",
       accessorKey: "createdAt",
-      cell: ({ row }: any) => row.original.createdAt ? new Date(row.original.createdAt.seconds * 1000).toLocaleDateString() : "-"
+      cell: ({ row }: any) => formatDate(row.original.createdAt)
     }
   ];
 

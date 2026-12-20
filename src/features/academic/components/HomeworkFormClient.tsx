@@ -66,13 +66,17 @@ export function HomeworkFormClient({ initialData, homeworkId }: { initialData?: 
     }
   }, [userData, homeworkId, initialData, currentAcademicYear]);
 
-  const handleSubmit = async (data: HomeworkFormValues) => {
+  const handleSubmit = async (data: HomeworkFormValues, targetClassIds?: string[]) => {
     if (!userData?.madrassaId || !user || !currentAcademicYear?.id) return;
-    
+
+    const finalClassIds =
+      targetClassIds && targetClassIds.length > 0 ? targetClassIds : [data.classId];
+
     // UI-level permission check for TEACHER role
     if (userData.role === "TEACHER") {
       const assignedIds = userData.assignedClassIds || [];
-      if (!assignedIds.includes(data.classId)) {
+      const unauthorized = finalClassIds.some((cid) => !assignedIds.includes(cid));
+      if (unauthorized) {
         toast.error("You are only permitted to create or update homework for your assigned classes.");
         return;
       }
@@ -83,11 +87,20 @@ export function HomeworkFormClient({ initialData, homeworkId }: { initialData?: 
       if (homeworkId) {
         await homeworkService.updateHomework(homeworkId, data, user.uid);
         toast.success("Homework updated successfully");
+      } else if (finalClassIds.length > 1) {
+        await homeworkService.createHomeworkForClasses(
+          userData.madrassaId,
+          currentAcademicYear.id,
+          finalClassIds,
+          data,
+          user.uid
+        );
+        toast.success(`Homework created for ${finalClassIds.length} classes`);
       } else {
         await homeworkService.createHomeworkWithYear(
           userData.madrassaId,
           currentAcademicYear.id,
-          data,
+          { ...data, classId: finalClassIds[0] || data.classId },
           user.uid
         );
         toast.success("Homework created successfully");

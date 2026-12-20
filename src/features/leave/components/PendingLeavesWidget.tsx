@@ -75,7 +75,7 @@ export function PendingLeavesWidget() {
                     {leave.reason}
                   </p>
                   <p className="text-[11px] text-muted-foreground font-medium">
-                    {format(leave.fromDate.toDate(), "MMM d, yyyy")} - {format(leave.toDate.toDate(), "MMM d, yyyy")}
+                    {format(leave.fromDate.toDate(), "dd/MM/yyyy")} - {format(leave.toDate.toDate(), "dd/MM/yyyy")}
                   </p>
                 </div>
               </div>

@@ -551,17 +551,92 @@ service cloud.firestore {
       allow delete: if isSuperAdmin();
     }
 
+    // Assumed Data Model for homeworkSubmissions/{id}:
+    // Document ID: ${homeworkId}_${studentId}
+    // - id: string (optional, 1..256 chars)
+    // - madrassaId: string (required, immutable, 1..128 chars)
+    // - academicYearId: string (required, immutable, 1..128 chars)
+    // - homeworkId: string (required, immutable, 1..128 chars)
+    // - studentId: string (required, immutable, 1..128 chars)
+    // - submissionText: string (optional, 0..5000 chars)
+    // - attachments: list (optional, max 10 items)
+    // - submittedAt: timestamp (required)
+    // - status: string (required, 'SUBMITTED' on parent submit; 'REVIEWED' | 'RESUBMIT' on staff review)
+    // - reviewed: bool (optional, staff review only)
+    // - remarks: string (optional, 0..2000 chars, staff review only)
+    // - reviewedAt: timestamp (optional, staff review only)
+    // - reviewedBy: string (optional, 1..128 chars, staff review only)
+    // - createdBy, updatedBy: string (optional, <= 128 chars)
+    // - createdAt, updatedAt: timestamp (optional)
+    function isValidHomeworkSubmission(data) {
+      return data.keys().hasAll(['madrassaId', 'academicYearId', 'homeworkId', 'studentId', 'submittedAt', 'status']) &&
+        data.keys().hasOnly([
+          'id', 'madrassaId', 'academicYearId', 'homeworkId', 'studentId',
+          'submissionText', 'attachments', 'submittedAt', 'status',
+          'reviewed', 'remarks', 'reviewedAt', 'reviewedBy',
+          'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        (!('id' in data) || (data.id is string && data.id.size() >= 1 && data.id.size() <= 256)) &&
+        data.madrassaId is string && data.madrassaId.size() >= 1 && data.madrassaId.size() <= 128 &&
+        data.academicYearId is string && data.academicYearId.size() >= 1 && data.academicYearId.size() <= 128 &&
+        data.homeworkId is string && data.homeworkId.size() >= 1 && data.homeworkId.size() <= 128 &&
+        data.studentId is string && data.studentId.size() >= 1 && data.studentId.size() <= 128 &&
+        (!('submissionText' in data) || (data.submissionText is string && data.submissionText.size() <= 5000)) &&
+        (!('attachments' in data) || (data.attachments is list && data.attachments.size() <= 10)) &&
+        data.submittedAt is timestamp &&
+        data.status is string && data.status in ['SUBMITTED', 'REVIEWED', 'RESUBMIT'] &&
+        (!('reviewed' in data) || data.reviewed is bool) &&
+        (!('remarks' in data) || (data.remarks is string && data.remarks.size() <= 2000)) &&
+        (!('reviewedAt' in data) || data.reviewedAt is timestamp) &&
+        (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() >= 1 && data.reviewedBy.size() <= 128)) &&
+        (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() <= 128)) &&
+        (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
     match /homeworkSubmissions/{id} {
       allow list: if isSuperAdmin() || (canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal() || isTeacher() || isParent()));
       allow get: if isSuperAdmin() || 
                     (signedIn() && isActive() && isNotLocked() && resource == null) ||
                     (canAccess(resource.data.madrassaId) && 
                     (isManagement() || isPrincipal() || isTeacher() || (isParent() && isOwnChild(resource.data.get('studentId', '')))));
-      allow create: if isSuperAdmin() || (canWrite(request.resource.data.madrassaId) && (isParent() && isOwnChild(request.resource.data.get('studentId', ''))));
-      allow update: if isSuperAdmin() || (canWrite(resource.data.madrassaId) && request.resource.data.madrassaId == resource.data.madrassaId && (
-        (isParent() && isOwnChild(resource.data.get('studentId', ''))) || 
-        isTeacher()
-      ));
+      allow create: if isSuperAdmin() || (
+        canWrite(request.resource.data.madrassaId) &&
+        isParent() &&
+        isOwnChild(request.resource.data.get('studentId', '')) &&
+        request.resource.data.status == 'SUBMITTED' &&
+        !('reviewed' in request.resource.data) &&
+        !('remarks' in request.resource.data) &&
+        !('reviewedAt' in request.resource.data) &&
+        !('reviewedBy' in request.resource.data) &&
+        isValidHomeworkSubmission(request.resource.data)
+      );
+      allow update: if isSuperAdmin() || (
+        canWrite(resource.data.madrassaId) &&
+        request.resource.data.madrassaId == resource.data.madrassaId &&
+        request.resource.data.homeworkId == resource.data.homeworkId &&
+        request.resource.data.studentId == resource.data.studentId &&
+        request.resource.data.academicYearId == resource.data.academicYearId &&
+        isValidHomeworkSubmission(request.resource.data) && (
+          (
+            isParent() &&
+            isOwnChild(resource.data.get('studentId', '')) &&
+            request.resource.data.status == 'SUBMITTED' &&
+            !('reviewed' in request.resource.data) &&
+            !('remarks' in request.resource.data) &&
+            !('reviewedAt' in request.resource.data) &&
+            !('reviewedBy' in request.resource.data)
+          ) ||
+          (
+            (isPrincipal() || isTeacher()) &&
+            request.resource.data.status in ['REVIEWED', 'RESUBMIT'] &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'reviewed', 'reviewedAt', 'reviewedBy', 'remarks', 'status', 'updatedAt', 'updatedBy'
+            ])
+          )
+        )
+      );
       allow delete: if isSuperAdmin();
     }
 

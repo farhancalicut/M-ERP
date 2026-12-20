@@ -77,7 +77,7 @@ export function PromotionHistoryTable({ data, onRefresh }: PromotionHistoryTable
         const fromName = classMap[promotion.fromClassId] || promotion.fromClassId;
         const toName = promotion.toClassId ? (classMap[promotion.toClassId] || promotion.toClassId) : "—";
         const yearName = yearMap[promotion.academicYearId] || promotion.academicYearId;
-        const date = (promotion.createdAt as any)?.toDate ? format((promotion.createdAt as any).toDate(), "dd MMM yyyy, hh:mm a") : "—";
+        const date = (promotion.createdAt as any)?.toDate ? format((promotion.createdAt as any).toDate(), "dd/MM/yyyy, hh:mm a") : "—";
 
         return (
           <div key={promotion.id} className="border rounded-lg bg-card overflow-hidden">

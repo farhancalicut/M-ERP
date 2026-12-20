@@ -1,5 +1,6 @@
 import { ClassTimetable, TimetableDayKey, TimetableSlot } from "@/types/schema";
 import { formatTime12h, TIMETABLE_DAYS } from "@/features/timetable/services/timetableService";
+import { formatDate } from "@/utils/date";
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -118,11 +119,7 @@ export function downloadTimetableAsJpg({
   ctx.fillText(`${timetable.className} — Weekly Timetable`, paddingX, 86);
 
   // Right side badge in header
-  const dateLabel = `Updated: ${new Date().toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  })}`;
+  const dateLabel = `Updated: ${formatDate(new Date())}`;
   ctx.font = "600 14px Inter, system-ui, -apple-system, sans-serif";
   const badgeW = ctx.measureText(dateLabel).width + 28;
   drawRoundedRect(ctx, width - paddingX - badgeW, 50, badgeW, 34, 10);

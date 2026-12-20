@@ -36,6 +36,27 @@ export interface LoginCredentialsShareParams {
   appUrl?: string;
 }
 
+export interface ExamResultShareParams {
+  madrassaName?: string | undefined;
+  studentName: string;
+  className?: string | undefined;
+  examName: string;
+  obtainedMarks: number;
+  totalMarks: number;
+  percentage: number;
+  grade: string;
+  resultStatus: "PASS" | "FAIL";
+  rank?: number | undefined;
+  remark?: string | undefined;
+}
+
+export interface HomeworkReminderParams {
+  madrassaName?: string | undefined;
+  studentName: string;
+  homeworkTitle: string;
+  dueDateText?: string | undefined;
+}
+
 const DEFAULT_APP_URL = "https://hikmaerp.vercel.app";
 const MAX_WHATSAPP_MESSAGE_LENGTH = 1500;
 
@@ -214,5 +235,61 @@ export function buildLoginCredentialsMessage({
     lines.push(``);
     lines.push(`Open the app link above to sign in. Use "Forgot password?" on the login screen if you need to reset your password.`);
   }
+  return lines.join("\n");
+}
+
+export function buildExamResultMessage({
+  madrassaName,
+  studentName,
+  className,
+  examName,
+  obtainedMarks,
+  totalMarks,
+  percentage,
+  grade,
+  resultStatus,
+  rank,
+  remark,
+}: ExamResultShareParams): string {
+  const inst = madrassaName?.trim() || "Madrassa";
+  const clsPart = className?.trim() ? ` (${className.trim()})` : "";
+  const lines = [
+    `*Exam Result - ${inst}*`,
+    ``,
+    `Assalamu Alaikum,`,
+    `Result for *${studentName}*${clsPart} in *${examName}*:`,
+    `• Marks: *${obtainedMarks} / ${totalMarks}* (${percentage}%)`,
+    `• Grade: *${grade}*`,
+    `• Result: *${resultStatus === "PASS" ? "PASSED" : "NEEDS ATTENTION"}*`,
+  ];
+  if (resultStatus === "PASS" && rank && rank > 0) {
+    lines.push(`• Class Rank: *#${rank}*`);
+  }
+  if (remark?.trim()) {
+    lines.push(`• Teacher Remark: ${remark.trim()}`);
+  }
+  lines.push(``);
+  lines.push(`View & download full report card on HikmaERP: ${DEFAULT_APP_URL}`);
+  return lines.join("\n");
+}
+
+export function buildHomeworkReminderMessage({
+  madrassaName,
+  studentName,
+  homeworkTitle,
+  dueDateText,
+}: HomeworkReminderParams): string {
+  const inst = madrassaName?.trim() || "Madrassa";
+  const lines = [
+    `*Homework Reminder - ${inst}*`,
+    ``,
+    `Assalamu Alaikum,`,
+    `This is a gentle reminder for *${studentName}* regarding the homework: *${homeworkTitle}*.`,
+  ];
+  if (dueDateText && dueDateText !== "-") {
+    lines.push(`Due Date: *${dueDateText}*`);
+  }
+  lines.push(``);
+  lines.push(`Please complete and submit it on HikmaERP: ${DEFAULT_APP_URL}`);
   return lines.join("\n");
 }

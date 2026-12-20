@@ -8,7 +8,7 @@ import { Student, Parent } from "@/features/students/types";
 import { ParentOnboardingWizard } from "@/features/auth/components/ParentOnboardingWizard";
 import { db } from "@/lib/firebase/firestore";
 import { collection, query, where, getDocs, updateDoc, doc } from "firebase/firestore";
-import { format } from "date-fns";
+import { differenceInCalendarDays, format } from "date-fns";
 import Link from "next/link";
 import {
   CheckCircle2, XCircle, AlertCircle, Clock, CreditCard, BookOpen,
@@ -18,6 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { attendanceReportService } from "@/features/reports/services/attendanceReportService";
 import { studentFeeService } from "@/features/fees/services/studentFeeService";
 import { homeworkService } from "@/features/academic/services/homeworkService";
+import { submissionService } from "@/features/academic/services/submissionService";
 import { resultService } from "@/features/exams/services/resultService";
 import { examService } from "@/features/exams/services/examService";
 import { classService } from "@/features/academic/services/classService";
@@ -30,17 +31,21 @@ import {
   timetableService,
 } from "@/features/timetable/services/timetableService";
 import { attendanceSettingsService } from "@/features/settings/services/attendanceSettingsService";
-import { Result, Exam, Notice, Homework, TimetableSlot } from "@/types/schema";
+import { Result, Exam, Notice, Homework, HomeworkSubmission, TimetableSlot } from "@/types/schema";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 type AttendanceStatus = "PRESENT" | "ABSENT" | "LEAVE" | "LATE" | "NOT_RECORDED";
 
+interface DashboardHomeworkItem extends Homework {
+  needsResubmit?: boolean;
+}
+
 interface DashboardData {
   todayStatus: AttendanceStatus;
   attendanceSummary: { total: number; present: number; absent: number; leave: number };
   feeDueAmount: number;
-  pendingHomeworks: Homework[];
+  pendingHomeworks: DashboardHomeworkItem[];
   latestResult: { result: Result; exam: Exam } | null;
   recentNotices: Notice[];
   className: string;
@@ -265,6 +270,7 @@ export default function ParentDashboard() {
         todayAttDocs,
         feeDoc,
         homeworkRes,
+        submissionsRes,
         resultsArr,
         noticesRes,
         classDoc,
@@ -281,6 +287,9 @@ export default function ParentDashboard() {
         )),
         studentFeeService.getStudentFees(studentId, academicYearId),
         homeworkService.getHomeworks(madrassaId, academicYearId, { classId: student.classId, status: "PUBLISHED" }),
+        submissionService
+          .getStudentSubmissions(madrassaId, studentId, undefined, 200)
+          .catch(() => ({ submissions: [] as HomeworkSubmission[] })),
         resultService.getStudentPublishedResults(madrassaId, academicYearId, [studentId]),
         noticeService.getNotices(madrassaId, { status: "PUBLISHED", targetRoles: ["PARENT"] }, 3),
         classService.getClass(student.classId),
@@ -319,13 +328,37 @@ export default function ParentDashboard() {
         }
       }
 
-      // Pending homework
-      const todayMs = new Date(today).getTime();
-      const pendingHomeworks = (homeworkRes.homeworks as unknown as Homework[]).filter(h => {
-        if (!h.dueDate) return false;
-        const dueMs = (h.dueDate as any).toMillis ? (h.dueDate as any).toMillis() : new Date(h.dueDate as any).getTime();
-        return dueMs >= todayMs;
-      }).slice(0, 4);
+      // Pending homework (exclude already submitted or offline-checked homework)
+      const submissionByHomework = new Map<string, HomeworkSubmission>();
+      submissionsRes.submissions.forEach((s) => {
+        submissionByHomework.set(s.homeworkId, s);
+      });
+      const nowDate = new Date();
+      const pendingHomeworks: DashboardHomeworkItem[] = (homeworkRes.homeworks as unknown as Homework[])
+        .filter((h) => {
+          const sub = h.id ? submissionByHomework.get(h.id) : undefined;
+          const isOfflineChecked =
+            Array.isArray(h.offlineCheckedIds) && h.offlineCheckedIds.includes(studentId);
+          const isResubmit = sub?.status === "RESUBMIT";
+
+          // Already submitted (and not awaiting resubmit) or offline checked -> completed
+          if ((sub && !isResubmit) || isOfflineChecked) return false;
+          if (isResubmit) return true;
+          if (!h.dueDate) return false;
+
+          const dueDate = (h.dueDate as any).toDate
+            ? (h.dueDate as any).toDate()
+            : new Date(h.dueDate as any);
+          return differenceInCalendarDays(dueDate, nowDate) >= 0;
+        })
+        .map((h) => {
+          const sub = h.id ? submissionByHomework.get(h.id) : undefined;
+          return {
+            ...h,
+            needsResubmit: sub?.status === "RESUBMIT",
+          };
+        })
+        .slice(0, 4);
 
       // Latest result
       let latestResult: DashboardData["latestResult"] = null;
@@ -436,7 +469,7 @@ export default function ParentDashboard() {
           </div>
           <p className="text-xs text-muted-foreground flex items-center gap-1 font-medium">
             <CalendarDays className="h-3 w-3" /> 
-            {format(new Date(), "EEEE, MMMM d, yyyy")}
+            {format(new Date(), "EEEE, dd/MM/yyyy")}
           </p>
         </div>
 
@@ -715,8 +748,11 @@ export default function ParentDashboard() {
               ) : (
                 <div className="divide-y divide-border/60">
                   {data.pendingHomeworks.map((hw: any) => {
-                    const dueMs = hw.dueDate?.toMillis ? hw.dueDate.toMillis() : new Date(hw.dueDate).getTime();
-                    const daysLeft = Math.ceil((dueMs - Date.now()) / 86400000);
+                    const dueDate = hw.dueDate?.toDate
+                      ? hw.dueDate.toDate()
+                      : new Date(hw.dueDate);
+                    const daysLeft = differenceInCalendarDays(dueDate, new Date());
+                    const isResubmit = Boolean(hw.needsResubmit);
                     return (
                       <Link 
                         key={hw.id} 
@@ -725,14 +761,20 @@ export default function ParentDashboard() {
                       >
                         <div className="min-w-0">
                           <p className="text-sm font-bold text-foreground truncate group-hover:text-primary">{hw.title}</p>
-                          <p className="text-xs text-muted-foreground font-medium">{hw.subject || "General"}</p>
+                          <p className="text-xs text-muted-foreground font-medium">{hw.subjectName || hw.subject || "General"}</p>
                         </div>
                         <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0 ${
-                          daysLeft <= 1 ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400"
+                          isResubmit || daysLeft <= 1 ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400"
                           : daysLeft <= 3 ? "bg-[#FEC868]/30 text-[#855B00] dark:text-[#FEC868]"
                           : "bg-muted text-muted-foreground"
                         }`}>
-                          {daysLeft === 0 ? "Due Today" : daysLeft === 1 ? "Due Tomorrow" : `${daysLeft}d left`}
+                          {isResubmit
+                            ? "Resubmit"
+                            : daysLeft <= 0
+                              ? "Due Today"
+                              : daysLeft === 1
+                                ? "Due Tomorrow"
+                                : `${daysLeft}d left`}
                         </span>
                       </Link>
                     );
@@ -819,7 +861,7 @@ export default function ParentDashboard() {
                         {notice.publishedAt ? (
                           <p className="text-[11px] font-semibold text-muted-foreground/80 flex items-center gap-1">
                             <Clock className="h-3 w-3" />
-                            {format((notice.publishedAt as any).toDate?.() || new Date(notice.publishedAt as any), "MMM d, yyyy")}
+                            {format((notice.publishedAt as any).toDate?.() || new Date(notice.publishedAt as any), "dd/MM/yyyy")}
                           </p>
                         ) : <span />}
                         <span className="text-[11px] font-semibold text-[#5A7224] dark:text-[#ABC270] flex items-center gap-0.5">

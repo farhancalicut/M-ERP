@@ -23,7 +23,7 @@ import { Timestamp } from "firebase/firestore";
 
 function fmtDate(ts: Timestamp | undefined | null): string {
   if (!ts) return "—";
-  try { return format(ts.toDate(), "dd MMM yyyy"); } catch { return "—"; }
+  try { return format(ts.toDate(), "dd/MM/yyyy"); } catch { return "—"; }
 }
 
 function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
@@ -297,7 +297,7 @@ export default function StudentProfileClient({ studentId }: { studentId: string 
               let isUrgent = false;
               try {
                 const d = hw.dueDate?.toDate ? hw.dueDate.toDate() : new Date(hw.dueDate);
-                dueStr = format(d, "dd MMM");
+                dueStr = format(d, "dd/MM/yyyy");
                 isUrgent = (d.getTime() - Date.now()) < 86400000 * 2;
               } catch { /* ignore */ }
               return (

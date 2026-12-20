@@ -2,6 +2,7 @@ import { Student, Parent } from "../types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { formatDate } from "@/utils/date";
 
 export function StudentProfile({ student, className, parent }: { student: Student, className?: string, parent?: Parent | null }) {
   return (
@@ -39,7 +40,7 @@ export function StudentProfile({ student, className, parent }: { student: Studen
             <div className="grid grid-cols-2">
               <span className="text-muted-foreground">Date of Birth</span>
               <span className="font-medium">
-                {student.dob?.toDate ? student.dob.toDate().toLocaleDateString() : "Pending (Parent)"}
+                {formatDate(student.dob, "dd/MM/yyyy", "Pending (Parent)")}
               </span>
             </div>
             <div className="grid grid-cols-2">
@@ -61,7 +62,7 @@ export function StudentProfile({ student, className, parent }: { student: Studen
             <div className="grid grid-cols-2">
               <span className="text-muted-foreground">Admission Date</span>
               <span className="font-medium">
-                {student.admissionDate?.toDate ? student.admissionDate.toDate().toLocaleDateString() : "N/A"}
+                {formatDate(student.admissionDate, "dd/MM/yyyy", "N/A")}
               </span>
             </div>
             <div className="grid grid-cols-2">

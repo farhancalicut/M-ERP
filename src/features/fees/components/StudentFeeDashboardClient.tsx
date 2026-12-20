@@ -162,7 +162,7 @@ export function StudentFeeDashboardClient({ student, feeSummary, payments, class
                           )}
                         </p>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                          {p.paymentDate?.toDate ? format(p.paymentDate.toDate(), "dd MMM yyyy") : "—"} · {p.paymentMethod?.replace("_", " ")} · #{p.paymentNo}
+                          {p.paymentDate?.toDate ? format(p.paymentDate.toDate(), "dd/MM/yyyy") : "—"} · {p.paymentMethod?.replace("_", " ")} · #{p.paymentNo}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { gradeSettingsService } from "../services/gradeSettingsService";
@@ -26,6 +27,8 @@ const gradeSchema = z.object({
 });
 
 const gradeSettingsSchema = z.object({
+  passPercentage: z.coerce.number().min(0, "Must be 0 or higher").max(100, "Cannot exceed 100"),
+  showRank: z.boolean().default(true),
   grades: z.array(gradeSchema)
 });
 
@@ -41,6 +44,8 @@ export function GradeSettingsForm() {
   const form = useForm<GradeSettingsFormData>({
     resolver: zodResolver(gradeSettingsSchema) as any,
     defaultValues: {
+      passPercentage: 35,
+      showRank: true,
       grades: []
     }
   });
@@ -57,11 +62,15 @@ export function GradeSettingsForm() {
           const settings = await gradeSettingsService.getGradeSettings(userData.madrassaId);
           if (settings) {
             form.reset({
+              passPercentage: gradeSettingsService.resolvePassPercentage(settings),
+              showRank: settings.showRank ?? true,
               grades: settings.grades || []
             });
           } else {
             // Default grades
             form.reset({
+              passPercentage: 35,
+              showRank: true,
               grades: [
                 { id: uuidv4(), grade: "A+", minPercentage: 91, maxPercentage: 100, gradePoint: 10, remarks: "Excellent" },
                 { id: uuidv4(), grade: "A", minPercentage: 81, maxPercentage: 90, gradePoint: 9, remarks: "Very Good" },
@@ -95,6 +104,8 @@ export function GradeSettingsForm() {
       gradeSettingsService.validateGrades(data.grades);
       
       await gradeSettingsService.updateGradeSettings(userData.madrassaId, {
+        passPercentage: data.passPercentage,
+        showRank: data.showRank,
         grades: data.grades
       }, userId);
       
@@ -129,7 +140,38 @@ export function GradeSettingsForm() {
       </CardHeader>
       <CardContent>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          <div className="space-y-4 max-w-sm">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+            <div className="space-y-2 max-w-sm">
+              <Label htmlFor="passPercentage">Minimum Pass Percentage (%)</Label>
+              <Input
+                id="passPercentage"
+                type="number"
+                min={0}
+                max={100}
+                step="0.5"
+                {...form.register("passPercentage")}
+              />
+              <p className="text-xs text-muted-foreground">
+                Overall minimum percentage required to pass an exam (subject pass marks also apply).
+              </p>
+              {form.formState.errors.passPercentage && (
+                <p className="text-xs text-red-500">{form.formState.errors.passPercentage.message}</p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-4 rounded-xl border p-4 bg-muted/20">
+              <div className="space-y-0.5">
+                <Label htmlFor="showRank" className="text-sm font-semibold">Show Class Rank to Parents</Label>
+                <p className="text-xs text-muted-foreground">
+                  Display student class position (e.g. Rank #1) on the Parent Portal &amp; Result Card downloads.
+                </p>
+              </div>
+              <Switch
+                id="showRank"
+                checked={form.watch("showRank")}
+                onCheckedChange={(checked) => form.setValue("showRank", checked, { shouldDirty: true })}
+              />
+            </div>
           </div>
 
           <div className="space-y-4">

@@ -4,21 +4,30 @@ import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { 
-  Download, 
-  ExternalLink, 
-  FileText, 
-  Image as ImageIcon, 
-  File, 
-  ZoomIn, 
-  ZoomOut, 
+import {
+  Download,
+  ExternalLink,
+  FileText,
+  Image as ImageIcon,
+  File,
+  ZoomIn,
+  ZoomOut,
   RotateCw,
   RefreshCw,
   Video,
   Music,
-  FileCode
+  FileCode,
+  Loader2,
+  MonitorSmartphone
 } from "lucide-react";
 import { AttachmentData } from "./FileUpload";
+import {
+  downloadFileSafely,
+  getGoogleDocsViewerUrl,
+  getPreviewableFileUrl,
+  isPdfFileMeta
+} from "@/lib/fileUtils";
+import { toast } from "sonner";
 
 interface FilePreviewModalProps {
   attachment: AttachmentData | null;
@@ -35,7 +44,7 @@ export function getFileTypeInfo(attachment: AttachmentData | null) {
   const fileType = (attachment.fileType || "").toLowerCase();
 
   const isImage = fileType.startsWith("image/") || /\.(png|jpg|jpeg|gif|webp|svg|bmp)$/i.test(fileName);
-  const isPDF = fileType === "application/pdf" || fileName.endsWith(".pdf");
+  const isPDF = isPdfFileMeta(attachment.fileName, attachment.fileType, attachment.fileUrl);
   const isVideo = fileType.startsWith("video/") || /\.(mp4|webm|ogg|mov|mkv)$/i.test(fileName);
   const isAudio = fileType.startsWith("audio/") || /\.(mp3|wav|ogg|m4a|aac)$/i.test(fileName);
   const isText = fileType.startsWith("text/") || /\.(txt|csv|json|md|log|js|ts|html|css)$/i.test(fileName);
@@ -58,19 +67,36 @@ export function FilePreviewModal({ attachment, open, onOpenChange }: FilePreview
   const [textContent, setTextContent] = useState<string | null>(null);
   const [loadingText, setLoadingText] = useState(false);
   const [textError, setTextError] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [pdfViewerMode, setPdfViewerMode] = useState<"native" | "google">("native");
+  const [pdfReloadKey, setPdfReloadKey] = useState(0);
 
   const typeInfo = getFileTypeInfo(attachment);
+  const viewUrl = attachment ? getPreviewableFileUrl(attachment.fileUrl) : "";
+  const isHttpUrl = /^https?:\/\//i.test(viewUrl);
 
-  // Reset image controls or fetch text when attachment changes
+  // Reset viewer controls and pick the best PDF viewer for desktop vs mobile/PWA
   useEffect(() => {
     if (open && attachment) {
       setZoom(100);
       setRotation(0);
+      setPdfReloadKey(0);
+
+      const isMobileOrTouch =
+        typeof window !== "undefined" &&
+        (/android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent) ||
+          window.matchMedia("(pointer: coarse)").matches);
+
+      setPdfViewerMode(
+        typeInfo.isPDF && isMobileOrTouch && /^https?:\/\//i.test(attachment.fileUrl)
+          ? "google"
+          : "native"
+      );
 
       if (typeInfo.isText) {
         setLoadingText(true);
         setTextError(false);
-        fetch(attachment.fileUrl)
+        fetch(getPreviewableFileUrl(attachment.fileUrl))
           .then((res) => {
             if (!res.ok) throw new Error("Failed to load text content");
             return res.text();
@@ -85,9 +111,25 @@ export function FilePreviewModal({ attachment, open, onOpenChange }: FilePreview
           });
       }
     }
-  }, [open, attachment]);
+  }, [open, attachment, typeInfo.isPDF, typeInfo.isText]);
 
   if (!attachment) return null;
+
+  const handleDownload = async () => {
+    setDownloading(true);
+    try {
+      const res = await downloadFileSafely({
+        fileUrl: attachment.fileUrl,
+        fileName: attachment.fileName,
+        fileType: attachment.fileType,
+      });
+      if (!res.ok) {
+        toast.error(res.error || "Failed to download file.");
+      }
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   const handleZoomIn = () => setZoom((prev) => Math.min(prev + 25, 300));
   const handleZoomOut = () => setZoom((prev) => Math.max(prev - 25, 50));
@@ -124,16 +166,18 @@ export function FilePreviewModal({ attachment, open, onOpenChange }: FilePreview
 
           <div className="flex items-center gap-2 flex-shrink-0 pt-2 sm:pt-0">
             <Button variant="outline" size="sm" asChild className="gap-1.5 text-xs">
-              <a href={attachment.fileUrl} target="_blank" rel="noopener noreferrer">
+              <a href={viewUrl} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Open in New Tab</span>
               </a>
             </Button>
-            <Button size="sm" asChild className="gap-1.5 text-xs">
-              <a href={attachment.fileUrl} download={attachment.fileName} target="_blank" rel="noopener noreferrer">
+            <Button size="sm" type="button" onClick={handleDownload} disabled={downloading} className="gap-1.5 text-xs">
+              {downloading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
                 <Download className="w-3.5 h-3.5" />
-                <span>Download</span>
-              </a>
+              )}
+              <span>{downloading ? "Downloading..." : "Download"}</span>
             </Button>
           </div>
         </DialogHeader>
@@ -165,7 +209,7 @@ export function FilePreviewModal({ attachment, open, onOpenChange }: FilePreview
               <div className="w-full flex-1 min-h-[300px] max-h-[70vh] overflow-auto border rounded-lg bg-black/5 dark:bg-black/30 flex items-center justify-center p-4">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={attachment.fileUrl}
+                  src={viewUrl}
                   alt={attachment.fileName}
                   style={{
                     transform: `scale(${zoom / 100}) rotate(${rotation}deg)`,
@@ -180,10 +224,47 @@ export function FilePreviewModal({ attachment, open, onOpenChange }: FilePreview
           {/* PDF PREVIEW */}
           {typeInfo.isPDF && (
             <div className="w-full h-full flex flex-col gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border bg-muted/40 text-xs">
+                <span className="text-muted-foreground">
+                  {pdfViewerMode === "google"
+                    ? "Using Web PDF Viewer (recommended for mobile/app)."
+                    : "If the PDF appears blank on your phone, switch viewer or tap Download."}
+                </span>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {isHttpUrl && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPdfViewerMode((m) => (m === "google" ? "native" : "google"))}
+                      className="h-7 px-2.5 text-xs gap-1"
+                    >
+                      <MonitorSmartphone className="w-3.5 h-3.5" />
+                      {pdfViewerMode === "google" ? "Try Native Viewer" : "Use Web Viewer"}
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setPdfReloadKey((k) => k + 1)}
+                    className="h-7 px-2 text-xs gap-1"
+                    title="Reload PDF viewer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    Reload
+                  </Button>
+                </div>
+              </div>
               <iframe
-                src={`${attachment.fileUrl}#toolbar=1`}
+                key={`${pdfViewerMode}-${pdfReloadKey}-${viewUrl}`}
+                src={
+                  pdfViewerMode === "google" && isHttpUrl
+                    ? getGoogleDocsViewerUrl(viewUrl)
+                    : `${viewUrl}#toolbar=1`
+                }
                 title={attachment.fileName}
-                className="w-full h-[68vh] sm:h-[72vh] rounded-lg border bg-white shadow-inner"
+                className="w-full h-[64vh] sm:h-[68vh] rounded-lg border bg-white shadow-inner"
               />
             </div>
           )}
@@ -246,11 +327,13 @@ export function FilePreviewModal({ attachment, open, onOpenChange }: FilePreview
                 </p>
               </div>
               <div className="flex justify-center gap-3 pt-2">
-                <Button size="sm" asChild className="gap-2">
-                  <a href={attachment.fileUrl} download={attachment.fileName} target="_blank" rel="noopener noreferrer">
+                <Button size="sm" type="button" onClick={handleDownload} disabled={downloading} className="gap-2">
+                  {downloading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
                     <Download className="w-4 h-4" />
-                    Download File
-                  </a>
+                  )}
+                  {downloading ? "Downloading..." : "Download File"}
                 </Button>
               </div>
             </div>

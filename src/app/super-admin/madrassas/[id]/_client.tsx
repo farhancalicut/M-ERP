@@ -17,9 +17,9 @@ const computeStatus = (madrassa: Madrassa): FilterStatus => {
     const expiry = madrassa.subscriptionExpiry.toDate();
     const now = new Date();
     const diffDays = (now.getTime() - expiry.getTime()) / (1000 * 3600 * 24);
-    
+
     if (diffDays > 0 && diffDays <= 7) return "Grace";
-    if (diffDays > 7) return "Suspended"; 
+    if (diffDays > 7) return "Suspended";
   }
   return "Active";
 };
@@ -71,7 +71,7 @@ export default function ViewMadrassaPage() {
     const expiryDate = madrassa.subscriptionExpiry.toDate();
     const createdDate = madrassa.createdAt?.toDate() || new Date();
     daysRemaining = differenceInDays(expiryDate, new Date());
-    
+
     const totalDays = differenceInDays(expiryDate, createdDate) || 365;
     const daysPassed = totalDays - daysRemaining;
     progressPercentage = Math.min(100, Math.max(0, (daysPassed / totalDays) * 100));
@@ -116,7 +116,7 @@ export default function ViewMadrassaPage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        
+
         {/* Core Details */}
         <div className="md:col-span-2 space-y-6">
           <div className="bg-card border rounded-lg shadow-sm overflow-hidden">
@@ -149,7 +149,7 @@ export default function ViewMadrassaPage() {
                   <MapPin className="w-4 h-4" /> Address
                 </p>
                 <p className="font-medium pl-6">
-                  {madrassa.addressLine1}<br/>
+                  {madrassa.addressLine1}<br />
                   {madrassa.city}, {madrassa.state} {madrassa.pincode}
                 </p>
               </div>
@@ -170,30 +170,30 @@ export default function ViewMadrassaPage() {
                 <p className="text-sm text-muted-foreground">Current Plan</p>
                 <p className="text-2xl font-bold capitalize mt-1">{madrassa.subscriptionPlan.toLowerCase()}</p>
               </div>
-              
+
               <div className="space-y-2">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground flex items-center gap-1">
                     <CalendarDays className="w-4 h-4" /> Expiry
                   </span>
                   <span className="font-medium">
-                    {madrassa.subscriptionExpiry ? format(madrassa.subscriptionExpiry.toDate(), 'PPP') : 'N/A'}
+                    {madrassa.subscriptionExpiry ? format(madrassa.subscriptionExpiry.toDate(), 'dd/MM/yyyy') : 'N/A'}
                   </span>
                 </div>
-                
+
                 {madrassa.subscriptionExpiry && (
                   <>
                     <div className="h-2 w-full bg-secondary rounded-full overflow-hidden">
-                      <div 
-                        className={`h-full transition-all duration-500 ${daysRemaining < 7 ? 'bg-destructive' : 'bg-primary'}`} 
-                        style={{ width: `${progressPercentage}%` }} 
+                      <div
+                        className={`h-full transition-all duration-500 ${daysRemaining < 7 ? 'bg-destructive' : 'bg-primary'}`}
+                        style={{ width: `${progressPercentage}%` }}
                       />
                     </div>
                     <p className={`text-xs text-right font-medium ${daysRemaining < 7 ? 'text-destructive' : 'text-muted-foreground'}`}>
-                      {daysRemaining > 0 
-                        ? `${daysRemaining} days remaining` 
-                        : daysRemaining === 0 
-                          ? 'Expires today' 
+                      {daysRemaining > 0
+                        ? `${daysRemaining} days remaining`
+                        : daysRemaining === 0
+                          ? 'Expires today'
                           : `Expired ${Math.abs(daysRemaining)} days ago`}
                     </p>
                   </>
@@ -203,7 +203,7 @@ export default function ViewMadrassaPage() {
               <div className="pt-4 border-t space-y-3">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Onboarded On</span>
-                  <span>{madrassa.createdAt ? format(madrassa.createdAt.toDate(), 'MMM d, yyyy') : 'N/A'}</span>
+                  <span>{madrassa.createdAt ? format(madrassa.createdAt.toDate(), 'dd/MM/yyyy') : 'N/A'}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Setup Status</span>

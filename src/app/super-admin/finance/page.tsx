@@ -205,7 +205,7 @@ export default function SuperAdminFinancePage() {
   const formatDate = (ts: any) => {
     try {
       const d = ts?.toDate?.();
-      return d ? format(d, "dd MMM yyyy") : "—";
+      return d ? format(d, "dd/MM/yyyy") : "—";
     } catch {
       return "—";
     }

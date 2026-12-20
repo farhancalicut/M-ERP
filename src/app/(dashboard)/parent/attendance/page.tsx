@@ -183,7 +183,7 @@ export default function ParentAttendancePage() {
                 <TableBody className="divide-y divide-border">
                   {records.map((r, i) => (
                     <TableRow key={i} className="hover:bg-muted/20 transition-colors">
-                      <TableCell className="whitespace-nowrap font-medium text-foreground text-sm pl-6">{format(parseISO(r.date), "dd MMM yyyy")}</TableCell>
+                      <TableCell className="whitespace-nowrap font-medium text-foreground text-sm pl-6">{format(parseISO(r.date), "dd/MM/yyyy")}</TableCell>
                       <TableCell>
                         <Badge className={`text-[11px] font-semibold border-0 ${
                           r.status === "PRESENT" ? "bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270]" : 

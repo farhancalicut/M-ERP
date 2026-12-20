@@ -1,10 +1,11 @@
 "use client";
 
 import { format } from "date-fns";
-import { Calendar, ExternalLink, Megaphone, Paperclip, Pin } from "lucide-react";
+import { Calendar, Megaphone, Paperclip, Pin } from "lucide-react";
 import { Notice } from "@/types/schema";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { FilePreview } from "@/components/shared/FilePreview";
 import {
   Dialog,
   DialogContent,
@@ -75,10 +76,10 @@ export function NoticeDetailDialog({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-xs text-muted-foreground font-medium">
               <span className="inline-flex items-center gap-1.5">
                 <Calendar className="h-3.5 w-3.5 text-[#ABC270]" />
-                Published: {publishedDate ? format(publishedDate, "dd MMM yyyy") : "Recent"}
+                Published: {publishedDate ? format(publishedDate, "dd/MM/yyyy") : "Recent"}
               </span>
               {expiryDate && (
-                <span>· Valid until {format(expiryDate, "dd MMM yyyy")}</span>
+                <span>· Valid until {format(expiryDate, "dd/MM/yyyy")}</span>
               )}
             </div>
           </div>
@@ -94,18 +95,9 @@ export function NoticeDetailDialog({
               <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                 <Paperclip className="h-3.5 w-3.5" /> Attachments ({notice.attachments.length})
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="space-y-2">
                 {notice.attachments.map((file, i) => (
-                  <a
-                    key={i}
-                    href={file.fileUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs bg-muted/60 hover:bg-[#ABC270]/20 text-foreground px-3 py-1.5 rounded-xl border border-border hover:border-[#ABC270]/60 max-w-full transition-colors font-medium"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate max-w-[220px]">{file.fileName}</span>
-                  </a>
+                  <FilePreview key={i} attachment={file} />
                 ))}
               </div>
             </div>

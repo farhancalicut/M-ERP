@@ -155,7 +155,7 @@ export function RecordsTab() {
                 className="rounded-xl border-border h-9 px-3.5 text-xs font-semibold hover:bg-muted"
                 onClick={async () => {
                   await exportUtils.exportToCSV(expenses.map(e => ({ 
-                    "Date": (e.date as any)?.toDate ? format((e.date as any).toDate(), "dd MMM yyyy") : "-", 
+                    "Date": (e.date as any)?.toDate ? format((e.date as any).toDate(), "dd/MM/yyyy") : "-", 
                     "Description": e.description, 
                     "Amount": e.amount 
                   })), "expenses");
@@ -207,7 +207,7 @@ export function RecordsTab() {
                         <div>
                           <p className="font-bold text-base text-foreground leading-snug">{e.description}</p>
                           <p className="text-xs text-muted-foreground font-medium mt-0.5">
-                            {(e.date as any)?.toDate ? format((e.date as any).toDate(), "dd MMM yyyy") : "—"}
+                            {(e.date as any)?.toDate ? format((e.date as any).toDate(), "dd/MM/yyyy") : "—"}
                           </p>
                         </div>
                         <span className="font-black text-sm text-[#FDA769]">Rs.{e.amount.toLocaleString("en-IN")}</span>
@@ -242,7 +242,7 @@ export function RecordsTab() {
                           expenses.map(e => (
                             <TableRow key={e.id} className="hover:bg-muted/20 transition-colors">
                               <TableCell className="pl-6 text-sm text-muted-foreground font-medium">
-                                {(e.date as any)?.toDate ? format((e.date as any).toDate(), "dd MMM yyyy") : "-"}
+                                {(e.date as any)?.toDate ? format((e.date as any).toDate(), "dd/MM/yyyy") : "-"}
                               </TableCell>
                               <TableCell className="font-bold text-sm text-foreground">{e.description}</TableCell>
                               <TableCell className="text-right font-black text-sm text-[#FDA769]">
@@ -295,7 +295,7 @@ export function RecordsTab() {
                 className="rounded-xl border-border h-9 px-3.5 text-xs font-semibold hover:bg-muted"
                 onClick={async () => {
                   await exportUtils.exportToCSV(donations.map(d => ({ 
-                    "Date": (d.date as any)?.toDate ? format((d.date as any).toDate(), "dd MMM yyyy") : "-", 
+                    "Date": (d.date as any)?.toDate ? format((d.date as any).toDate(), "dd/MM/yyyy") : "-", 
                     "Donor": d.donorName || "-", 
                     "Purpose": d.purpose || "-", 
                     "Amount": d.amount, 
@@ -380,7 +380,7 @@ export function RecordsTab() {
                             </span>
                           </div>
                           <p className="text-xs text-muted-foreground font-medium mt-0.5">
-                            {(d.date as any)?.toDate ? format((d.date as any).toDate(), "dd MMM yyyy") : "—"} {d.purpose ? `· ${d.purpose}` : ""}
+                            {(d.date as any)?.toDate ? format((d.date as any).toDate(), "dd/MM/yyyy") : "—"} {d.purpose ? `· ${d.purpose}` : ""}
                           </p>
                         </div>
                         <span className="font-black text-sm text-[#473C33] dark:text-[#ABC270]">Rs.{d.amount.toLocaleString("en-IN")}</span>
@@ -417,7 +417,7 @@ export function RecordsTab() {
                           donations.map(d => (
                             <TableRow key={d.id} className="hover:bg-muted/20 transition-colors">
                               <TableCell className="pl-6 text-sm text-muted-foreground font-medium">
-                                {(d.date as any)?.toDate ? format((d.date as any).toDate(), "dd MMM yyyy") : "-"}
+                                {(d.date as any)?.toDate ? format((d.date as any).toDate(), "dd/MM/yyyy") : "-"}
                               </TableCell>
                               <TableCell className="font-bold text-sm text-foreground">{d.donorName || "-"}</TableCell>
                               <TableCell className="text-sm text-muted-foreground">{(d as any).purpose || "-"}</TableCell>

@@ -17,6 +17,7 @@ import { Class, FeeCategory } from "@/types/schema";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "sonner";
 import { Textarea } from "@/components/ui/textarea";
+import { formatDate } from "@/utils/date";
 
 interface StudentAdmissionWizardProps {
   onSubmit: (data: StudentAdmissionData) => Promise<void>;
@@ -603,7 +604,7 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
                     <dl className="space-y-2 text-sm">
                       <div className="flex justify-between"><dt className="text-muted-foreground">Name:</dt><dd className="font-medium">{values.name || '—'}</dd></div>
                       <div className="flex justify-between"><dt className="text-muted-foreground">Gender:</dt><dd className="font-medium">{values.gender || '—'}</dd></div>
-                      <div className="flex justify-between"><dt className="text-muted-foreground">DOB:</dt><dd className="font-medium">{values.dob ? new Date(values.dob).toLocaleDateString() : '—'}</dd></div>
+                      <div className="flex justify-between"><dt className="text-muted-foreground">DOB:</dt><dd className="font-medium">{values.dob ? formatDate(values.dob, "dd/MM/yyyy", "—") : '—'}</dd></div>
                       <div className="flex justify-between"><dt className="text-muted-foreground">Blood Group:</dt><dd className="font-medium">{values.bloodGroup || '—'}</dd></div>
                     </dl>
                   </div>
@@ -621,7 +622,7 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
                     <h4 className="text-sm font-semibold text-primary mb-3">Academic Placement</h4>
                     <dl className="space-y-2 text-sm max-w-sm">
                       <div className="flex justify-between"><dt className="text-muted-foreground">Class:</dt><dd className="font-medium">{classes.find(c => c.id === values.classId)?.name || '—'}</dd></div>
-                      <div className="flex justify-between"><dt className="text-muted-foreground">Admission Date:</dt><dd className="font-medium">{values.admissionDate ? new Date(values.admissionDate).toLocaleDateString() : '—'}</dd></div>
+                      <div className="flex justify-between"><dt className="text-muted-foreground">Admission Date:</dt><dd className="font-medium">{values.admissionDate ? formatDate(values.admissionDate, "dd/MM/yyyy", "—") : '—'}</dd></div>
                     </dl>
                   </div>
                   

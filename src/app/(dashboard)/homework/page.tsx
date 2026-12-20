@@ -1,107 +1,230 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { homeworkService } from "@/features/academic/services/homeworkService";
 import { classService } from "@/features/academic/services/classService";
 import { subjectService } from "@/features/academic/services/subjectService";
 import { useAuthStore } from "@/stores/authStore";
 import { Button } from "@/components/ui/button";
-import { Eye, Plus, BookOpen, Loader2 } from "lucide-react";
+import { Eye, Plus, BookOpen, Loader2, Edit2, Lock, Unlock, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { DataTable } from "@/components/table/DataTable";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { formatDate } from "@/utils/date";
+import { toast } from "sonner";
 
 export default function HomeworkListPage() {
   const { userData, currentAcademicYear } = useAuthStore();
   const [homeworks, setHomeworks] = useState<any[]>([]);
+  const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
+  const [subjects, setSubjects] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const [searchTerm, setSearchTerm] = useState("");
+  const [classFilter, setClassFilter] = useState("ALL");
+  const [subjectFilter, setSubjectFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "PUBLISHED" | "CLOSED">("ALL");
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
     if (userData?.madrassaId && currentAcademicYear?.id) {
       Promise.all([
         homeworkService.getHomeworks(userData.madrassaId, currentAcademicYear.id),
-        classService.getClasses(userData.madrassaId, "ALL", undefined, 100),
-        subjectService.getSubjects(userData.madrassaId, "ALL", undefined, 100)
-      ]).then(([hwRes, clsRes, subRes]) => {
-        // Build maps for quick lookup
-        const cMap: Record<string, string> = {};
-        clsRes.classes.forEach(c => { if(c.id) cMap[c.id] = c.name; });
-        
-        const sMap: Record<string, string> = {};
-        subRes.subjects.forEach(s => { if(s.id) sMap[s.id] = s.name; });
-        
-        let rawHomeworks = hwRes.homeworks;
-        if (userData.role === "TEACHER") {
-          const assignedIds = userData.assignedClassIds || [];
-          rawHomeworks = rawHomeworks.filter(h => assignedIds.includes(h.classId));
-        }
+        classService.getClasses(userData.madrassaId, "ALL", undefined, 200),
+        subjectService.getSubjects(userData.madrassaId, "ALL", undefined, 200),
+      ])
+        .then(([hwRes, clsRes, subRes]) => {
+          const cMap: Record<string, string> = {};
+          const clsList: { id: string; name: string }[] = [];
+          clsRes.classes.forEach((c) => {
+            if (c.id) {
+              cMap[c.id] = c.name;
+              if (userData.role !== "TEACHER" || userData.assignedClassIds?.includes(c.id)) {
+                clsList.push({ id: c.id, name: c.name });
+              }
+            }
+          });
 
-        // Map homeworks with class/subject names
-        const enrichedHomeworks = rawHomeworks.map(hw => ({
-          ...hw,
-          className: cMap[hw.classId] || "Unknown Class",
-          subjectName: sMap[hw.subjectId] || "Unknown Subject"
-        }));
-        
-        setHomeworks(enrichedHomeworks);
-        setLoading(false);
-      });
+          const sMap: Record<string, string> = {};
+          const subList: { id: string; name: string }[] = [];
+          subRes.subjects.forEach((s) => {
+            if (s.id) {
+              sMap[s.id] = s.name;
+              subList.push({ id: s.id, name: s.name });
+            }
+          });
+
+          let rawHomeworks = hwRes.homeworks;
+          if (userData.role === "TEACHER") {
+            const assignedIds = userData.assignedClassIds || [];
+            rawHomeworks = rawHomeworks.filter((h) => assignedIds.includes(h.classId));
+          }
+
+          const enrichedHomeworks = rawHomeworks.map((hw) => ({
+            ...hw,
+            className: cMap[hw.classId] || "Unknown Class",
+            subjectName: sMap[hw.subjectId] || "Unknown Subject",
+          }));
+
+          setClasses(clsList);
+          setSubjects(subList);
+          setHomeworks(enrichedHomeworks);
+          setLoading(false);
+        })
+        .catch(() => {
+          toast.error("Failed to load homeworks");
+          setLoading(false);
+        });
     } else if (userData) {
       setLoading(false);
     }
-  }, [userData]);
+  }, [userData, currentAcademicYear?.id]);
+
+  const filteredHomeworks = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return homeworks.filter((hw) => {
+      if (classFilter !== "ALL" && hw.classId !== classFilter) return false;
+      if (subjectFilter !== "ALL" && hw.subjectId !== subjectFilter) return false;
+      if (statusFilter !== "ALL" && hw.status !== statusFilter) return false;
+      if (q) {
+        const matchTitle = (hw.title || "").toLowerCase().includes(q);
+        const matchClass = (hw.className || "").toLowerCase().includes(q);
+        const matchSubject = (hw.subjectName || "").toLowerCase().includes(q);
+        if (!matchTitle && !matchClass && !matchSubject) return false;
+      }
+      return true;
+    });
+  }, [homeworks, searchTerm, classFilter, subjectFilter, statusFilter]);
+
+  const handleToggleStatus = async (hw: any) => {
+    const userId = userData?.id || userData?.uid || "SYSTEM";
+    const nextStatus = hw.status === "CLOSED" ? "PUBLISHED" : "CLOSED";
+    setBusyId(hw.id);
+    try {
+      await homeworkService.updateStatus(hw.id, nextStatus, userId);
+      setHomeworks((prev) =>
+        prev.map((item) => (item.id === hw.id ? { ...item, status: nextStatus } : item))
+      );
+      toast.success(
+        nextStatus === "CLOSED" ? "Homework closed for submissions" : "Homework reopened"
+      );
+    } catch {
+      toast.error("Failed to update status");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleArchive = async (id: string) => {
+    if (!confirm("Are you sure you want to remove this homework from active list?")) return;
+    const userId = userData?.id || userData?.uid || "SYSTEM";
+    setBusyId(id);
+    try {
+      await homeworkService.updateStatus(id, "ARCHIVED", userId);
+      setHomeworks((prev) => prev.filter((h) => h.id !== id));
+      toast.success("Homework archived");
+    } catch {
+      toast.error("Failed to archive homework");
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const columns = [
     {
       header: "Title",
       accessorKey: "title",
-      cell: ({ row }: any) => <div className="font-medium">{row.original.title}</div>
+      cell: ({ row }: any) => (
+        <div className="min-w-[160px]">
+          <div className="font-semibold text-foreground">{row.original.title}</div>
+          <div className="text-xs text-muted-foreground">
+            Assigned: {formatDate(row.original.assignedDate)}
+          </div>
+        </div>
+      ),
     },
     {
       header: "Class",
       accessorKey: "className",
-      cell: ({ row }: any) => <div>{row.original.className}</div>
+      cell: ({ row }: any) => <div>{row.original.className}</div>,
     },
     {
       header: "Subject",
       accessorKey: "subjectName",
-      cell: ({ row }: any) => <div>{row.original.subjectName}</div>
+      cell: ({ row }: any) => <div>{row.original.subjectName}</div>,
+    },
+    {
+      header: "Due Date",
+      accessorKey: "dueDate",
+      cell: ({ row }: any) => formatDate(row.original.dueDate),
     },
     {
       header: "Status",
       accessorKey: "status",
       cell: ({ row }: any) => (
-        <Badge variant={row.original.status === "PUBLISHED" ? "success" : row.original.status === "CLOSED" ? "warning" : "default" as any}>
+        <Badge
+          variant={
+            row.original.status === "PUBLISHED"
+              ? "success"
+              : row.original.status === "CLOSED"
+                ? "warning"
+                : ("default" as any)
+          }
+        >
           {row.original.status}
         </Badge>
-      )
+      ),
     },
     {
-      header: "Due Date",
-      accessorKey: "dueDate",
-      cell: ({ row }: any) => {
-        const d = row.original.dueDate;
-        if (!d) return "-";
-        const dateObj = typeof d.toDate === "function" ? d.toDate() : d.seconds ? new Date(d.seconds * 1000) : new Date(d);
-        return dateObj.toLocaleDateString();
-      }
-    },
-    {
-      header: "Allow Submissions",
-      accessorKey: "allowSubmission",
-      cell: ({ row }: any) => (row.original.allowSubmission ?? true) ? "Yes" : "No"
-    },
-    {
-      header: "Action",
+      header: "Actions",
       id: "actions",
-      cell: ({ row }: any) => (
-        <Button variant="outline" size="sm" asChild>
-          <Link href={`/homework/${row.original.id}`}>
-            <Eye className="mr-2 h-4 w-4" /> View Submissions
-          </Link>
-        </Button>
-      )
-    }
+      cell: ({ row }: any) => {
+        const hw = row.original;
+        const isBusy = busyId === hw.id;
+        return (
+          <div className="flex items-center justify-end gap-1.5">
+            <Button variant="outline" size="sm" asChild className="h-8 text-xs rounded-lg">
+              <Link href={`/homework/${hw.id}`}>
+                <Eye className="mr-1.5 h-3.5 w-3.5" /> Submissions
+              </Link>
+            </Button>
+            <Button variant="outline" size="sm" asChild className="h-8 px-2.5 text-xs rounded-lg" title="Edit Homework">
+              <Link href={`/homework/${hw.id}/edit`}>
+                <Edit2 className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isBusy}
+              onClick={() => handleToggleStatus(hw)}
+              className="h-8 px-2.5 text-xs rounded-lg"
+              title={hw.status === "CLOSED" ? "Reopen Homework" : "Close Submissions"}
+            >
+              {hw.status === "CLOSED" ? (
+                <Unlock className="h-3.5 w-3.5 text-emerald-600" />
+              ) : (
+                <Lock className="h-3.5 w-3.5 text-amber-600" />
+              )}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isBusy}
+              onClick={() => handleArchive(hw.id)}
+              className="h-8 px-2.5 text-xs rounded-lg text-destructive hover:text-destructive"
+              title="Archive Homework"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        );
+      },
+    },
   ];
 
   if (loading) {
@@ -114,7 +237,7 @@ export default function HomeworkListPage() {
   }
 
   return (
-    <div className="space-y-6 pb-12 max-w-7xl mx-auto">
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2 text-foreground">
@@ -125,24 +248,129 @@ export default function HomeworkListPage() {
             Create, manage, and review class homework and student submissions.
           </p>
         </div>
-        <Button asChild className="self-start sm:self-auto font-bold bg-[#ABC270] hover:bg-[#97ad5e] text-[#473C33] rounded-xl shadow-xs min-h-[42px] px-4">
+        <Button
+          asChild
+          className="self-start sm:self-auto font-bold bg-[#ABC270] hover:bg-[#97ad5e] text-[#473C33] rounded-xl shadow-xs min-h-[42px] px-4"
+        >
           <Link href="/homework/new">
             <Plus className="mr-2 h-4 w-4" /> Create Homework
           </Link>
         </Button>
       </div>
 
-      <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-xs">
-        <DataTable
-          columns={columns}
-          data={homeworks}
-          searchKey="title"
-          onDelete={async (id: string) => {
-            const userId = userData?.id || userData?.uid || "SYSTEM";
-            await homeworkService.updateStatus(id, "ARCHIVED", userId);
-            setHomeworks(prev => prev.filter(h => h.id !== id));
-          }}
-        />
+      {/* Filters Bar */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-card p-3.5 rounded-2xl border border-border">
+        <div className="relative">
+          <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+          <Input
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search title, class, subject..."
+            className="pl-9 h-9 rounded-xl text-sm"
+          />
+        </div>
+
+        <Select value={classFilter} onValueChange={setClassFilter}>
+          <SelectTrigger className="h-9 rounded-xl text-sm">
+            <SelectValue placeholder="All Classes" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">All Classes</SelectItem>
+            {classes.map((c) => (
+              <SelectItem key={c.id} value={c.id}>
+                {c.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={subjectFilter} onValueChange={setSubjectFilter}>
+          <SelectTrigger className="h-9 rounded-xl text-sm">
+            <SelectValue placeholder="All Subjects" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">All Subjects</SelectItem>
+            {subjects.map((s) => (
+              <SelectItem key={s.id} value={s.id}>
+                {s.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={statusFilter}
+          onValueChange={(v) => setStatusFilter(v as "ALL" | "PUBLISHED" | "CLOSED")}
+        >
+          <SelectTrigger className="h-9 rounded-xl text-sm">
+            <SelectValue placeholder="Status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">All Active &amp; Closed</SelectItem>
+            <SelectItem value="PUBLISHED">Published Only</SelectItem>
+            <SelectItem value="CLOSED">Closed Only</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Mobile Card List */}
+      <div className="grid grid-cols-1 gap-3 sm:hidden">
+        {filteredHomeworks.length === 0 ? (
+          <div className="p-10 text-center text-sm text-muted-foreground bg-card border rounded-2xl">
+            No homework found matching your filters.
+          </div>
+        ) : (
+          filteredHomeworks.map((hw) => (
+            <div key={hw.id} className="p-4 rounded-2xl border bg-card space-y-3 shadow-2xs">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="font-bold text-base text-foreground leading-snug">{hw.title}</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {hw.className} · {hw.subjectName}
+                  </p>
+                </div>
+                <Badge variant={hw.status === "PUBLISHED" ? "success" : "warning" as any}>
+                  {hw.status}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t border-border/50">
+                <span>Assigned: {formatDate(hw.assignedDate)}</span>
+                <span className="font-semibold text-foreground">Due: {formatDate(hw.dueDate)}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <Button variant="outline" size="sm" asChild className="flex-1 h-8 text-xs rounded-xl">
+                  <Link href={`/homework/${hw.id}`}>
+                    <Eye className="mr-1.5 h-3.5 w-3.5" /> Submissions
+                  </Link>
+                </Button>
+                <Button variant="outline" size="sm" asChild className="h-8 px-3 text-xs rounded-xl">
+                  <Link href={`/homework/${hw.id}/edit`}>
+                    <Edit2 className="mr-1 h-3.5 w-3.5" /> Edit
+                  </Link>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busyId === hw.id}
+                  onClick={() => handleToggleStatus(hw)}
+                  className="h-8 px-2.5 text-xs rounded-xl"
+                >
+                  {hw.status === "CLOSED" ? (
+                    <Unlock className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Lock className="h-3.5 w-3.5 text-amber-600" />
+                  )}
+                </Button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Desktop DataTable */}
+      <div className="hidden sm:block bg-card border border-border rounded-2xl overflow-hidden shadow-xs">
+        <DataTable columns={columns} data={filteredHomeworks} hideActions={true} />
       </div>
     </div>
   );

@@ -296,7 +296,7 @@ export function StartupPopupsManager() {
                         Valid Until
                       </span>
                       <span className="font-bold">
-                        {format(madrassa.subscriptionExpiry.toDate(), "dd MMM yyyy")}
+                        {format(madrassa.subscriptionExpiry.toDate(), "dd/MM/yyyy")}
                       </span>
                     </div>
                   )}
@@ -376,14 +376,14 @@ export function StartupPopupsManager() {
                       <Calendar className="h-3.5 w-3.5 text-[#ABC270]" />
                       Published:{" "}
                       {currentNotice.publishedAt?.toDate
-                        ? format(currentNotice.publishedAt.toDate(), "dd MMM yyyy")
+                        ? format(currentNotice.publishedAt.toDate(), "dd/MM/yyyy")
                         : currentNotice.createdAt?.toDate
-                          ? format(currentNotice.createdAt.toDate(), "dd MMM yyyy")
+                          ? format(currentNotice.createdAt.toDate(), "dd/MM/yyyy")
                           : "Recent"}
                     </span>
                     {currentNotice.expiryDate?.toDate && (
                       <span>
-                        · Valid until {format(currentNotice.expiryDate.toDate(), "dd MMM yyyy")}
+                        · Valid until {format(currentNotice.expiryDate.toDate(), "dd/MM/yyyy")}
                       </span>
                     )}
                   </div>

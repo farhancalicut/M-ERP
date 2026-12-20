@@ -340,7 +340,7 @@ export function MadrassaCalendarClient() {
             )}
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-muted-foreground font-medium">
-            <span>{format(today, "EEEE, MMMM d, yyyy")}</span>
+            <span>{format(today, "EEEE, dd/MM/yyyy")}</span>
             <span className="hidden sm:inline text-border">•</span>
             <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold">
               <MoonStar className="h-3.5 w-3.5" />
@@ -666,7 +666,7 @@ export function MadrassaCalendarClient() {
                   )}
                 </div>
                 <h3 className="text-base sm:text-lg font-bold text-foreground mt-1">
-                  {format(selectedDateObj, "EEEE, MMM d, yyyy")}
+                  {format(selectedDateObj, "EEEE, dd/MM/yyyy")}
                 </h3>
                 <p className="text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 mt-0.5">
                   <MoonStar className="h-3.5 w-3.5" />
@@ -775,8 +775,8 @@ export function MadrassaCalendarClient() {
 
                       {item.endDate > item.startDate && (
                         <p className="text-[11px] font-medium text-muted-foreground">
-                          {format(parseDateKey(item.startDate), "dd MMM yyyy")} –{" "}
-                          {format(parseDateKey(item.endDate), "dd MMM yyyy")}
+                          {format(parseDateKey(item.startDate), "dd/MM/yyyy")} –{" "}
+                          {format(parseDateKey(item.endDate), "dd/MM/yyyy")}
                         </p>
                       )}
 

@@ -24,6 +24,7 @@ import {
   CheckCircle2,
   AlertCircle,
   X,
+  MessageSquareText,
 } from "lucide-react";
 
 interface MarksEntryFormProps {
@@ -37,8 +38,10 @@ interface MarksEntryFormProps {
   onRefresh: () => void;
 }
 
-type ViewMode = "subject" | "grid";
+type ViewMode = "subject" | "grid" | "remarks";
 type FilterMode = "all" | "pending";
+
+const QUICK_REMARKS = ["Excellent", "Very Good", "Good", "Needs Improvement"];
 
 function isEntryFilled(entry?: SubjectMark): boolean {
   if (!entry) return false;
@@ -52,7 +55,8 @@ function isEntryFilled(entry?: SubjectMark): boolean {
 
 function getStudentSubjectStatus(
   entry: SubjectMark | undefined,
-  subject: ExamSubject
+  subject: ExamSubject,
+  includeCE: boolean
 ): { label: string; tone: "pass" | "fail" | "absent" | "pending" } {
   if (!entry) return { label: "Pending", tone: "pending" };
   if (entry.absent) return { label: "Absent", tone: "absent" };
@@ -63,7 +67,11 @@ function getStudentSubjectStatus(
   ) {
     return { label: "Pending", tone: "pending" };
   }
-  if (entry.marksObtained < subject.passMarks) {
+  const ceScore =
+    includeCE && entry.ceMarksObtained !== null && entry.ceMarksObtained !== undefined && !Number.isNaN(entry.ceMarksObtained)
+      ? entry.ceMarksObtained
+      : 0;
+  if (entry.marksObtained + ceScore < subject.passMarks) {
     return { label: "Below Pass", tone: "fail" };
   }
   return { label: "Pass", tone: "pass" };
@@ -108,14 +116,16 @@ export function MarksEntryForm({
     setValue,
     getValues,
     formState: { isDirty },
-  } = useForm<{ marks: Mark["marks"] }>({
+  } = useForm<{ marks: Mark["marks"]; studentRemarks: Record<string, string> }>({
     defaultValues: {
       marks: markDoc.marks,
+      studentRemarks: markDoc.studentRemarks || {},
     },
     shouldUnregister: false,
   });
 
   const marksData = watch("marks");
+  const remarksData = watch("studentRemarks");
 
   const currentSubject = useMemo(
     () =>
@@ -169,13 +179,28 @@ export function MarksEntryForm({
     );
   }
 
-  const handleSaveDraft = async (data: { marks: Mark["marks"] }) => {
+  const handleSaveDraft = async (data: {
+    marks: Mark["marks"];
+    studentRemarks: Record<string, string>;
+  }) => {
     try {
       setIsSubmitting(true);
       if (isPrincipal) {
-        await marksService.updateMarks(exam.id as string, classId, data.marks, uid);
+        await marksService.updateMarks(
+          exam.id as string,
+          classId,
+          data.marks,
+          uid,
+          data.studentRemarks
+        );
       } else {
-        await marksService.saveDraft(exam.id as string, classId, data.marks, uid);
+        await marksService.saveDraft(
+          exam.id as string,
+          classId,
+          data.marks,
+          uid,
+          data.studentRemarks
+        );
       }
       toast.success("Marks draft saved.");
       onRefresh();
@@ -197,7 +222,13 @@ export function MarksEntryForm({
     try {
       setIsSubmitting(true);
       const currentData = getValues();
-      await marksService.submitMarks(exam.id as string, classId, currentData.marks, uid);
+      await marksService.submitMarks(
+        exam.id as string,
+        classId,
+        currentData.marks,
+        uid,
+        currentData.studentRemarks
+      );
       toast.success("Marks submitted successfully.");
       onRefresh();
     } catch (err: unknown) {
@@ -218,7 +249,13 @@ export function MarksEntryForm({
     try {
       setIsSubmitting(true);
       const currentData = getValues();
-      await marksService.submitAndLockMarks(exam.id as string, classId, currentData.marks, uid);
+      await marksService.submitAndLockMarks(
+        exam.id as string,
+        classId,
+        currentData.marks,
+        uid,
+        currentData.studentRemarks
+      );
       toast.success("Marks submitted and locked.");
       onRefresh();
     } catch (err: unknown) {
@@ -347,8 +384,8 @@ export function MarksEntryForm({
           )}
         </div>
 
-        {/* View Mode Toggle: Subject-by-Subject vs All Subjects Grid */}
-        <div className="flex items-center gap-1.5 bg-background p-1 rounded-xl border self-start md:self-auto">
+        {/* View Mode Toggle: Subject-by-Subject, All Subjects Grid, Remarks */}
+        <div className="flex flex-wrap items-center gap-1.5 bg-background p-1 rounded-xl border self-start md:self-auto">
           <Button
             type="button"
             size="sm"
@@ -368,6 +405,16 @@ export function MarksEntryForm({
           >
             <LayoutGrid className="h-3.5 w-3.5" />
             All Subjects
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={viewMode === "remarks" ? "default" : "ghost"}
+            onClick={() => setViewMode("remarks")}
+            className="h-8 px-3 rounded-lg text-xs font-semibold gap-1.5"
+          >
+            <MessageSquareText className="h-3.5 w-3.5" />
+            Remarks
           </Button>
         </div>
       </div>
@@ -510,7 +557,7 @@ export function MarksEntryForm({
               const maxMarks = currentSubject.totalMarks || 100;
               const entry = marksData?.[student.studentId]?.[subName];
               const isAbsent = Boolean(entry?.absent);
-              const status = getStudentSubjectStatus(entry, currentSubject);
+              const status = getStudentSubjectStatus(entry, currentSubject, showCE);
 
               return (
                 <div
@@ -775,6 +822,75 @@ export function MarksEntryForm({
               )}
             </TableBody>
           </Table>
+        </div>
+      )}
+
+      {/* MODE 3: Teacher Remarks per Student (shown on Report Card) */}
+      {viewMode === "remarks" && (
+        <div className="space-y-2.5">
+          {filteredStudents.length === 0 ? (
+            <div className="text-center p-8 border rounded-xl text-muted-foreground text-sm">
+              {students.length === 0 ? "No students found in this class." : "No matching students found."}
+            </div>
+          ) : (
+            filteredStudents.map((student, idx) => {
+              const currentRemark = remarksData?.[student.studentId] || "";
+              return (
+                <div
+                  key={`remark-${student.studentId}`}
+                  className="rounded-xl border p-3.5 sm:p-4 bg-card space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="h-7 w-7 rounded-lg bg-muted text-muted-foreground text-xs font-bold flex items-center justify-center shrink-0">
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm text-foreground break-words">
+                          {student.name}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          ID: {student.admissionNo || student.studentId}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Input
+                      type="text"
+                      disabled={!canEdit}
+                      placeholder="Add teacher's remark for report card (optional)..."
+                      className="h-9 rounded-xl text-sm"
+                      {...register(`studentRemarks.${student.studentId}`)}
+                    />
+                    {canEdit && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {QUICK_REMARKS.map((chip) => (
+                          <button
+                            key={chip}
+                            type="button"
+                            onClick={() =>
+                              setValue(`studentRemarks.${student.studentId}`, chip, {
+                                shouldDirty: true,
+                              })
+                            }
+                            className={`text-[11px] font-medium px-2.5 py-1 rounded-lg border transition-colors ${
+                              currentRemark === chip
+                                ? "bg-primary text-primary-foreground border-primary"
+                                : "bg-muted/40 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
+                            }`}
+                          >
+                            {chip}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
       )}
 

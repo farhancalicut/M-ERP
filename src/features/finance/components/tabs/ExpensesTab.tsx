@@ -98,7 +98,7 @@ export function ExpensesTab() {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={async () => {
-            const data = expenses.map(e => ({ "Date": (e.date as any)?.toDate ? format((e.date as any).toDate(), "dd MMM yyyy") : "-", "Description": e.description, "Amount": e.amount, "Added By": (e as any).addedBy || (e as any).createdBy || "" }));
+            const data = expenses.map(e => ({ "Date": (e.date as any)?.toDate ? format((e.date as any).toDate(), "dd/MM/yyyy") : "-", "Description": e.description, "Amount": e.amount, "Added By": (e as any).addedBy || (e as any).createdBy || "" }));
             await exportUtils.exportToCSV(data, "expenses");
             toast.success("Expenses exported");
           }} disabled={expenses.length === 0}>
@@ -167,7 +167,7 @@ export function ExpensesTab() {
                 expenses.map((expense) => (
                   <TableRow key={expense.id}>
                     <TableCell>
-                      {format(expense.date.toDate(), "dd MMM yyyy, hh:mm a")}
+                      {format(expense.date.toDate(), "dd/MM/yyyy, hh:mm a")}
                     </TableCell>
                     <TableCell>{expense.description}</TableCell>
                     <TableCell className="text-right font-semibold text-destructive">

@@ -288,7 +288,7 @@ export default function MadrassasPage() {
       cell: ({ row }) => {
         const date = row.original.subscriptionExpiry?.toDate();
         return date ? (
-          <span className="text-sm font-medium">{format(date, "dd MMM yyyy")}</span>
+          <span className="text-sm font-medium">{format(date, "dd/MM/yyyy")}</span>
         ) : (
           <span className="text-sm text-muted-foreground">N/A</span>
         );
@@ -555,7 +555,7 @@ export default function MadrassasPage() {
                     <span>
                       Expires:{" "}
                       <strong className="text-foreground">
-                        {expiry ? format(expiry, "dd MMM yyyy") : "N/A"}
+                        {expiry ? format(expiry, "dd/MM/yyyy") : "N/A"}
                       </strong>
                     </span>
                   </div>

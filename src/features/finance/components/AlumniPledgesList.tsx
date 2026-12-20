@@ -111,7 +111,7 @@ export function AlumniPledgesList() {
             {pledges.map((pledge) => (
               <tr key={pledge.id} className="hover:bg-muted/50 transition-colors">
                 <td className="px-4 py-3 whitespace-nowrap">
-                  {pledge.date?.toMillis ? format(pledge.date.toMillis(), 'MMM dd, yyyy') : '-'}
+                  {pledge.date?.toMillis ? format(pledge.date.toMillis(), 'dd/MM/yyyy') : '-'}
                 </td>
                 <td className="px-4 py-3 font-medium">
                   {pledge.alumniName}

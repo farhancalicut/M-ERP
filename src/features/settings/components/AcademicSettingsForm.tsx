@@ -15,6 +15,7 @@ import { Loader2, Plus, CheckCircle2, Trash2, CheckSquare, ArrowRight } from "lu
 import { Timestamp } from "firebase/firestore";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
+import { formatDate } from "@/utils/date";
 
 export function AcademicSettingsForm() {
   const { userData, madrassa } = useAuthStore();
@@ -206,12 +207,8 @@ export function AcademicSettingsForm() {
                   </tr>
                 ) : (
                   years.map((year) => {
-                    const startText = year.startDate && typeof (year.startDate as any).toDate === "function"
-                      ? (year.startDate as any).toDate().toLocaleDateString()
-                      : "";
-                    const endText = year.endDate && typeof (year.endDate as any).toDate === "function"
-                      ? (year.endDate as any).toDate().toLocaleDateString()
-                      : "";
+                    const startText = formatDate(year.startDate, "dd/MM/yyyy", "");
+                    const endText = formatDate(year.endDate, "dd/MM/yyyy", "");
 
                     return (
                       <tr key={year.id} className="border-t">

@@ -209,7 +209,7 @@ export function StudentAcademicRecords({
                 <div key={p.promotion.id || idx} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 border rounded-lg bg-card shadow-sm gap-4">
                   <div>
                     <div className="font-medium text-sm flex items-center gap-2">
-                      <span>Date: {p.promotion.processedAt ? format(p.promotion.processedAt.toDate(), "dd MMM yyyy") : "N/A"}</span>
+                      <span>Date: {p.promotion.processedAt ? format(p.promotion.processedAt.toDate(), "dd/MM/yyyy") : "N/A"}</span>
                       {p.promotion.status === "ROLLED_BACK" && <Badge variant="destructive" className="text-[10px]">Rolled Back</Badge>}
                     </div>
                     <div className="text-xs text-muted-foreground mt-1">

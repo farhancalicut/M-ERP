@@ -256,7 +256,7 @@ export function FeeDashboardClient() {
                 {pendingPayments.map((payment) => (
                   <TableRow key={payment.id}>
                     <TableCell className="font-medium">{payment.paymentNo}</TableCell>
-                    <TableCell>{format(payment.paymentDate.toDate(), "dd MMM yyyy")}</TableCell>
+                    <TableCell>{format(payment.paymentDate.toDate(), "dd/MM/yyyy")}</TableCell>
                     <TableCell>₹{payment.amount}</TableCell>
                     <TableCell>{payment.collectedBy}</TableCell>
                     <TableCell className="text-right">
@@ -314,7 +314,7 @@ export function FeeDashboardClient() {
                 {recentPayments.map((payment: any) => (
                   <TableRow key={payment.id}>
                     <TableCell className="font-medium">{payment.paymentNo}</TableCell>
-                    <TableCell>{format(payment.paymentDate.toDate(), "dd MMM yyyy")}</TableCell>
+                    <TableCell>{format(payment.paymentDate.toDate(), "dd/MM/yyyy")}</TableCell>
                     <TableCell>₹{payment.amount}</TableCell>
                     <TableCell>
                       <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Verified</Badge>

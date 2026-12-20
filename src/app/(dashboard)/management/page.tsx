@@ -121,7 +121,7 @@ export default function ManagementDashboard() {
   const recentTransactions = overview?.recentTransactions || [];
   const upcomingEvents = overview?.upcomingEvents || [];
 
-  const todayGregorian = format(new Date(), "EEEE, MMMM d, yyyy");
+  const todayGregorian = format(new Date(), "EEEE, dd/MM/yyyy");
   const todayHijri = useMemo(() => getHijriDate(new Date()).formatted, []);
 
   const subscriptionAlert = useMemo(() => {
@@ -281,12 +281,12 @@ export default function ManagementDashboard() {
 
           <div onClick={() => router.push("/staff")} className="cursor-pointer">
             <StatCard
-              title="TEACHING STAFF"
+              title="TOTAL STAFF"
               value={loading ? "..." : counters?.totalTeachers ?? 0}
               icon={UserCheck}
               colorTheme="mint"
               trend={{ label: `${counters?.totalSubjects ?? 0} Subjects` }}
-              description="Active faculty members"
+              description="Active teachers & principal"
             />
           </div>
 
@@ -479,7 +479,7 @@ export default function ManagementDashboard() {
                     {recentTransactions.map((tx) => {
                       const isExpense = tx.transactionType === "EXPENSE";
                       const dateLabel = tx.dateMs
-                        ? format(new Date(tx.dateMs), "dd MMM yyyy")
+                        ? format(new Date(tx.dateMs), "dd/MM/yyyy")
                         : "-";
                       return (
                         <div
@@ -693,10 +693,10 @@ export default function ManagementDashboard() {
                   {upcomingEvents.map((ev) => {
                     let dateRange = ev.startDate;
                     try {
-                      const startFmt = format(parseISO(ev.startDate), "MMM d");
+                      const startFmt = format(parseISO(ev.startDate), "dd/MM/yyyy");
                       const endFmt =
                         ev.endDate && ev.endDate !== ev.startDate
-                          ? ` - ${format(parseISO(ev.endDate), "MMM d")}`
+                          ? ` - ${format(parseISO(ev.endDate), "dd/MM/yyyy")}`
                           : "";
                       dateRange = `${startFmt}${endFmt}`;
                     } catch {

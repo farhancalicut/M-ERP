@@ -72,7 +72,7 @@ export function AbsentWhatsAppModal({
 
   const dateText = useMemo(() => {
     try {
-      return format(parseISO(dateStr), "dd MMM yyyy");
+      return format(parseISO(dateStr), "dd/MM/yyyy");
     } catch {
       return dateStr;
     }

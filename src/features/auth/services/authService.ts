@@ -243,6 +243,24 @@ export const authService = {
         throw err;
       }
 
+      // 4.2 Update tenant dashboard staff/alumni counter upon activation
+      if (pendingData.madrassaId) {
+        const activatedRole = pendingData.role;
+        if (activatedRole === "PRINCIPAL" || activatedRole === "TEACHER") {
+          import("@/features/reports/services/dashboardService")
+            .then(({ dashboardService }) =>
+              dashboardService.updateStatCounter(pendingData.madrassaId, "totalTeachers", 1)
+            )
+            .catch(() => {});
+        } else if (activatedRole === "ALUMNI") {
+          import("@/features/reports/services/dashboardService")
+            .then(({ dashboardService }) =>
+              dashboardService.updateStatCounter(pendingData.madrassaId, "totalAlumni", 1)
+            )
+            .catch(() => {});
+        }
+      }
+
       // 4.5 If a baseSalary was provided during staff creation, configure the salary structure now
       if (pendingData.baseSalary !== undefined) {
         try {

@@ -216,7 +216,7 @@ export function RoutineReports() {
             <div className="relative flex items-center justify-center px-2 py-1 min-w-[130px] sm:min-w-[150px] text-center cursor-pointer group">
               <CalendarIcon className="h-4 w-4 mr-1.5 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
               <span className="text-xs sm:text-sm font-medium select-none truncate">
-                {isToday(selectedDate) ? "Today, " : ""}{format(selectedDate, "MMM d, yyyy")}
+                {isToday(selectedDate) ? "Today, " : ""}{format(selectedDate, "dd/MM/yyyy")}
               </span>
               <input 
                 type="date"
@@ -352,7 +352,7 @@ export function RoutineReports() {
         {fetchingReport ? (
           <div className="py-16 text-center text-muted-foreground">
             <Loader2 className="h-6 w-6 animate-spin text-primary mx-auto mb-2" />
-            <p className="text-sm">Updating report for {format(selectedDate, "MMM d, yyyy")}...</p>
+            <p className="text-sm">Updating report for {format(selectedDate, "dd/MM/yyyy")}...</p>
           </div>
         ) : filteredStudents.length === 0 ? (
           <div className="py-16 text-center text-muted-foreground px-4">
@@ -467,7 +467,7 @@ export function RoutineReports() {
               )}
             </div>
             <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-              {selectedLogDetail && format(selectedLogDetail.date, "EEEE, MMMM do, yyyy")}
+              {selectedLogDetail && format(selectedLogDetail.date, "EEEE, dd/MM/yyyy")}
             </DialogDescription>
           </DialogHeader>
 

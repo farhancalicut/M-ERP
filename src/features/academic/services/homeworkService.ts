@@ -1,8 +1,9 @@
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc, query, where, orderBy, limit, startAfter, Timestamp, DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc, query, where, orderBy, limit, startAfter, Timestamp, DocumentData, QueryDocumentSnapshot, arrayUnion, arrayRemove } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
 import { Homework } from "@/types/schema";
 import { HomeworkFormValues } from "../schemas/academicSchemas";
 import { notificationService } from "@/features/notifications/services/notificationService";
+import { formatDate } from "@/utils/date";
 
 const COLLECTION_NAME = "homeworks";
 
@@ -47,7 +48,7 @@ export const homeworkService = {
       madrassaId,
       type: "HOMEWORK",
       title: "New Homework Assigned",
-      message: `${data.title} has been assigned. Due: ${data.dueDate.toLocaleDateString()}.`,
+      message: `${data.title} has been assigned. Due: ${formatDate(data.dueDate)}.`,
       receiverType: "CLASS",
       receiverIds: [data.classId],
       priority: "MEDIUM",
@@ -56,6 +57,41 @@ export const homeworkService = {
     } as any);
 
     return id;
+  },
+
+  createHomeworkForClasses: async (
+    madrassaId: string,
+    academicYearId: string,
+    classIds: string[],
+    data: HomeworkFormValues,
+    userId: string
+  ): Promise<string[]> => {
+    const uniqueClassIds = Array.from(new Set(classIds.filter(Boolean)));
+    const ids: string[] = [];
+    for (const classId of uniqueClassIds) {
+      const id = await homeworkService.createHomeworkWithYear(
+        madrassaId,
+        academicYearId,
+        { ...data, classId },
+        userId
+      );
+      ids.push(id);
+    }
+    return ids;
+  },
+
+  toggleOfflineChecked: async (
+    homeworkId: string,
+    studentId: string,
+    checked: boolean,
+    userId: string
+  ): Promise<void> => {
+    const docRef = doc(db, COLLECTION_NAME, homeworkId);
+    await updateDoc(docRef, {
+      offlineCheckedIds: checked ? arrayUnion(studentId) : arrayRemove(studentId),
+      updatedAt: Timestamp.now(),
+      updatedBy: userId,
+    });
   },
 
   updateHomework: async (id: string, data: HomeworkFormValues, userId: string): Promise<void> => {

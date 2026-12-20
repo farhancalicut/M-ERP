@@ -100,7 +100,7 @@ export function DonationsTab() {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={async () => {
-            const data = donations.map(d => ({ "Date": (d.date as any)?.toDate ? format((d.date as any).toDate(), "dd MMM yyyy") : "-", "Donor": d.donorName || "-", "Type": (d as any).donationType || (d as any).type || "", "Amount": d.amount, "Notes": (d as any).notes || (d as any).remarks || "" }));
+            const data = donations.map(d => ({ "Date": (d.date as any)?.toDate ? format((d.date as any).toDate(), "dd/MM/yyyy") : "-", "Donor": d.donorName || "-", "Type": (d as any).donationType || (d as any).type || "", "Amount": d.amount, "Notes": (d as any).notes || (d as any).remarks || "" }));
             await exportUtils.exportToCSV(data, "donations");
             toast.success("Donations exported");
           }} disabled={donations.length === 0}>
@@ -199,7 +199,7 @@ export function DonationsTab() {
               ) : (
                 donations.map((donation) => (
                   <TableRow key={donation.id}>
-                    <TableCell>{format(donation.date.toDate(), "dd MMM yyyy")}</TableCell>
+                    <TableCell>{format(donation.date.toDate(), "dd/MM/yyyy")}</TableCell>
                     <TableCell>
                       <div className="font-medium">{donation.donorName}</div>
                       {donation.donorContact && <div className="text-xs text-muted-foreground">{donation.donorContact}</div>}

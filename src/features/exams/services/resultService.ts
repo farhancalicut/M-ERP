@@ -60,6 +60,7 @@ export const resultService = {
     let totalMarks = 0;
     let obtainedMarks = 0;
     const failedSubjects: string[] = [];
+    const absentSubjects: string[] = [];
 
     for (const sub of examSubjects) {
       const markEntry = studentMarks[sub.subjectName];
@@ -71,18 +72,23 @@ export const resultService = {
       
       if (!markEntry || markEntry.absent || markEntry.marksObtained === null) {
         // Absent or null marks means 0 obtained, and they fail the subject
+        if (markEntry?.absent) {
+          absentSubjects.push(sub.subjectName);
+        }
         failedSubjects.push(sub.subjectName);
         continue;
       }
 
-      obtainedMarks += markEntry.marksObtained;
-      
+      let subjectObtained = markEntry.marksObtained;
+
       if (includeCE && maxCEMarks !== undefined && maxCEMarks > 0 && markEntry.ceMarksObtained !== undefined && markEntry.ceMarksObtained !== null) {
-        obtainedMarks += markEntry.ceMarksObtained;
+        subjectObtained += markEntry.ceMarksObtained;
       }
 
-      // Subject-level failure detection
-      if (markEntry.marksObtained < sub.passMarks) {
+      obtainedMarks += subjectObtained;
+
+      // Subject-level failure detection (includes CE when enabled)
+      if (subjectObtained < sub.passMarks) {
         failedSubjects.push(sub.subjectName);
       }
     }
@@ -101,6 +107,7 @@ export const resultService = {
       grade,
       gradePoint,
       failedSubjects,
+      ...(absentSubjects.length > 0 ? { absentSubjects } : {}),
       resultStatus: finalIsFail ? "FAIL" : "PASS"
     };
 
@@ -141,12 +148,15 @@ export const resultService = {
       new Set([...(marksDoc.studentIds || []), ...Object.keys(marksDoc.marks || {})])
     );
 
+    const resolvedPassPercentage = gradeSettingsService.resolvePassPercentage(gradeConfig);
+    const mappedConfig = {
+      passPercentage: resolvedPassPercentage,
+      grades: gradeConfig?.grades || []
+    };
+
+    let absentCount = 0;
     for (const studentId of resultStudentIds) {
       const studentMarks = marksDoc.marks[studentId] || {};
-      const mappedConfig = gradeConfig ? {
-        passPercentage: 33,
-        grades: gradeConfig.grades
-      } : { passPercentage: 33, grades: [] };
       const sResult = resultService.calculateStudentResult(
         studentMarks, 
         activeSubjects, 
@@ -155,11 +165,33 @@ export const resultService = {
         examDoc.includeCE,
         examDoc.maxCEMarks
       );
-      studentResults[studentId] = sResult;
+      const remark = marksDoc.studentRemarks?.[studentId]?.trim();
+      studentResults[studentId] = remark ? { ...sResult, remark } : sResult;
 
+      if ((sResult.absentSubjects?.length || 0) > 0) absentCount++;
       if (sResult.resultStatus === "PASS") passCount++;
       else failCount++;
     }
+
+    // Tie-aware merit ranking for PASS students (equal scores share the same rank)
+    const passedEntries = Object.entries(studentResults)
+      .filter(([, r]) => r.resultStatus === "PASS")
+      .sort((a, b) => b[1].obtainedMarks - a[1].obtainedMarks || b[1].percentage - a[1].percentage);
+
+    let prevScore: number | null = null;
+    let currentRank = 0;
+    passedEntries.forEach(([sid, res], idx) => {
+      if (prevScore === null || res.obtainedMarks !== prevScore) {
+        currentRank = idx + 1;
+        prevScore = res.obtainedMarks;
+      }
+      studentResults[sid] = { ...res, rank: currentRank };
+    });
+
+    const docRef = doc(db, COLLECTION, docId as string);
+    const existingSnap = await getDoc(docRef);
+    const existingData = existingSnap.exists() ? (existingSnap.data() as Partial<Result>) : null;
+    const wasPublished = Boolean(existingData?.published);
 
     const newResult: Omit<Result, "id"> = {
       madrassaId: examDoc.madrassaId,
@@ -169,18 +201,19 @@ export const resultService = {
       totalStudents: resultStudentIds.length,
       passCount,
       failCount,
+      absentCount,
       status: "ACTIVE",
-      published: false,
+      published: wasPublished,
+      ...(wasPublished && existingData?.publishedAt ? { publishedAt: existingData.publishedAt } : {}),
       generatedAt: serverTimestamp() as unknown as Timestamp,
       students: studentResults,
-      createdAt: serverTimestamp() as unknown as Timestamp,
-      createdBy: generatedByUserId,
+      createdAt: (existingData?.createdAt as Timestamp) || (serverTimestamp() as unknown as Timestamp),
+      createdBy: existingData?.createdBy || generatedByUserId,
       updatedAt: serverTimestamp() as unknown as Timestamp,
       updatedBy: generatedByUserId
     };
 
     // 5. Write one results document
-    const docRef = doc(db, COLLECTION, docId as string);
     await setDoc(docRef, newResult);
 
     return { id: docId, ...newResult } as Result;

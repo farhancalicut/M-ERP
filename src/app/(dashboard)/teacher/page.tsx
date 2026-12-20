@@ -112,7 +112,7 @@ export default function TeacherDashboard() {
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground font-medium">
-              {format(new Date(), "EEEE, MMMM d, yyyy")} • Manage attendance, fees & routines
+              {format(new Date(), "EEEE, dd/MM/yyyy")} • Manage attendance, fees & routines
             </p>
           </div>
           <Button
@@ -139,7 +139,31 @@ export default function TeacherDashboard() {
             </div>
             <div>
               <p className="text-2xl sm:text-3xl font-extrabold text-foreground">{loading ? "..." : totalClasses}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Assigned to you</p>
+              {loading ? (
+                <p className="text-xs text-muted-foreground mt-0.5">Loading classes...</p>
+              ) : classes.length === 0 ? (
+                <p className="text-xs text-muted-foreground mt-0.5">No classes assigned</p>
+              ) : (
+                <div className="flex flex-wrap gap-1 mt-1.5" title={classes.map((c) => c.name).join(", ")}>
+                  {classes.slice(0, 3).map((cls) => (
+                    <Badge
+                      key={cls.id}
+                      variant="secondary"
+                      className="text-[11px] font-semibold px-2 py-0 bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border-0 max-w-full truncate"
+                    >
+                      {cls.name}
+                    </Badge>
+                  ))}
+                  {classes.length > 3 && (
+                    <Badge
+                      variant="outline"
+                      className="text-[11px] font-semibold px-1.5 py-0 text-muted-foreground"
+                    >
+                      +{classes.length - 3} more
+                    </Badge>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

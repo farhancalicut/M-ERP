@@ -1,3 +1,5 @@
+import { toSafeCloudinaryFilename, validatePdfMagicHeader } from "./fileUtils";
+
 export const uploadToCloudinary = async (file: Blob | File): Promise<string> => {
   const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
   const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
@@ -35,11 +37,21 @@ export const uploadAttachmentToCloudinary = async (
   const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
   if (!cloudName) throw new Error("Cloudinary not configured");
 
+  const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+
+  if (isPdf) {
+    const validPdf = await validatePdfMagicHeader(file);
+    if (!validPdf) {
+      throw new Error("The selected file does not appear to be a valid PDF document.");
+    }
+  }
+
   const formData = new FormData();
-  formData.append("file", file);
+  const safeName = toSafeCloudinaryFilename(file.name);
+  const uploadFilename = isPdf && !safeName.toLowerCase().endsWith(".pdf") ? `${safeName}.pdf` : safeName;
+  formData.append("file", file, uploadFilename);
   formData.append("upload_preset", process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || "");
 
-  const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
   const resourceEndpoint = isPdf ? "raw" : "auto";
 
   const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/${resourceEndpoint}/upload`, {
@@ -52,10 +64,7 @@ export const uploadAttachmentToCloudinary = async (
     throw new Error(data.error?.message || "Upload failed");
   }
 
-  let finalUrl: string = data.secure_url;
-  if (isPdf && finalUrl.includes("/image/upload/")) {
-    finalUrl = finalUrl.replace("/image/upload/", "/image/upload/fl_attachment/");
-  }
+  const finalUrl: string = data.secure_url;
 
   return {
     fileName: file.name,

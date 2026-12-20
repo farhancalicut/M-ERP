@@ -240,7 +240,7 @@ export default function PromotionSelectionPage() {
                       {promotions.map(p => {
                         const fromCls = classes.find(c => c.id === p.fromClassId)?.name || "Unknown Class";
                         const toCls = p.toClassId ? classes.find(c => c.id === p.toClassId)?.name || "Unknown Class" : "None";
-                        const dateStr = (p.processedAt as any)?.toDate ? format((p.processedAt as any).toDate(), "dd MMM yyyy, hh:mm a") : "-";
+                        const dateStr = (p.processedAt as any)?.toDate ? format((p.processedAt as any).toDate(), "dd/MM/yyyy, hh:mm a") : "-";
                         
                         return (
                           <TableRow key={p.id}>

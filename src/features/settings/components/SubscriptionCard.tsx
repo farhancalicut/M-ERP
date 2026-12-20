@@ -94,7 +94,7 @@ export function SubscriptionCard() {
               <CalendarDays className="w-3.5 h-3.5" /> Valid Until
             </p>
             <p className="text-xl font-bold mt-1">
-              {expiryDate ? format(expiryDate, "dd MMM yyyy") : "N/A"}
+              {expiryDate ? format(expiryDate, "dd/MM/yyyy") : "N/A"}
             </p>
           </div>
         </div>

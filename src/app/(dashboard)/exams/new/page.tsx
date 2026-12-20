@@ -9,7 +9,7 @@ import { ExamForm, ExamFormValues } from "@/features/exams/components/ExamForm";
 import { examService } from "@/features/exams/services/examService";
 import { classService } from "@/features/academic/services/classService";
 import { useAuthStore } from "@/stores/authStore";
-import { Class, Exam, ExamSubject } from "@/types/schema";
+import { Class, Exam, Subject } from "@/types/schema";
 import { toast } from "sonner";
 import { parseISO } from "date-fns";
 import { Timestamp } from "firebase/firestore";
@@ -22,6 +22,7 @@ export default function NewExamPage() {
   const yearId = searchParams.get("yearId") || currentAcademicYear?.id;
   
   const [classes, setClasses] = useState<Class[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -34,10 +35,14 @@ export default function NewExamPage() {
     const loadFormData = async () => {
       try {
         setLoading(true);
-        const clsRes = await classService.getClasses(userData.madrassaId, "ALL", undefined, 100);
+        const [clsRes, subRes] = await Promise.all([
+          classService.getClasses(userData.madrassaId, "ALL", undefined, 200),
+          subjectService.getSubjects(userData.madrassaId, "ACTIVE", undefined, 200),
+        ]);
         setClasses(clsRes.classes);
+        setSubjects(subRes.subjects);
       } catch (error: unknown) {
-        toast.error("Failed to load classes");
+        toast.error("Failed to load classes and subjects");
         console.error(error);
       } finally {
         setLoading(false);
@@ -51,24 +56,11 @@ export default function NewExamPage() {
     try {
       setIsSubmitting(true);
 
-      // Auto-populate classSubjects based on Master Subjects
-      const { subjects: masterSubjects } = await subjectService.getSubjects(userData.madrassaId, "ACTIVE", undefined, 200);
-      const classSubjects: Record<string, ExamSubject[]> = {};
-      
-      data.classIds.forEach(classId => {
-        const applicable = masterSubjects.filter(sub => sub.classIds.includes(classId));
-        classSubjects[classId] = applicable.map(sub => ({
-          subjectName: sub.name,
-          totalMarks: sub.defaultTotalMarks || 100,
-          passMarks: sub.defaultPassMarks || 40
-        }));
-      });
-
       const examData: Omit<Exam, "id" | "createdAt" | "updatedAt" | "createdBy" | "updatedBy"> = {
         madrassaId: userData.madrassaId,
         academicYearId: yearId,
         name: data.name,
-        examType: data.examType as any,
+        examType: data.examType,
         startDate: Timestamp.fromDate(parseISO(data.startDate)),
         endDate: Timestamp.fromDate(parseISO(data.endDate)),
         status: data.status,
@@ -76,7 +68,7 @@ export default function NewExamPage() {
         includeCE: data.includeCE,
         maxCEMarks: data.maxCEMarks,
         subjects: [], // Legacy array kept empty
-        classSubjects
+        classSubjects: data.classSubjects
       };
 
       const uid = userData.uid || (userData as any).id || "SYSTEM";
@@ -138,6 +130,7 @@ export default function NewExamPage() {
         ) : (
           <ExamForm 
             classes={classes} 
+            subjects={subjects}
             onSubmit={handleSubmit} 
             isSubmitting={isSubmitting} 
           />

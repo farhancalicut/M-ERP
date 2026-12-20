@@ -163,7 +163,7 @@ export function AuditLogTable() {
                 logs.map((log) => (
                   <TableRow key={log.id}>
                     <TableCell className="whitespace-nowrap">
-                      {log.createdAt ? format(log.createdAt.toDate(), 'dd MMM yyyy, HH:mm') : '-'}
+                      {log.createdAt ? format(log.createdAt.toDate(), 'dd/MM/yyyy, HH:mm') : '-'}
                     </TableCell>
                     <TableCell>{log.userName}</TableCell>
                     <TableCell>

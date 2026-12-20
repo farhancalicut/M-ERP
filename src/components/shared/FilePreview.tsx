@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { File, FileText, Image as ImageIcon, X, Download, Eye } from "lucide-react";
+import { File, FileText, X, Download, Eye, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AttachmentData } from "./FileUpload";
 import { FilePreviewModal, getFileTypeInfo, formatFileSize } from "./FilePreviewModal";
+import { downloadFileSafely, getPreviewableFileUrl } from "@/lib/fileUtils";
+import { toast } from "sonner";
 
 interface FilePreviewProps {
   attachment: AttachmentData;
@@ -14,7 +16,25 @@ interface FilePreviewProps {
 
 export function FilePreview({ attachment, onRemove, showDownload = true }: FilePreviewProps) {
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const typeInfo = getFileTypeInfo(attachment);
+  const previewUrl = getPreviewableFileUrl(attachment.fileUrl);
+
+  const handleDownload = async () => {
+    setDownloading(true);
+    try {
+      const res = await downloadFileSafely({
+        fileUrl: attachment.fileUrl,
+        fileName: attachment.fileName,
+        fileType: attachment.fileType,
+      });
+      if (!res.ok) {
+        toast.error(res.error || "Failed to download file.");
+      }
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
     <>
@@ -27,7 +47,7 @@ export function FilePreview({ attachment, onRemove, showDownload = true }: FileP
           <div className="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded bg-muted text-muted-foreground group-hover:scale-105 transition-transform overflow-hidden">
             {typeInfo.isImage ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={attachment.fileUrl} alt={attachment.fileName} className="w-full h-full object-cover rounded" />
+              <img src={previewUrl} alt={attachment.fileName} className="w-full h-full object-cover rounded" />
             ) : typeInfo.isPDF ? (
               <FileText className="w-5 h-5 text-red-500" />
             ) : (
@@ -57,10 +77,20 @@ export function FilePreview({ attachment, onRemove, showDownload = true }: FileP
           </Button>
 
           {showDownload && (
-            <Button variant="ghost" size="icon" className="h-8 w-8" asChild title="Download file">
-              <a href={attachment.fileUrl} target="_blank" rel="noopener noreferrer" download={attachment.fileName}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              type="button"
+              onClick={handleDownload}
+              disabled={downloading}
+              title="Download file"
+            >
+              {downloading ? (
+                <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+              ) : (
                 <Download className="w-4 h-4 text-muted-foreground hover:text-foreground" />
-              </a>
+              )}
             </Button>
           )}
 

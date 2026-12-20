@@ -74,7 +74,7 @@ export async function generateReceiptPdf(
       txType === "EXPENSE" ? "EXPENSE VOUCHER" : txType === "DONATION" ? "DONATION RECEIPT" : "FEE RECEIPT";
 
     const payDate = payment.paymentDate?.toDate
-      ? format(payment.paymentDate.toDate(), "dd MMMM yyyy")
+      ? format(payment.paymentDate.toDate(), "dd/MM/yyyy")
       : "-";
 
     const receiptNo = payment.receiptNo || payment.paymentNo || payment.id || "RCT-000000";
@@ -323,7 +323,7 @@ export function ReceiptModal({ payment, studentName, parentMobile, onClose }: Re
     txType === "EXPENSE" ? "Expense Record" : txType === "DONATION" ? "Donation Receipt" : "Fee Receipt";
 
   const payDate = currentPayment.paymentDate?.toDate
-    ? format(currentPayment.paymentDate.toDate(), "dd MMMM yyyy")
+    ? format(currentPayment.paymentDate.toDate(), "dd/MM/yyyy")
     : "-";
 
   const institutionName = madrassa?.name || "Institution";

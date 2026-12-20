@@ -128,7 +128,7 @@ export default function PrincipalDashboard() {
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground font-medium">
-              {format(new Date(), "EEEE, MMMM d, yyyy")} • Overview of school operations
+              {format(new Date(), "EEEE, dd/MM/yyyy")} • Overview of school operations
             </p>
           </div>
           <Button
@@ -153,11 +153,11 @@ export default function PrincipalDashboard() {
             trend={{ label: "Active Enrolled" }}
           />
           <StatCard
-            title="TOTAL TEACHERS"
+            title="TOTAL STAFF"
             value={loading ? "..." : stats?.totalTeachers || 0}
             icon={UserCheck}
             colorTheme="mint"
-            trend={{ label: "Active Staff" }}
+            trend={{ label: "Teachers & Principal" }}
           />
           <StatCard
             title="REGISTERED PARENTS"
@@ -330,8 +330,15 @@ export default function PrincipalDashboard() {
                     >
                       <div className="flex justify-between items-start mb-4">
                         <div>
-                          <div className="flex items-center gap-2 mb-1">
+                          <div className="flex items-center flex-wrap gap-2 mb-1">
                             <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">{cls.name}</h3>
+                            {(userData?.assignedClassIds?.includes(cls.id!) ||
+                              (!!userData?.uid && cls.classTeacherId === userData.uid) ||
+                              (!!userData?.id && cls.classTeacherId === userData.id)) && (
+                              <Badge variant="secondary" className="text-[10px] font-semibold bg-primary/10 text-primary border-primary/20">
+                                My Class
+                              </Badge>
+                            )}
                           </div>
                           <p className="text-xs text-muted-foreground flex items-center gap-1">
                             <Users className="w-3 h-3" /> {metrics.totalStudents} Students Enrolled
@@ -372,17 +379,23 @@ export default function PrincipalDashboard() {
                         </div>
                       </div>
 
-                      <div className="mt-auto grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                        <Button variant="outline" size="sm" asChild className="h-8 text-xs bg-white dark:bg-slate-950 hover:bg-slate-50">
+                      <div className="mt-auto grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <Button variant="outline" size="sm" asChild className="h-8 px-2 text-xs bg-white dark:bg-slate-950 hover:bg-slate-50">
                           <Link href={`/attendance/${cls.id}?date=${format(new Date(), "yyyy-MM-dd")}`}>
-                            <CheckSquare className="w-3.5 h-3.5 mr-1" />
-                            Attendance
+                            <CheckSquare className="w-3.5 h-3.5 mr-1 shrink-0" />
+                            <span className="truncate">Attendance</span>
                           </Link>
                         </Button>
-                        <Button variant="secondary" size="sm" asChild className="h-8 text-xs bg-teal-50 hover:bg-teal-100 text-teal-700 dark:bg-teal-950 dark:hover:bg-teal-900 dark:text-teal-300">
+                        <Button variant="secondary" size="sm" asChild className="h-8 px-2 text-xs bg-primary/10 hover:bg-primary/20 text-primary">
+                          <Link href="/homework">
+                            <BookOpen className="w-3.5 h-3.5 mr-1 shrink-0" />
+                            <span className="truncate">Homework</span>
+                          </Link>
+                        </Button>
+                        <Button variant="secondary" size="sm" asChild className="h-8 px-2 text-xs bg-teal-50 hover:bg-teal-100 text-teal-700 dark:bg-teal-950 dark:hover:bg-teal-900 dark:text-teal-300">
                           <Link href="/routines">
-                            <Calendar className="w-3.5 h-3.5 mr-1" />
-                            Routines
+                            <Calendar className="w-3.5 h-3.5 mr-1 shrink-0" />
+                            <span className="truncate">Routines</span>
                           </Link>
                         </Button>
                       </div>

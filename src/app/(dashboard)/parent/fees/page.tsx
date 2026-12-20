@@ -269,7 +269,7 @@ function ParentFeesDashboardContent() {
                             </Badge>
                           </div>
                           <p className="text-xs text-muted-foreground font-medium">
-                            {p.createdAt?.toMillis ? format(new Date(p.createdAt.toMillis()), "dd MMM yyyy") : "—"} · {p.paymentMethod} · #{p.paymentNo || p.receiptNo || p.id}
+                            {p.createdAt?.toMillis ? format(new Date(p.createdAt.toMillis()), "dd/MM/yyyy") : "—"} · {p.paymentMethod} · #{p.paymentNo || p.receiptNo || p.id}
                           </p>
                         </div>
                         <div className="flex items-center gap-2 self-end sm:self-auto">

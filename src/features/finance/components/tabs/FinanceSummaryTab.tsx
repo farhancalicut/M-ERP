@@ -258,7 +258,7 @@ export function FinanceSummaryTab() {
                   {recentPayments.map(p => (
                     <tr key={p.id} className="border-b hover:bg-muted/20">
                       <td className="p-3 font-mono text-xs text-muted-foreground">{p.paymentNo}</td>
-                      <td className="p-3">{p.paymentDate?.toDate ? format(p.paymentDate.toDate(), "dd MMM yyyy") : "-"}</td>
+                      <td className="p-3">{p.paymentDate?.toDate ? format(p.paymentDate.toDate(), "dd/MM/yyyy") : "-"}</td>
                       <td className="p-3 text-muted-foreground">{p.paymentMethod?.replace("_", " ")}</td>
                       <td className="p-3 text-right font-semibold text-green-700 dark:text-green-400">Rs.{p.amount.toLocaleString("en-IN")}</td>
                     </tr>

@@ -138,7 +138,7 @@ export default function StaffDetailsPage({ params }: { params: { id: string } })
             <div>
               <p className="text-sm text-muted-foreground">Joining Date</p>
               <p className="font-medium mt-1">
-                {staff.joiningDate ? format(staff.joiningDate.toDate(), "PP") : "Not set"}
+                {staff.joiningDate ? format(staff.joiningDate.toDate(), "dd/MM/yyyy") : "Not set"}
               </p>
             </div>
             <div>

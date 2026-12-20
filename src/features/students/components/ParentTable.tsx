@@ -42,6 +42,7 @@ import {
 
 interface GetParentColumnsOptions {
   studentMap: Record<string, Student>;
+  classMap: Record<string, string>;
   credMap: Record<string, ParentCredentialSummary>;
   madrassaName?: string | undefined;
   revealedTempPasswords: Record<string, string>;
@@ -52,8 +53,20 @@ interface GetParentColumnsOptions {
   onDelete?: ((id: string) => void) | undefined;
 }
 
+function formatStudentWithClass(
+  student: Student | undefined,
+  fallbackId: string,
+  classMap: Record<string, string>
+): string {
+  const name = student?.name || fallbackId || "Student";
+  const clsName =
+    student?.className || (student?.classId ? classMap[student.classId] : undefined);
+  return clsName ? `${name} (${clsName})` : name;
+}
+
 export const getParentColumns = ({
   studentMap,
+  classMap,
   credMap,
   madrassaName,
   revealedTempPasswords,
@@ -227,16 +240,19 @@ export const getParentColumns = ({
     header: "Children",
     cell: ({ row }) => {
       const studentIds = row.original.studentIds || [];
+      if (studentIds.length === 0) {
+        return <span className="text-xs text-muted-foreground">—</span>;
+      }
       return (
         <div className="flex flex-wrap gap-1.5">
           {studentIds.map((id) => {
-            const studentName = studentMap[id]?.name || "Student";
+            const label = formatStudentWithClass(studentMap[id], id, classMap);
             return (
               <Badge
                 key={id}
                 className="bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border-0 text-xs font-semibold px-2 py-0.5 rounded-lg"
               >
-                {studentName}
+                {label}
               </Badge>
             );
           })}
@@ -297,11 +313,13 @@ export const getParentColumns = ({
 export function ParentTable({
   data,
   students = [],
+  classMap = {},
   credMap = {},
   onDelete,
 }: {
   data: Parent[];
   students?: Student[];
+  classMap?: Record<string, string>;
   credMap?: Record<string, ParentCredentialSummary>;
   onDelete?: (id: string) => void;
 }) {
@@ -351,6 +369,7 @@ export function ParentTable({
     () =>
       getParentColumns({
         studentMap,
+        classMap,
         credMap,
         madrassaName: madrassa?.name,
         revealedTempPasswords,
@@ -361,19 +380,25 @@ export function ParentTable({
         onDelete,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [studentMap, credMap, madrassa?.name, revealedTempPasswords, copiedKey, busyRowId, onDelete]
+    [studentMap, classMap, credMap, madrassa?.name, revealedTempPasswords, copiedKey, busyRowId, onDelete]
   );
 
+  const formatChildrenList = (p: Parent) =>
+    (p.studentIds || [])
+      .map((id) => formatStudentWithClass(studentMap[id], id, classMap))
+      .join(", ") || "-";
+
   const exportData = useMemo(() => {
-    return data.map((p) => ({
-      "Father's Name": p.fatherName || "-",
-      "Mother's Name": p.motherName || "-",
-      "Login ID / Email": credMap[p.parentId]?.loginId || p.email || "-",
-      Mobile: p.mobile || "-",
-      Children: (p.studentIds || []).map((id) => studentMap[id]?.name || id).join(", ") || "-",
-      Status: p.status || "ACTIVE",
+    return data.map((p, index) => ({
+      "Si No": index + 1,
+      "Father Name": p.fatherName || "-",
+      "Mother Name": p.motherName || "-",
+      "Students (with Class)": formatChildrenList(p),
+      "Phone Number": p.mobile || "-",
+      Address: p.address || "-",
     }));
-  }, [data, studentMap, credMap]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, studentMap, classMap]);
 
   const handleDownloadPdf = async (rows: Parent[]) => {
     if (!rows || rows.length === 0) {
@@ -381,29 +406,21 @@ export function ParentTable({
       return;
     }
     try {
-      const pdfColumns: PdfColumn<Parent>[] = [
-        { header: "Father's Name", dataKey: "fatherName", formatValue: (p) => p.fatherName || "-" },
+      const numberedRows = rows.map((p, index) => ({ ...p, __siNo: index + 1 }));
+      const pdfColumns: PdfColumn<Parent & { __siNo: number }>[] = [
+        { header: "Si No", dataKey: "__siNo", align: "center", cellWidth: 14, formatValue: (p) => String(p.__siNo) },
+        { header: "Father Name", dataKey: "fatherName", formatValue: (p) => p.fatherName || "-" },
+        { header: "Mother Name", dataKey: "motherName", formatValue: (p) => p.motherName || "-" },
         {
-          header: "Login ID",
-          dataKey: "email",
-          formatValue: (p) => credMap[p.parentId]?.loginId || p.email || "-",
-        },
-        { header: "Mobile", dataKey: "mobile", formatValue: (p) => p.mobile || "-" },
-        {
-          header: "Children",
+          header: "Students (with Class)",
           dataKey: "studentIds",
-          formatValue: (p) =>
-            (p.studentIds || []).map((id) => studentMap[id]?.name || id).join(", ") || "-",
+          formatValue: (p) => formatChildrenList(p),
         },
-        {
-          header: "Status",
-          dataKey: "status",
-          align: "center",
-          formatValue: (p) => p.status || "ACTIVE",
-        },
+        { header: "Phone Number", dataKey: "mobile", formatValue: (p) => p.mobile || "-" },
+        { header: "Address", dataKey: "address", formatValue: (p) => p.address || "-" },
       ];
       const saved = await exportService.exportToPdf(
-        rows,
+        numberedRows,
         pdfColumns,
         "Parents & Guardians Directory",
         "Parents_Directory",
@@ -412,6 +429,7 @@ export function ParentTable({
           madrassa: madrassa || undefined,
           academicYearName: currentAcademicYear?.name,
           generatedBy: userData?.displayName,
+          orientation: "landscape",
         }
       );
       toast.success(`Downloaded ${saved}`);
@@ -623,7 +641,7 @@ export function ParentTable({
                           key={id}
                           className="bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border-0 text-[11px] font-semibold px-2 py-0.5 rounded-lg"
                         >
-                          {studentMap[id]?.name || "Student"}
+                          {formatStudentWithClass(studentMap[id], id, classMap)}
                         </Badge>
                       ))
                     )}

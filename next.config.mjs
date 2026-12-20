@@ -21,17 +21,20 @@ const withPWA = withPWAInit({
         urlPattern: ({ url }) =>
           /(^|\.)(firestore|identitytoolkit|securetoken|firebaseinstallations|firebase)\.googleapis\.com$/i.test(
             url.hostname
-          ) || /(^|\.)firebaseio\.com$/i.test(url.hostname),
+          ) ||
+          /(^|\.)firebaseio\.com$/i.test(url.hostname) ||
+          /(^|\.)cloudinary\.com$/i.test(url.hostname),
         handler: "NetworkOnly",
       },
-      // Override next-pwa's default cross-origin rule so Firebase is excluded at runtime too
+      // Override next-pwa's default cross-origin rule so Firebase & Cloudinary are excluded at runtime too
       {
         urlPattern: ({ sameOrigin, url }) =>
           !sameOrigin &&
           !/(^|\.)(firestore|identitytoolkit|securetoken|firebaseinstallations|firebase)\.googleapis\.com$/i.test(
             url.hostname
           ) &&
-          !/(^|\.)firebaseio\.com$/i.test(url.hostname),
+          !/(^|\.)firebaseio\.com$/i.test(url.hostname) &&
+          !/(^|\.)cloudinary\.com$/i.test(url.hostname),
         handler: "NetworkFirst",
         options: {
           cacheName: "cross-origin",

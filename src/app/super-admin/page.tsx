@@ -121,7 +121,7 @@ export default function SuperAdminDashboard() {
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground font-medium">
-            Welcome back, <span className="font-semibold text-[#473C33] dark:text-[#F5F3EF]">{userData?.displayName || 'Admin'}</span> • {format(new Date(), 'EEEE, MMMM d, yyyy')}
+            Welcome back, <span className="font-semibold text-[#473C33] dark:text-[#F5F3EF]">{userData?.displayName || 'Admin'}</span> • {format(new Date(), 'EEEE, dd/MM/yyyy')}
           </p>
         </div>
         <Button asChild size="sm" className="gap-1.5 shrink-0 bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] font-semibold rounded-lg h-8 px-3 text-xs shadow-xs self-stretch sm:self-auto justify-center">
@@ -388,7 +388,7 @@ export default function SuperAdminDashboard() {
                         {expiry ? (
                           <div>
                             <p className={cn("text-sm font-medium", expiry < new Date() ? "text-red-600 dark:text-red-400" : "text-slate-700 dark:text-slate-300")}>
-                              {format(expiry, 'dd MMM yyyy')}
+                              {format(expiry, 'dd/MM/yyyy')}
                             </p>
                             <p className="text-xs text-slate-400 mt-0.5">
                               {expiry < new Date() ? "Expired " : ""}{formatDistanceToNow(expiry, { addSuffix: true })}
@@ -450,7 +450,7 @@ export default function SuperAdminDashboard() {
                       <div>
                         <p className="font-bold text-[#473C33] dark:text-[#F5F3EF] text-sm">{m.name}</p>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                          {m.subscriptionPlan} · Expires {m.subscriptionExpiry ? format(m.subscriptionExpiry.toDate(), 'PP') : 'N/A'}
+                          {m.subscriptionPlan} · Expires {m.subscriptionExpiry ? format(m.subscriptionExpiry.toDate(), 'dd/MM/yyyy') : 'N/A'}
                         </p>
                       </div>
                     </div>

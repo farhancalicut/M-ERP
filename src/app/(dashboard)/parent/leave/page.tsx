@@ -35,8 +35,8 @@ function StatusBadge({ status }: { status: string }) {
 function formatDateRange(from: any, to: any) {
   const f = from?.toDate ? from.toDate() : new Date(from);
   const t = to?.toDate ? to.toDate() : new Date(to);
-  if (format(f, "yyyy-MM-dd") === format(t, "yyyy-MM-dd")) return format(f, "dd MMM yyyy");
-  return `${format(f, "dd MMM")} – ${format(t, "dd MMM yyyy")}`;
+  if (format(f, "yyyy-MM-dd") === format(t, "yyyy-MM-dd")) return format(f, "dd/MM/yyyy");
+  return `${format(f, "dd/MM/yyyy")} – ${format(t, "dd/MM/yyyy")}`;
 }
 
 export default function ParentLeavePage() {
