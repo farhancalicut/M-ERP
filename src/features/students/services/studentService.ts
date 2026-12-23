@@ -13,7 +13,9 @@ import {
   serverTimestamp,
   QueryDocumentSnapshot,
   documentId,
-  runTransaction
+  runTransaction,
+  arrayRemove,
+  arrayUnion
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
 import { Student } from "../types";
@@ -88,7 +90,7 @@ export const studentService = {
               admissionNo: data.admissionNo || data.studentId || d.id,
             } as unknown as Student;
           })
-          .filter((s) => s.madrassaId === madrassaId);
+          .filter((s) => s.madrassaId === madrassaId && s.status !== "DELETED");
       } catch (err) {
         // Fallback to parallel individual getDoc if rule restrictions prevent 'in'
         const individual = await Promise.all(
@@ -97,7 +99,7 @@ export const studentService = {
             const docSnap = await getDoc(docRef);
             if (docSnap.exists()) {
               const data = docSnap.data();
-              if (data.madrassaId === madrassaId) {
+              if (data.madrassaId === madrassaId && data.status !== "DELETED") {
                 return {
                   ...data,
                   id: docSnap.id,
@@ -226,7 +228,10 @@ export const studentService = {
           }
           if (parentDoc && parentDoc.exists() && parentDoc.data().madrassaId === madrassaId) {
             const pCount = parentDoc.data().studentCount || 0;
-            transaction.update(parentDoc.ref, { studentCount: Math.max(0, pCount - 1) });
+            transaction.update(parentDoc.ref, {
+              studentCount: Math.max(0, pCount - 1),
+              ...(status === "DELETED" ? { studentIds: arrayRemove(studentId) } : {}),
+            });
           }
         } else if (!wasActive && isNowActive) {
           statChange = 1;
@@ -237,7 +242,10 @@ export const studentService = {
           }
           if (parentDoc && parentDoc.exists() && parentDoc.data().madrassaId === madrassaId) {
             const pCount = parentDoc.data().studentCount || 0;
-            transaction.update(parentDoc.ref, { studentCount: pCount + 1 });
+            transaction.update(parentDoc.ref, {
+              studentCount: pCount + 1,
+              studentIds: arrayUnion(studentId),
+            });
           }
         }
       });
@@ -293,6 +301,11 @@ export const studentService = {
             const pCount = parentSnap.data().studentCount || 0;
             await updateDoc(parentRef, {
               studentCount: Math.max(0, pCount + statChange),
+              ...(status === "DELETED"
+                ? { studentIds: arrayRemove(studentId) }
+                : status === "ACTIVE"
+                  ? { studentIds: arrayUnion(studentId) }
+                  : {}),
             });
           }
         } catch {
@@ -313,7 +326,7 @@ export const studentService = {
     madrassaId: string,
     filters: {
       admissionNo?: string;
-      nameSearch?: string; // Expect lowercase input for prefix search
+      nameSearch?: string; // Expect lowercase or mixed-case query for substring search
       classId?: string;
       status?: StudentStatus;
       gender?: string;
@@ -321,7 +334,11 @@ export const studentService = {
     pageSize: number = 200,
     lastDoc?: QueryDocumentSnapshot | null
   ): Promise<{ students: Student[]; lastDoc: QueryDocumentSnapshot | null; hasMore: boolean }> => {
-    
+    const trimmedName = filters.nameSearch?.trim().toLowerCase() || "";
+    const trimmedAdm = filters.admissionNo?.trim().toLowerCase() || "";
+    const isTextSearch = Boolean(trimmedName || trimmedAdm);
+    const effectiveLimit = isTextSearch ? Math.max(pageSize, 1000) : pageSize;
+
     const constraints: QueryConstraint[] = [
       where("madrassaId", "==", madrassaId)
     ];
@@ -329,30 +346,23 @@ export const studentService = {
     if (filters.status) constraints.push(where("status", "==", filters.status));
     if (filters.classId) constraints.push(where("classId", "==", filters.classId));
     if (filters.gender) constraints.push(where("gender", "==", filters.gender));
-    if (filters.admissionNo) constraints.push(where("admissionNo", "==", filters.admissionNo));
 
-    if (filters.nameSearch) {
-      constraints.push(where("nameSearch", ">=", filters.nameSearch.toLowerCase()));
-      constraints.push(where("nameSearch", "<=", filters.nameSearch.toLowerCase() + '\uf8ff'));
-      constraints.push(orderBy("nameSearch", "asc"));
-    } else {
-      // Only orderBy createdAt if no secondary equality filters are applied
-      // to prevent Firestore composite index errors
-      if (!filters.classId && !filters.gender && !filters.admissionNo) {
-        constraints.push(orderBy("createdAt", "desc"));
-      }
+    // Only orderBy createdAt when doing standard non-text browsing with no extra equality filters
+    // to prevent Firestore composite index errors
+    if (!isTextSearch && !filters.classId && !filters.gender && !filters.status) {
+      constraints.push(orderBy("createdAt", "desc"));
     }
 
-    if (lastDoc) {
+    if (!isTextSearch && lastDoc) {
       constraints.push(startAfter(lastDoc));
     }
 
-    constraints.push(limit(pageSize));
+    constraints.push(limit(effectiveLimit));
 
     const q = query(collection(db, COLLECTION), ...constraints);
     const querySnapshot = await getDocs(q);
 
-    const students: Student[] = [];
+    let students: Student[] = [];
     querySnapshot.forEach((doc) => {
       const data = doc.data();
       if (!filters.status && data.status === "DELETED") return;
@@ -364,8 +374,30 @@ export const studentService = {
       } as unknown as Student);
     });
 
+    if (trimmedName) {
+      students = students.filter(
+        (s) =>
+          (s.name && s.name.toLowerCase().includes(trimmedName)) ||
+          (s.nameSearch && s.nameSearch.toLowerCase().includes(trimmedName)) ||
+          (s.admissionNo && s.admissionNo.toLowerCase().includes(trimmedName)) ||
+          (s.studentId && s.studentId.toLowerCase().includes(trimmedName))
+      );
+    }
+
+    if (trimmedAdm) {
+      students = students.filter(
+        (s) =>
+          (s.admissionNo && s.admissionNo.toLowerCase().includes(trimmedAdm)) ||
+          (s.studentId && s.studentId.toLowerCase().includes(trimmedAdm))
+      );
+    }
+
+    if (isTextSearch || filters.classId || filters.gender || filters.status) {
+      students.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+    }
+
     const newLastDoc = querySnapshot.docs.length > 0 ? (querySnapshot.docs[querySnapshot.docs.length - 1] || null) : null;
-    const hasMore = querySnapshot.docs.length === pageSize;
+    const hasMore = !isTextSearch && querySnapshot.docs.length === effectiveLimit;
 
     return { students, lastDoc: newLastDoc, hasMore };
   },

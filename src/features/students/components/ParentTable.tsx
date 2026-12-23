@@ -54,14 +54,30 @@ interface GetParentColumnsOptions {
 }
 
 function formatStudentWithClass(
-  student: Student | undefined,
-  fallbackId: string,
+  student: Student,
   classMap: Record<string, string>
 ): string {
-  const name = student?.name || fallbackId || "Student";
+  const name = student.name || student.studentId || "Student";
   const clsName =
-    student?.className || (student?.classId ? classMap[student.classId] : undefined);
+    student.className || (student.classId ? classMap[student.classId] : undefined);
   return clsName ? `${name} (${clsName})` : name;
+}
+
+function getActiveParentStudents(
+  parent: Parent,
+  studentMap: Record<string, Student>
+): Student[] {
+  const seen = new Set<string>();
+  const active: Student[] = [];
+  for (const id of parent.studentIds || []) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const s = studentMap[id];
+    if (s && s.status !== "DELETED") {
+      active.push(s);
+    }
+  }
+  return active;
 }
 
 export const getParentColumns = ({
@@ -176,8 +192,8 @@ export const getParentColumns = ({
                   size="icon"
                   className="h-7 w-7 shrink-0 text-[#25D366] hover:text-[#20BD5A] hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
                   onClick={() => {
-                    const childNames = (p.studentIds || [])
-                      .map((id) => studentMap[id]?.name)
+                    const childNames = getActiveParentStudents(p, studentMap)
+                      .map((s) => s.name)
                       .filter(Boolean)
                       .join(", ");
                     const msg = buildLoginCredentialsMessage({
@@ -239,17 +255,17 @@ export const getParentColumns = ({
     id: "children",
     header: "Children",
     cell: ({ row }) => {
-      const studentIds = row.original.studentIds || [];
-      if (studentIds.length === 0) {
+      const activeStudents = getActiveParentStudents(row.original, studentMap);
+      if (activeStudents.length === 0) {
         return <span className="text-xs text-muted-foreground">—</span>;
       }
       return (
         <div className="flex flex-wrap gap-1.5">
-          {studentIds.map((id) => {
-            const label = formatStudentWithClass(studentMap[id], id, classMap);
+          {activeStudents.map((student) => {
+            const label = formatStudentWithClass(student, classMap);
             return (
               <Badge
-                key={id}
+                key={student.studentId}
                 className="bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border-0 text-xs font-semibold px-2 py-0.5 rounded-lg"
               >
                 {label}
@@ -384,8 +400,8 @@ export function ParentTable({
   );
 
   const formatChildrenList = (p: Parent) =>
-    (p.studentIds || [])
-      .map((id) => formatStudentWithClass(studentMap[id], id, classMap))
+    getActiveParentStudents(p, studentMap)
+      .map((s) => formatStudentWithClass(s, classMap))
       .join(", ") || "-";
 
   const exportData = useMemo(() => {
@@ -486,7 +502,7 @@ export function ParentTable({
           </div>
         ) : (
           data.map((parent) => {
-            const studentIds = parent.studentIds || [];
+            const activeStudents = getActiveParentStudents(parent, studentMap);
             const isActive = parent.status === "ACTIVE";
             const cred = credMap[parent.parentId];
             const tempPass = revealedTempPasswords[parent.parentId];
@@ -587,8 +603,8 @@ export function ParentTable({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    const childNames = (parent.studentIds || [])
-                                      .map((id) => studentMap[id]?.name)
+                                    const childNames = activeStudents
+                                      .map((s) => s.name)
                                       .filter(Boolean)
                                       .join(", ");
                                     const msg = buildLoginCredentialsMessage({
@@ -633,15 +649,15 @@ export function ParentTable({
                 <div className="pt-2 border-t border-border/60 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-[11px] text-muted-foreground font-medium">Children:</span>
-                    {studentIds.length === 0 ? (
+                    {activeStudents.length === 0 ? (
                       <span className="text-xs text-muted-foreground">—</span>
                     ) : (
-                      studentIds.map((id) => (
+                      activeStudents.map((student) => (
                         <Badge
-                          key={id}
+                          key={student.studentId}
                           className="bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border-0 text-[11px] font-semibold px-2 py-0.5 rounded-lg"
                         >
-                          {formatStudentWithClass(studentMap[id], id, classMap)}
+                          {formatStudentWithClass(student, classMap)}
                         </Badge>
                       ))
                     )}

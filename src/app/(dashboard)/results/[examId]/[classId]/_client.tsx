@@ -598,7 +598,7 @@ export default function ResultsGenerationPage({ params }: { params: { examId: st
                 className="h-8 px-3 rounded-lg text-xs font-semibold gap-1.5"
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
-                Subject Broadsheet
+                Subject-Wise Marks
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
@@ -617,7 +617,7 @@ export default function ResultsGenerationPage({ params }: { params: { examId: st
                     <TableHead className="text-center">Obtained</TableHead>
                     <TableHead className="text-center">Percentage</TableHead>
                     <TableHead className="text-center">Grade (Pt)</TableHead>
-                    <TableHead>Failed / Absent</TableHead>
+                    <TableHead>Subject Marks</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Share</TableHead>
                   </TableRow>
@@ -647,7 +647,30 @@ export default function ResultsGenerationPage({ params }: { params: { examId: st
                           {res.grade} <span className="text-muted-foreground text-xs">({res.gradePoint})</span>
                         </TableCell>
                         <TableCell>
-                          {res.failedSubjects.length > 0 ? (
+                          {markDoc && activeSubjects.length > 0 ? (
+                            <div className="flex flex-wrap gap-1 max-w-[320px]">
+                              {activeSubjects.map((sub) => {
+                                const val = formatBroadsheetSubjectCell(student.studentId, sub.subjectName);
+                                const isAbs = val === "AB" || absentSet.has(sub.subjectName);
+                                const isFailed = res.failedSubjects.includes(sub.subjectName);
+                                return (
+                                  <Badge
+                                    key={sub.subjectName}
+                                    variant={isAbs ? "secondary" : isFailed ? "destructive" : "outline"}
+                                    className={`text-[10px] py-0 font-semibold ${
+                                      isAbs
+                                        ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-0"
+                                        : isFailed
+                                          ? ""
+                                          : "bg-muted/60 text-foreground border-border/70"
+                                    }`}
+                                  >
+                                    {sub.subjectName}: {val}
+                                  </Badge>
+                                );
+                              })}
+                            </div>
+                          ) : res.failedSubjects.length > 0 ? (
                             <div className="flex flex-wrap gap-1">
                               {res.failedSubjects.map((subName) => {
                                 const isAbs = absentSet.has(subName);

@@ -355,12 +355,25 @@ export default function HomeworkListPage() {
                   disabled={busyId === hw.id}
                   onClick={() => handleToggleStatus(hw)}
                   className="h-8 px-2.5 text-xs rounded-xl"
+                  title={hw.status === "CLOSED" ? "Reopen Homework" : "Close Submissions"}
                 >
                   {hw.status === "CLOSED" ? (
                     <Unlock className="h-3.5 w-3.5 text-emerald-600" />
                   ) : (
                     <Lock className="h-3.5 w-3.5 text-amber-600" />
                   )}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busyId === hw.id}
+                  onClick={() => handleArchive(hw.id)}
+                  className="h-8 px-2.5 text-xs rounded-xl text-destructive hover:text-destructive"
+                  title="Archive Homework"
+                  aria-label="Delete homework"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </div>
             </div>

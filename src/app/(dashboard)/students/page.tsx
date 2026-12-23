@@ -56,13 +56,14 @@ export default function StudentsPage() {
       setClasses(classesResult.classes);
     } catch (err) {
       console.error(err);
+      toast.error("Failed to search students");
     } finally {
       setLoading(false);
     }
   }, [userData?.madrassaId]);
 
   const handleLoadMore = async (loadAll = false) => {
-    if (!userData?.madrassaId || !lastDoc || loadingMore) return;
+    if (!userData?.madrassaId || !lastDoc || loadingMore || filters.nameSearch?.trim() || filters.admissionNo?.trim()) return;
     setLoadingMore(true);
     try {
       let cursor: QueryDocumentSnapshot | null = lastDoc;

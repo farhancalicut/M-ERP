@@ -65,7 +65,7 @@ export function StudentFilters({ onSearch, classes = [] }: StudentFiltersProps) 
         <div className="relative flex-1">
           <Search className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
           <Input 
-            placeholder="Search by student name..." 
+            placeholder="Search by student name or admission no..." 
             value={nameSearch} 
             onChange={(e) => {
               const nextVal = e.target.value;

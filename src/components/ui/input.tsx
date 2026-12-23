@@ -1,9 +1,13 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
+import { DatePickerInput } from "@/components/ui/date-input"
 
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
   ({ className, type, ...props }, ref) => {
+    if (type === "date") {
+      return <DatePickerInput ref={ref} className={className} {...props} />
+    }
     return (
       <input
         type={type}
