@@ -3,12 +3,14 @@
 import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuthStore } from "@/stores/authStore";
-import { Attendance, Class, DailyAttendanceRecord } from "@/types/schema";
+import { Attendance, Class, DailyAttendanceRecord, LeaveRequest } from "@/types/schema";
 import { Student } from "@/features/students/types";
+import { sortStudentsByRoll } from "@/features/students/utils/rollNumberUtils";
 import { attendanceService } from "@/features/attendance/services/attendanceService";
 import { studentService } from "@/features/students/services/studentService";
 import { classService } from "@/features/academic/services/classService";
 import { attendanceSettingsService } from "@/features/settings/services/attendanceSettingsService";
+import { leaveService } from "@/features/leave/services/leaveService";
 import { AttendanceForm } from "@/features/attendance/components/AttendanceForm";
 import { AttendanceStatusBadge } from "@/features/attendance/components/AttendanceStatusBadge";
 import { AttendanceLockDialog } from "@/features/attendance/components/AttendanceLockDialog";
@@ -41,6 +43,7 @@ export default function AttendanceMarkingPage({ params }: { params: { classId: s
   const [attendance, setAttendance] = useState<Attendance | null>(null);
   const [students, setStudents] = useState<Student[]>([]);
   const [settings, setSettings] = useState<any>(null);
+  const [approvedLeaves, setApprovedLeaves] = useState<Record<string, LeaveRequest>>({});
   
   const [lockDialogOpen, setLockDialogOpen] = useState(false);
   const [absentModalOpen, setAbsentModalOpen] = useState(false);
@@ -54,10 +57,13 @@ export default function AttendanceMarkingPage({ params }: { params: { classId: s
       try {
         setLoading(true);
         
-        // 1. Verify class exists and get settings
-        const [classData, settingsData] = await Promise.all([
+        // 1. Verify class exists, get settings, and fetch approved student leaves for date
+        const [classData, settingsData, approvedLeaveMap] = await Promise.all([
           classService.getClass(params.classId),
-          attendanceSettingsService.getAttendanceSettings(madrassaId)
+          attendanceSettingsService.getAttendanceSettings(madrassaId),
+          leaveService
+            .getApprovedStudentLeavesForDate(madrassaId, params.classId, dateStr)
+            .catch(() => ({} as Record<string, LeaveRequest>)),
         ]);
         
         if (!classData) {
@@ -67,6 +73,7 @@ export default function AttendanceMarkingPage({ params }: { params: { classId: s
         }
         setCls(classData);
         setSettings(settingsData);
+        setApprovedLeaves(approvedLeaveMap);
 
         // 2. Fetch or Initialize Attendance Document
         let doc = await attendanceService.getAttendance(madrassaId, params.classId, dateStr);
@@ -85,7 +92,8 @@ export default function AttendanceMarkingPage({ params }: { params: { classId: s
             dateStr,
             user.uid,
             user.role,
-            settingsData || undefined
+            settingsData || undefined,
+            approvedLeaveMap
           );
         }
         
@@ -121,10 +129,10 @@ export default function AttendanceMarkingPage({ params }: { params: { classId: s
             });
           }
 
-          setStudents(Array.from(mergedById.values()));
+          setStudents(sortStudentsByRoll(Array.from(mergedById.values())));
         } else if (snapshotIds.length > 0) {
           const loadedStudents = await studentService.getStudentsByIds(madrassaId, snapshotIds);
-          setStudents(loadedStudents);
+          setStudents(sortStudentsByRoll(loadedStudents));
         } else {
           setStudents([]);
         }
@@ -343,9 +351,10 @@ export default function AttendanceMarkingPage({ params }: { params: { classId: s
 
       {attendance && (
         <AttendanceForm
-          key={`${attendance.id}_${students.length}`}
+          key={`${attendance.id}_${students.length}_${Object.keys(approvedLeaves).length}`}
           attendance={attendance}
           students={students}
+          approvedLeaves={approvedLeaves}
           onSaveDraft={handleSaveDraft}
           onSubmit={handleSubmit}
           isSubmitting={isSubmitting}

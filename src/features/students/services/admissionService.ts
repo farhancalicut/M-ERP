@@ -9,10 +9,13 @@ import { studentFeeService } from "@/features/fees/services/studentFeeService";
 import { Gender, Relationship } from "@/types/enums";
 import { dashboardService } from "@/features/reports/services/dashboardService";
 import { verifyAdmissionWriteAccess } from "../utils/admissionPreflight";
+import { studentService } from "./studentService";
+import { isValidRollNumber } from "../utils/rollNumberUtils";
 
 export interface AdmissionData {
   madrassaId: string;
   classId: string;
+  rollNumber?: number | null | undefined;
   name: string;
   gender: Gender;
   dob: Date;
@@ -110,6 +113,31 @@ export const admissionService = {
       }
     }
 
+    // Resolve class-scoped Roll Number (check conflict if supplied, else auto-assign max + 1)
+    let resolvedRollNumber: number;
+    if (isValidRollNumber(data.rollNumber)) {
+      const conflict = await studentService.findRollNumberConflict(
+        madrassaId,
+        data.classId,
+        data.rollNumber
+      );
+      if (conflict) {
+        throw new Error(
+          `Roll Number #${data.rollNumber} is already assigned to ${conflict.name} in this class.`
+        );
+      }
+      resolvedRollNumber = data.rollNumber;
+    } else {
+      try {
+        resolvedRollNumber = await studentService.getNextRollNumberForClass(
+          madrassaId,
+          data.classId
+        );
+      } catch {
+        resolvedRollNumber = 1;
+      }
+    }
+
     let reservedStu: { docId: string; displayCode: string }[];
     try {
       reservedStu = await counterService.reserveTenantIds(madrassaId, "STU", 1);
@@ -185,6 +213,7 @@ export const admissionService = {
       const studentData: Student = {
         studentId: newStudentId,
         admissionNo,
+        rollNumber: resolvedRollNumber,
         madrassaId,
         parentId: parentId!,
         classId: data.classId,

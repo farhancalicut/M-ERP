@@ -18,7 +18,7 @@ import {
 import { db } from "@/lib/firebase/firestore";
 import { LeaveRequest } from "@/types/schema";
 import { LeaveStatus, LeaveType, LeaveRequestType } from "@/types/enums";
-import { format, eachDayOfInterval } from "date-fns";
+import { format, eachDayOfInterval, startOfDay } from "date-fns";
 import { notificationService } from "@/features/notifications/services/notificationService";
 
 const COLLECTION = "leaveRequests";
@@ -169,6 +169,40 @@ export const leaveService = {
   },
 
   /**
+   * Fetches approved student leave requests for a class covering a specific YYYY-MM-DD date.
+   * Uses an equality-only query so no composite Firestore index is required and Teachers can read class leaves.
+   */
+  getApprovedStudentLeavesForDate: async (
+    madrassaId: string,
+    classId: string,
+    dateStr: string
+  ): Promise<Record<string, LeaveRequest>> => {
+    const q = query(
+      collection(db, COLLECTION),
+      where("madrassaId", "==", madrassaId),
+      where("type", "==", "STUDENT"),
+      where("status", "==", "APPROVED"),
+      where("classId", "==", classId)
+    );
+    const snapshot = await getDocs(q);
+    const byStudent: Record<string, LeaveRequest> = {};
+
+    snapshot.docs.forEach((d) => {
+      const req = { id: d.id, ...d.data() } as LeaveRequest;
+      if (!req.requesterId || !req.fromDate || !req.toDate) return;
+      const fromDt = req.fromDate.toDate ? req.fromDate.toDate() : new Date(req.fromDate as unknown as string);
+      const toDt = req.toDate.toDate ? req.toDate.toDate() : new Date(req.toDate as unknown as string);
+      const fromStr = format(fromDt, "yyyy-MM-dd");
+      const toStr = format(toDt, "yyyy-MM-dd");
+      if (fromStr <= dateStr && dateStr <= toStr) {
+        byStudent[req.requesterId] = req;
+      }
+    });
+
+    return byStudent;
+  },
+
+  /**
    * Approves or rejects a leave request.
    * On approval of a STUDENT leave, auto-updates attendance records for the date range.
    */
@@ -200,9 +234,9 @@ export const leaveService = {
     // 2. If STUDENT leave is APPROVED, auto-mark attendance as LEAVE for each day
     if (status === "APPROVED" && leave.type === "STUDENT" && leave.classId && leave.requesterId) {
       try {
-        const fromDate = leave.fromDate.toDate();
-        const toDate = leave.toDate.toDate();
-        const allDays = eachDayOfInterval({ start: fromDate, end: toDate });
+        const fromDate = startOfDay(leave.fromDate.toDate());
+        const toDate = startOfDay(leave.toDate.toDate());
+        const allDays = fromDate <= toDate ? eachDayOfInterval({ start: fromDate, end: toDate }) : [fromDate];
 
         for (const day of allDays) {
           const dateStr = format(day, "yyyy-MM-dd");

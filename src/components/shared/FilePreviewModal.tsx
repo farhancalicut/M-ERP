@@ -42,8 +42,20 @@ export function getFileTypeInfo(attachment: AttachmentData | null) {
 
   const fileName = (attachment.fileName || "").toLowerCase();
   const fileType = (attachment.fileType || "").toLowerCase();
+  const fileUrl = (attachment.fileUrl || "").toLowerCase();
+  const isHeic =
+    fileType === "image/heic" ||
+    fileType === "image/heif" ||
+    fileType === "image/heic-sequence" ||
+    fileType === "image/heif-sequence" ||
+    /\.(heic|heif)$/i.test(fileName);
+  const canConvertHeicOnCloudinary =
+    isHeic && fileUrl.includes("res.cloudinary.com") && fileUrl.includes("/image/upload/");
 
-  const isImage = fileType.startsWith("image/") || /\.(png|jpg|jpeg|gif|webp|svg|bmp)$/i.test(fileName);
+  const isImage =
+    canConvertHeicOnCloudinary ||
+    (!isHeic &&
+      (fileType.startsWith("image/") || /\.(png|jpg|jpeg|gif|webp|svg|bmp)$/i.test(fileName)));
   const isPDF = isPdfFileMeta(attachment.fileName, attachment.fileType, attachment.fileUrl);
   const isVideo = fileType.startsWith("video/") || /\.(mp4|webm|ogg|mov|mkv)$/i.test(fileName);
   const isAudio = fileType.startsWith("audio/") || /\.(mp3|wav|ogg|m4a|aac)$/i.test(fileName);

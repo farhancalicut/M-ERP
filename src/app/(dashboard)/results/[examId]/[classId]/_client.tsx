@@ -32,6 +32,7 @@ import { classService } from "@/features/academic/services/classService";
 import { marksService } from "@/features/exams/services/marksService";
 import { resultService } from "@/features/exams/services/resultService";
 import { studentService } from "@/features/students/services/studentService";
+import { isValidRollNumber } from "@/features/students/utils/rollNumberUtils";
 import { exportService, PdfColumn } from "@/features/reports/services/exportService";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "sonner";
@@ -249,6 +250,7 @@ export default function ResultsGenerationPage({ params }: { params: { examId: st
     try {
       type BroadsheetRow = {
         rank: string;
+        rollNo: string;
         admissionNo: string;
         studentName: string;
         total: string;
@@ -261,6 +263,7 @@ export default function ResultsGenerationPage({ params }: { params: { examId: st
       const rowsData: BroadsheetRow[] = rankedEntries.map(({ student, res, rank }) => {
         const row: BroadsheetRow = {
           rank: rank > 0 ? `#${rank}` : "-",
+          rollNo: isValidRollNumber(student.rollNumber) ? String(student.rollNumber) : "-",
           admissionNo: student.admissionNo || student.studentId,
           studentName: student.name,
           total: `${res.obtainedMarks}/${res.totalMarks}`,
@@ -276,6 +279,7 @@ export default function ResultsGenerationPage({ params }: { params: { examId: st
 
       const columns: PdfColumn<BroadsheetRow>[] = [
         { header: "Rank", dataKey: "rank", align: "center", cellWidth: 12 },
+        { header: "Roll", dataKey: "rollNo", align: "center", cellWidth: 12 },
         { header: "Adm No", dataKey: "admissionNo", cellWidth: 22 },
         { header: "Student Name", dataKey: "studentName" },
         ...activeSubjects.map((sub, idx) => ({
@@ -371,6 +375,7 @@ export default function ResultsGenerationPage({ params }: { params: { examId: st
       const excelRows = rankedEntries.map(({ student, res, rank }) => {
         const record: Record<string, string | number> = {
           Rank: rank > 0 ? rank : "-",
+          "Roll No": isValidRollNumber(student.rollNumber) ? student.rollNumber : "-",
           "Admission No": student.admissionNo || student.studentId,
           "Student Name": student.name,
         };
@@ -636,8 +641,13 @@ export default function ResultsGenerationPage({ params }: { params: { examId: st
                         </TableCell>
                         <TableCell className="font-medium">
                           <div>{student.name}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {student.admissionNo || student.studentId}
+                          <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-1.5">
+                            {isValidRollNumber(student.rollNumber) && (
+                              <span className="font-mono font-bold text-[#5A7224] dark:text-[#ABC270]">
+                                Roll #{student.rollNumber} ·
+                              </span>
+                            )}
+                            <span>{student.admissionNo || student.studentId}</span>
                           </div>
                         </TableCell>
                         <TableCell className="text-center">{res.totalMarks}</TableCell>
@@ -771,8 +781,13 @@ export default function ResultsGenerationPage({ params }: { params: { examId: st
                       </TableCell>
                       <TableCell className="sticky left-0 bg-card z-10 font-medium shadow-[1px_0_0_0_rgba(0,0,0,0.06)]">
                         <div className="text-sm">{student.name}</div>
-                        <div className="text-[11px] text-muted-foreground">
-                          {student.admissionNo || student.studentId}
+                        <div className="text-[11px] text-muted-foreground flex flex-wrap items-center gap-1">
+                          {isValidRollNumber(student.rollNumber) && (
+                            <span className="font-mono font-bold text-[#5A7224] dark:text-[#ABC270]">
+                              Roll #{student.rollNumber} ·
+                            </span>
+                          )}
+                          <span>{student.admissionNo || student.studentId}</span>
                         </div>
                       </TableCell>
                       {activeSubjects.map((sub) => {

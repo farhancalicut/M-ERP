@@ -43,6 +43,7 @@ export default function NewStudentPage() {
       const result = await admissionService.admitStudent({
         madrassaId: userData.madrassaId,
         classId: data.classId,
+        ...(data.rollNumber !== undefined ? { rollNumber: data.rollNumber } : {}),
         name: data.name,
         gender: data.gender,
         dob: data.dob,

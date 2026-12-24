@@ -9,8 +9,9 @@ import { Label } from "@/components/ui/label";
 import { Exam, ExamSubject, Mark, SubjectMark } from "@/types/schema";
 import { Student } from "@/features/students/types";
 import { marksService } from "@/features/exams/services/marksService";
+import { isValidRollNumber } from "@/features/students/utils/rollNumberUtils";
 import { toast } from "sonner";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import {
   Save,
@@ -157,7 +158,9 @@ export function MarksEntryForm({
         const matchesId = (st.admissionNo || st.studentId || "")
           .toLowerCase()
           .includes(query);
-        if (!matchesName && !matchesId) return false;
+        const matchesRoll =
+          isValidRollNumber(st.rollNumber) && String(st.rollNumber).includes(query);
+        if (!matchesName && !matchesId && !matchesRoll) return false;
       }
       if (viewMode === "subject" && filterMode === "pending" && currentSubject) {
         const entry = marksData?.[st.studentId]?.[currentSubject.subjectName];
@@ -597,8 +600,13 @@ export function MarksEntryForm({
                             </Badge>
                           )}
                         </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          ID: {student.admissionNo || student.studentId}
+                        <p className="text-xs text-muted-foreground mt-0.5 flex flex-wrap items-center gap-1.5">
+                          {isValidRollNumber(student.rollNumber) && (
+                            <span className="font-mono font-bold text-[#5A7224] dark:text-[#ABC270]">
+                              Roll #{student.rollNumber}
+                            </span>
+                          )}
+                          <span>ID: {student.admissionNo || student.studentId}</span>
                         </p>
                       </div>
                     </div>
@@ -702,17 +710,17 @@ export function MarksEntryForm({
 
       {/* MODE 2: All Subjects Table Grid (for quick overview or desktop batch editing) */}
       {viewMode === "grid" && (
-        <div className="border rounded-xl overflow-x-auto relative w-full shadow-xs">
-          <Table className="w-full min-w-max">
+        <div className="border rounded-xl overflow-auto max-h-[70vh] relative w-full shadow-xs bg-card">
+          <table className="w-full min-w-max caption-bottom text-sm">
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[170px] sm:w-[230px] sticky left-0 bg-card text-card-foreground shadow-[1px_0_0_0_rgba(0,0,0,0.08)] z-10 px-3 sm:px-4">
+                <TableHead className="w-[170px] sm:w-[230px] sticky top-0 left-0 bg-card text-card-foreground shadow-[1px_1px_0_0_rgba(0,0,0,0.08)] dark:shadow-[1px_1px_0_0_rgba(255,255,255,0.08)] z-30 px-3 sm:px-4">
                   Student
                 </TableHead>
                 {activeSubjects.map((examSub) => (
                   <TableHead
                     key={examSub.subjectName}
-                    className="min-w-[200px] sm:min-w-[240px] px-3 sm:px-4 border-l"
+                    className="sticky top-0 z-20 bg-card text-card-foreground shadow-[0_1px_0_0_rgba(0,0,0,0.08)] dark:shadow-[0_1px_0_0_rgba(255,255,255,0.08)] min-w-[200px] sm:min-w-[240px] px-3 sm:px-4 border-l"
                   >
                     <div className="font-semibold text-sm sm:text-base" title={examSub.subjectName}>
                       {examSub.subjectName}
@@ -730,10 +738,15 @@ export function MarksEntryForm({
                 <TableRow key={student.studentId}>
                   <TableCell className="sticky left-0 bg-card text-card-foreground shadow-[1px_0_0_0_rgba(0,0,0,0.08)] z-10 font-medium px-3 sm:px-4 w-[170px] sm:w-[230px]">
                     <div className="text-sm font-semibold leading-snug line-clamp-2" title={student.name}>
-                      {idx + 1}. {student.name}
+                      {isValidRollNumber(student.rollNumber) ? `#${student.rollNumber}` : `${idx + 1}.`} {student.name}
                     </div>
-                    <div className="text-[11px] text-muted-foreground mt-0.5">
-                      {student.admissionNo || student.studentId}
+                    <div className="text-[11px] text-muted-foreground mt-0.5 flex flex-wrap items-center gap-1">
+                      {isValidRollNumber(student.rollNumber) && (
+                        <span className="font-mono font-bold text-[#5A7224] dark:text-[#ABC270]">
+                          Roll #{student.rollNumber} ·
+                        </span>
+                      )}
+                      <span>{student.admissionNo || student.studentId}</span>
                     </div>
                   </TableCell>
                   {activeSubjects.map((examSub) => {
@@ -821,7 +834,7 @@ export function MarksEntryForm({
                 </TableRow>
               )}
             </TableBody>
-          </Table>
+          </table>
         </div>
       )}
 

@@ -15,11 +15,18 @@ import {
   documentId,
   runTransaction,
   arrayRemove,
-  arrayUnion
+  arrayUnion,
+  writeBatch
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
 import { Student } from "../types";
 import { StudentStatus } from "@/types/enums";
+import {
+  findDuplicateRollNumbers,
+  getNextRollNumber,
+  isValidRollNumber,
+  sortStudentsByRoll,
+} from "../utils/rollNumberUtils";
 
 const COLLECTION = "students";
 
@@ -144,13 +151,18 @@ export const studentService = {
         let oldClassDoc = null;
         let newClassDoc = null;
         
-        if (studentData.classId && studentData.classId !== data.classId) {
+        const isClassChanging = Boolean(
+          studentData.classId && studentData.classId !== data.classId
+        );
+
+        if (isClassChanging) {
           oldClassDoc = await transaction.get(doc(db, 'classes', studentData.classId as string));
           newClassDoc = await transaction.get(doc(db, 'classes', data.classId as string));
         }
 
         transaction.update(docRef, {
           ...data,
+          ...(isClassChanging && data.rollNumber === undefined ? { rollNumber: null } : {}),
           updatedAt: serverTimestamp()
         });
 
@@ -380,7 +392,8 @@ export const studentService = {
           (s.name && s.name.toLowerCase().includes(trimmedName)) ||
           (s.nameSearch && s.nameSearch.toLowerCase().includes(trimmedName)) ||
           (s.admissionNo && s.admissionNo.toLowerCase().includes(trimmedName)) ||
-          (s.studentId && s.studentId.toLowerCase().includes(trimmedName))
+          (s.studentId && s.studentId.toLowerCase().includes(trimmedName)) ||
+          (isValidRollNumber(s.rollNumber) && String(s.rollNumber).includes(trimmedName))
       );
     }
 
@@ -392,7 +405,9 @@ export const studentService = {
       );
     }
 
-    if (isTextSearch || filters.classId || filters.gender || filters.status) {
+    if (filters.classId) {
+      students = sortStudentsByRoll(students);
+    } else if (isTextSearch || filters.gender || filters.status) {
       students.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
     }
 
@@ -448,5 +463,86 @@ export const studentService = {
       })
     );
     return studentsWithClasses;
-  }
+  },
+
+  getClassActiveStudents: async (madrassaId: string, classId: string): Promise<Student[]> => {
+    const q = query(
+      collection(db, COLLECTION),
+      where("madrassaId", "==", madrassaId),
+      where("classId", "==", classId)
+    );
+    const snap = await getDocs(q);
+    const list: Student[] = [];
+    snap.forEach((docSnap) => {
+      const data = docSnap.data();
+      if (data.status === "DELETED") return;
+      list.push({
+        ...data,
+        id: docSnap.id,
+        studentId: docSnap.id,
+        admissionNo: data.admissionNo || data.studentId || docSnap.id,
+      } as unknown as Student);
+    });
+    return sortStudentsByRoll(list);
+  },
+
+  getNextRollNumberForClass: async (madrassaId: string, classId: string): Promise<number> => {
+    const students = await studentService.getClassActiveStudents(madrassaId, classId);
+    return getNextRollNumber(students);
+  },
+
+  findRollNumberConflict: async (
+    madrassaId: string,
+    classId: string,
+    rollNumber: number,
+    excludeStudentId?: string
+  ): Promise<Student | null> => {
+    if (!isValidRollNumber(rollNumber)) return null;
+    const students = await studentService.getClassActiveStudents(madrassaId, classId);
+    return (
+      students.find(
+        (s) =>
+          s.studentId !== excludeStudentId &&
+          isValidRollNumber(s.rollNumber) &&
+          s.rollNumber === rollNumber
+      ) || null
+    );
+  },
+
+  saveClassRollNumbers: async (
+    madrassaId: string,
+    classId: string,
+    updates: Array<{ studentId: string; rollNumber: number | null }>,
+    updatedBy: string
+  ): Promise<number> => {
+    if (!madrassaId || !classId) throw new Error("Madrassa and Class are required.");
+    for (const u of updates) {
+      if (u.rollNumber !== null && !isValidRollNumber(u.rollNumber)) {
+        throw new Error("Roll numbers must be positive whole numbers (1, 2, 3...).");
+      }
+    }
+    const duplicates = findDuplicateRollNumbers(updates);
+    if (duplicates.size > 0) {
+      const dupList = Array.from(duplicates.keys())
+        .sort((a, b) => a - b)
+        .map((n) => `#${n}`)
+        .join(", ");
+      throw new Error(`Duplicate roll number(s) found: ${dupList}. Each student in the class must have a unique number.`);
+    }
+
+    const CHUNK_SIZE = 400;
+    for (let i = 0; i < updates.length; i += CHUNK_SIZE) {
+      const chunk = updates.slice(i, i + CHUNK_SIZE);
+      const batch = writeBatch(db);
+      chunk.forEach((u) => {
+        batch.update(doc(db, COLLECTION, u.studentId), {
+          rollNumber: u.rollNumber ?? null,
+          updatedAt: serverTimestamp(),
+          updatedBy,
+        });
+      });
+      await batch.commit();
+    }
+    return updates.length;
+  },
 };

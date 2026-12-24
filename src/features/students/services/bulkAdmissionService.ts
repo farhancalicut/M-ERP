@@ -20,11 +20,14 @@ import { Gender } from "@/types/enums";
 import { PendingUser } from "@/types/schema";
 import { Parent, Student } from "../types";
 import { verifyAdmissionWriteAccess } from "../utils/admissionPreflight";
+import { studentService } from "./studentService";
+import { getNextRollNumber, isValidRollNumber } from "../utils/rollNumberUtils";
 
 export interface MinimalStudentRowInput {
   name: string;
   classId: string;
   className?: string | undefined;
+  rollNumber?: number | null | undefined;
   parentMobile: string;
   fatherName?: string | undefined;
   gender?: Gender | undefined;
@@ -143,10 +146,52 @@ export const bulkAdmissionService = {
       rows.length
     );
 
+    // Pre-compute unique roll numbers per class (honors valid unused rollNumber, auto-assigns next free)
+    const uniqueClassIds = Array.from(new Set(rows.map((r) => r.classId).filter(Boolean)));
+    const classRollTracker = new Map<string, { used: Set<number>; nextCursor: number }>();
+    await Promise.all(
+      uniqueClassIds.map(async (cid) => {
+        try {
+          const existingStudents = await studentService.getClassActiveStudents(madrassaId, cid);
+          const used = new Set<number>();
+          existingStudents.forEach((s) => {
+            if (isValidRollNumber(s.rollNumber)) used.add(s.rollNumber);
+          });
+          classRollTracker.set(cid, {
+            used,
+            nextCursor: getNextRollNumber(existingStudents),
+          });
+        } catch {
+          classRollTracker.set(cid, { used: new Set<number>(), nextCursor: 1 });
+        }
+      })
+    );
+
+    const assignedRollByIndex: number[] = rows.map((row) => {
+      let tracker = classRollTracker.get(row.classId);
+      if (!tracker) {
+        tracker = { used: new Set<number>(), nextCursor: 1 };
+        classRollTracker.set(row.classId, tracker);
+      }
+      if (isValidRollNumber(row.rollNumber) && !tracker.used.has(row.rollNumber)) {
+        tracker.used.add(row.rollNumber);
+        return row.rollNumber;
+      }
+      while (tracker.used.has(tracker.nextCursor)) {
+        tracker.nextCursor += 1;
+      }
+      const assigned = tracker.nextCursor;
+      tracker.used.add(assigned);
+      tracker.nextCursor += 1;
+      return assigned;
+    });
+
     let linkedToExistingParents = 0;
 
     rows.forEach((row, index) => {
       const { docId: studentId, displayCode: admissionNo } = reservedStudents[index]!;
+      const rollNumber = assignedRollByIndex[index] ?? 1;
+      const rowWithRoll: MinimalStudentRowInput = { ...row, rollNumber };
       const cleanMobile = normalizeMobile(row.parentMobile);
       const mobileKey = `${madrassaId}_${cleanMobile}`;
       const existing = existingParentsByMobileKey.get(mobileKey);
@@ -165,7 +210,7 @@ export const bulkAdmissionService = {
       } else {
         const group = newParentGroups.get(mobileKey);
         if (group) {
-          group.students.push({ ...row, studentId, admissionNo });
+          group.students.push({ ...rowWithRoll, studentId, admissionNo });
           if (!group.fatherName && row.fatherName?.trim()) {
             group.fatherName = row.fatherName.trim();
           }
@@ -173,7 +218,7 @@ export const bulkAdmissionService = {
           newParentGroups.set(mobileKey, {
             mobile: cleanMobile,
             fatherName: row.fatherName?.trim() || "",
-            students: [{ ...row, studentId, admissionNo }],
+            students: [{ ...rowWithRoll, studentId, admissionNo }],
           });
         }
       }
@@ -307,6 +352,7 @@ export const bulkAdmissionService = {
       const studentDoc: Student = {
         studentId,
         admissionNo,
+        ...(isValidRollNumber(row.rollNumber) ? { rollNumber: row.rollNumber } : {}),
         madrassaId,
         parentId,
         classId: row.classId,
@@ -378,9 +424,10 @@ export const bulkAdmissionService = {
       addedStudentIds.forEach((sid) => {
         const idx = reservedStudents.findIndex((rs) => rs.docId === sid);
         const row = rows[idx]!;
+        const rollNumber = assignedRollByIndex[idx] ?? 1;
         const admissionNo = reservedStudents[idx]!.displayCode;
         addedNames.push(row.name.trim());
-        writeStudentAndFee(row, sid, admissionNo, parent.parentId);
+        writeStudentAndFee({ ...row, rollNumber }, sid, admissionNo, parent.parentId);
       });
 
       if (parent.profileCompleted === false && parent.userId) {

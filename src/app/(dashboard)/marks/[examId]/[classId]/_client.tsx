@@ -11,6 +11,7 @@ import { examService } from "@/features/exams/services/examService";
 import { classService } from "@/features/academic/services/classService";
 import { marksService } from "@/features/exams/services/marksService";
 import { studentService } from "@/features/students/services/studentService";
+import { sortStudentsByRoll } from "@/features/students/utils/rollNumberUtils";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "sonner";
 import { MarksEntryForm } from "@/features/exams/components/MarksEntryForm";
@@ -85,10 +86,10 @@ export default function MarksEntryPage({ params }: { params: { examId: string; c
         initializedMarkDoc = await marksService.initializeMarksDocument(resolvedExam, params.classId, uid, activeClassStudents);
       }
 
-      // Include all students in the marks document (including newly added active students when unlocked), sorted alphabetically
-      const snapStudents = studentRes.students
-        .filter(s => initializedMarkDoc.studentIds.includes(s.studentId))
-        .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+      // Include all students in the marks document (including newly added active students when unlocked), sorted by Roll No
+      const snapStudents = sortStudentsByRoll(
+        studentRes.students.filter(s => initializedMarkDoc.studentIds.includes(s.studentId))
+      );
 
       setExam(resolvedExam);
       setCls(classDoc);

@@ -14,6 +14,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "sonner";
 import { useAuthStore } from "@/stores/authStore";
 import { exportService, formatReportValue, PdfColumn } from "@/features/reports/services/exportService";
+import { isValidRollNumber } from "../utils/rollNumberUtils";
 
 export const getStudentColumns = (classMap: Record<string, string> = {}, onDelete?: (id: string) => void): ColumnDef<Student>[] => [
   {
@@ -27,6 +28,18 @@ export const getStudentColumns = (classMap: Record<string, string> = {}, onDelet
         </AvatarFallback>
       </Avatar>
     ),
+  },
+  {
+    accessorKey: "rollNumber",
+    header: "Roll No",
+    cell: ({ row }) =>
+      isValidRollNumber(row.original.rollNumber) ? (
+        <Badge className="font-mono text-xs font-bold bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270] border-0">
+          #{row.original.rollNumber}
+        </Badge>
+      ) : (
+        <span className="text-xs text-muted-foreground">—</span>
+      ),
   },
   {
     accessorKey: "admissionNo",
@@ -132,6 +145,7 @@ export function StudentTable({ data, classes = [], onDelete }: { data: Student[]
 
   const exportData = useMemo(() => {
     return data.map(s => ({
+      'Roll No': isValidRollNumber(s.rollNumber) ? s.rollNumber : '',
       'Register Number': s.admissionNo || '',
       'Name': s.name || '',
       'Gender': s.gender || '',
@@ -148,6 +162,7 @@ export function StudentTable({ data, classes = [], onDelete }: { data: Student[]
     }
     try {
       const pdfColumns: PdfColumn<Student>[] = [
+        { header: "Roll No", dataKey: "rollNumber", align: "center", cellWidth: 16, formatValue: (s) => (isValidRollNumber(s.rollNumber) ? String(s.rollNumber) : "-") },
         { header: "Adm No", dataKey: "admissionNo", formatValue: (s) => s.admissionNo || "-" },
         { header: "Student Name", dataKey: "name", formatValue: (s) => s.name || "-" },
         { header: "Gender", dataKey: "gender", formatValue: (s) => s.gender || "-" },
@@ -229,7 +244,14 @@ export function StudentTable({ data, classes = [], onDelete }: { data: Student[]
                     </Avatar>
                     <div>
                       <h4 className="font-bold text-base text-foreground leading-snug">{student.name}</h4>
-                      <p className="font-mono text-xs text-muted-foreground mt-0.5">{student.admissionNo || "—"}</p>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                        {isValidRollNumber(student.rollNumber) && (
+                          <span className="font-mono text-[11px] font-bold px-1.5 py-0 rounded bg-[#ABC270]/25 text-[#473C33] dark:text-[#ABC270]">
+                            Roll #{student.rollNumber}
+                          </span>
+                        )}
+                        <p className="font-mono text-xs text-muted-foreground">{student.admissionNo || "—"}</p>
+                      </div>
                     </div>
                   </div>
                   <Badge 

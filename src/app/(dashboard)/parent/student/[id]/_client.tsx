@@ -149,6 +149,9 @@ export default function StudentProfileClient({ studentId }: { studentId: string 
             <h1 className="text-lg font-extrabold tracking-tight capitalize leading-tight truncate">{s.name.toLowerCase()}</h1>
             <div className="flex flex-wrap gap-1.5 mt-1.5">
               {className && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/20">Class {className}</span>}
+              {typeof s.rollNumber === "number" && s.rollNumber >= 1 && (
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/20">Roll #{s.rollNumber}</span>
+              )}
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/20">{s.admissionNo}</span>
               <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${s.status === "ACTIVE" ? "bg-emerald-400/30" : "bg-red-400/30"}`}>{s.status}</span>
             </div>

@@ -23,6 +23,7 @@ import { academicYearService } from "@/features/academic/services/academicYearSe
 import { gradeSettingsService } from "@/features/settings/services/gradeSettingsService";
 import { ExamScheduleDialog } from "@/features/exams/components/ExamScheduleDialog";
 import { formatDate } from "@/utils/date";
+import { isValidRollNumber } from "@/features/students/utils/rollNumberUtils";
 import {
   FileText,
   CheckCircle2,
@@ -117,6 +118,7 @@ function ResultCard({
       academicYearName,
       studentName: student.name,
       admissionNo: student.admissionNo || student.studentId,
+      rollNumber: student.rollNumber ?? null,
       className: student.className,
       examName: exam.name,
       examType: exam.examType,
@@ -514,7 +516,10 @@ export default function ParentResultsPage() {
                 <h2 className="text-lg font-semibold border-b pb-2 flex items-center gap-2">
                   <FileText className="h-5 w-5 text-primary" />
                   {child.name}
-                  <span className="text-muted-foreground text-sm font-normal">· {child.admissionNo}</span>
+                  <span className="text-muted-foreground text-sm font-normal">
+                    {isValidRollNumber(child.rollNumber) ? `· Roll #${child.rollNumber} ` : ""}
+                    · {child.admissionNo}
+                  </span>
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {childResults

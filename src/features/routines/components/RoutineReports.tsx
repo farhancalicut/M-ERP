@@ -6,6 +6,7 @@ import { DailyRoutineLog, Class } from "@/types/schema";
 import { routineService } from "@/features/routines/services/routineService";
 import { classService } from "@/features/academic/services/classService";
 import { studentService } from "@/features/students/services/studentService";
+import { sortStudentsByRoll } from "@/features/students/utils/rollNumberUtils";
 import { useAuthStore } from "@/stores/authStore";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
@@ -91,7 +92,7 @@ export function RoutineReports() {
             format(selectedDate, "yyyy-MM-dd")
           )
         ]);
-        setStudents(studentsRes.students);
+        setStudents(sortStudentsByRoll(studentsRes.students));
         setLogs(logsRes);
       } catch (error) {
         toast.error("Failed to load routine report");

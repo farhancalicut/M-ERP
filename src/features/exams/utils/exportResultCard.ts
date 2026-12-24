@@ -7,6 +7,7 @@ export interface ExportResultCardPayload {
   academicYearName?: string | undefined;
   studentName: string;
   admissionNo: string;
+  rollNumber?: number | null | undefined;
   className?: string | undefined;
   examName: string;
   examType: string;
@@ -88,6 +89,7 @@ function buildResultCardCanvas(payload: ExportResultCardPayload): HTMLCanvasElem
     academicYearName,
     studentName,
     admissionNo,
+    rollNumber,
     className,
     examName,
     examType,
@@ -239,7 +241,11 @@ function buildResultCardCanvas(payload: ExportResultCardPayload): HTMLCanvasElem
   ctx.fillText(studentNameLine, colLeftX, cursorY + 66);
 
   ctx.font = "bold 22px Inter, system-ui, -apple-system, sans-serif";
-  const admLine = wrapText(ctx, admissionNo || "—", colRightMaxW, 1)[0] || "—";
+  const admText =
+    typeof rollNumber === "number" && Number.isInteger(rollNumber) && rollNumber >= 1
+      ? `Roll #${rollNumber}  •  ${admissionNo || "—"}`
+      : admissionNo || "—";
+  const admLine = wrapText(ctx, admText, colRightMaxW, 1)[0] || "—";
   ctx.fillText(admLine, colRightX, cursorY + 66);
 
   // Divider inside student box

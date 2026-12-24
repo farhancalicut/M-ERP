@@ -1,6 +1,6 @@
 "use client";
 
-import { Notice } from "@/types/schema";
+import { Class, Notice } from "@/types/schema";
 import { DataTable } from "@/components/table/DataTable";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
@@ -10,13 +10,25 @@ import { NoticeFormClient } from "./NoticeFormClient";
 
 interface NoticeTableProps {
   data: Notice[];
+  classes?: Class[];
   isLoading: boolean;
   onDelete?: (id: string) => Promise<void>;
   onRefresh?: () => void;
+  canManageNotice?: (notice: Notice) => boolean;
   baseRoute: string;
 }
 
-export function NoticeTable({ data, isLoading, onDelete, onRefresh, baseRoute }: NoticeTableProps) {
+export function NoticeTable({
+  data,
+  classes = [],
+  isLoading,
+  onDelete,
+  onRefresh,
+  canManageNotice,
+  baseRoute,
+}: NoticeTableProps) {
+  const classNameMap = new Map(classes.filter((c) => c.id).map((c) => [c.id!, c.name]));
+
   const columns = [
     {
       header: "Title",
@@ -50,6 +62,25 @@ export function NoticeTable({ data, isLoading, onDelete, onRefresh, baseRoute }:
       }
     },
     {
+      header: "Target Classes",
+      accessorKey: "targetClasses",
+      cell: ({ row }: { row: { original: Notice } }) => {
+        const targetClasses = row.original.targetClasses || [];
+        if (targetClasses.length === 0) {
+          return <span className="text-xs text-muted-foreground">All Classes</span>;
+        }
+        return (
+          <div className="flex flex-wrap gap-1">
+            {targetClasses.map((cid) => (
+              <Badge key={cid} variant="outline" className="text-[10px]">
+                {classNameMap.get(cid) || cid}
+              </Badge>
+            ))}
+          </div>
+        );
+      },
+    },
+    {
       header: "Expiry Date",
       accessorKey: "expiryDate",
       cell: ({ row }: { row: { original: Notice } }) => format(row.original.expiryDate.toDate(), "dd/MM/yyyy")
@@ -74,10 +105,13 @@ export function NoticeTable({ data, isLoading, onDelete, onRefresh, baseRoute }:
       id: "actions",
       cell: ({ row }: { row: { original: Notice } }) => {
         const notice = row.original;
+        const allowed = canManageNotice ? canManageNotice(notice) : true;
+        if (!allowed) return null;
         return (
           <div className="flex items-center justify-end gap-2">
             <NoticeFormClient 
-              initialData={notice} 
+              initialData={notice}
+              classes={classes}
               onSuccess={() => onRefresh ? onRefresh() : window.location.reload()} 
               trigger={<Button variant="ghost" size="icon"><Edit className="h-4 w-4" /></Button>}
             />

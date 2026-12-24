@@ -26,6 +26,7 @@ export interface Parent {
 export interface Student {
   studentId: string;
   admissionNo: string;
+  rollNumber?: number | null | undefined;
   madrassaId: string;
   parentId: string;
   classId: string;

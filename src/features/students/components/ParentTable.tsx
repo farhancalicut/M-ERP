@@ -18,6 +18,7 @@ import {
   Check,
   KeyRound,
   MessageCircle,
+  MapPin,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -103,11 +104,18 @@ export const getParentColumns = ({
           <span className="font-bold text-foreground text-sm block">
             {p.fatherName || "N/A"}
           </span>
-          {cred?.isPending && (
-            <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] px-1.5 py-0">
-              Pending Login
-            </Badge>
-          )}
+          <div className="flex flex-wrap gap-1">
+            {cred?.isPending && (
+              <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] px-1.5 py-0">
+                Pending Login
+              </Badge>
+            )}
+            {p.status && p.status !== "ACTIVE" && (
+              <Badge className="bg-muted text-muted-foreground border-0 text-[10px] px-1.5 py-0">
+                {p.status}
+              </Badge>
+            )}
+          </div>
         </div>
       );
     },
@@ -277,21 +285,19 @@ export const getParentColumns = ({
     },
   },
   {
-    accessorKey: "status",
-    header: "Status",
+    accessorKey: "address",
+    header: "Address",
     cell: ({ row }) => {
-      const status = row.original.status;
-      const isActive = status === "ACTIVE";
-      return (
-        <Badge
-          className={`text-xs font-semibold border-0 ${
-            isActive
-              ? "bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270]"
-              : "bg-muted text-muted-foreground"
-          }`}
+      const addr = row.original.address?.trim();
+      return addr ? (
+        <span
+          className="text-xs text-foreground/90 line-clamp-2 max-w-[220px] block leading-relaxed"
+          title={addr}
         >
-          {status}
-        </Badge>
+          {addr}
+        </span>
+      ) : (
+        <span className="text-xs text-muted-foreground">—</span>
       );
     },
   },
@@ -550,6 +556,13 @@ export function ParentTable({
                   <div className="flex items-center gap-2 text-xs font-mono font-medium text-foreground bg-muted/30 px-3 py-1.5 rounded-xl border border-border/60">
                     <Phone className="h-3.5 w-3.5 text-[#ABC270]" />
                     <span>{parent.mobile}</span>
+                  </div>
+                )}
+
+                {parent.address?.trim() && (
+                  <div className="flex items-start gap-2 text-xs text-foreground/85 bg-muted/20 px-3 py-1.5 rounded-xl border border-border/50">
+                    <MapPin className="h-3.5 w-3.5 text-[#ABC270] shrink-0 mt-0.5" />
+                    <span className="leading-relaxed break-words">{parent.address.trim()}</span>
                   </div>
                 )}
 

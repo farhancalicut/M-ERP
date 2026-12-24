@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { studentService } from "@/features/students/services/studentService";
 import { formatDate, formatDateTime } from "@/utils/date";
+import { isValidRollNumber, sortStudentsByRoll } from "@/features/students/utils/rollNumberUtils";
 import {
   buildHomeworkReminderMessage,
   formatWhatsAppPhone,
@@ -94,18 +95,19 @@ export default function TeacherHomeworkSubmissionsPage({ params }: { params: { i
 
         const subByStudentId = new Map(subRes.submissions.map((s) => [s.studentId, s]));
 
-        // Include ACTIVE students plus any non-active student who already submitted
-        const relevantStudents = stuRes.students
-          .filter((s) => s.status === "ACTIVE" || subByStudentId.has(s.studentId))
-          .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+        // Include ACTIVE students plus any non-active student who already submitted, sorted by Roll No
+        const relevantStudents = sortStudentsByRoll(
+          stuRes.students.filter((s) => s.status === "ACTIVE" || subByStudentId.has(s.studentId))
+        );
 
         const mergedSubmissions = relevantStudents.map((student) => {
           const existingSub = subByStudentId.get(student.studentId);
+          const rollTag = isValidRollNumber(student.rollNumber) ? `Roll #${student.rollNumber} · ` : "";
           if (existingSub) {
             return {
               ...existingSub,
               studentName: student.name,
-              admissionNo: student.admissionNo || student.studentId,
+              admissionNo: `${rollTag}${student.admissionNo || student.studentId}`,
               parentId: student.parentId,
               isPlaceholder: false,
             };
@@ -114,7 +116,7 @@ export default function TeacherHomeworkSubmissionsPage({ params }: { params: { i
             id: `pending_${student.studentId}`,
             studentId: student.studentId,
             studentName: student.name,
-            admissionNo: student.admissionNo || student.studentId,
+            admissionNo: `${rollTag}${student.admissionNo || student.studentId}`,
             parentId: student.parentId,
             status: "PENDING",
             reviewed: false,

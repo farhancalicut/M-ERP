@@ -22,7 +22,8 @@ import {
   GraduationCap,
   ShieldCheck,
   Sparkles,
-  ClipboardList
+  ClipboardList,
+  Hash
 } from "lucide-react";
 import { format } from "date-fns";
 
@@ -296,14 +297,22 @@ export default function PrincipalDashboard() {
 
         {/* Full-width Active Classes Overview */}
         <Card className="shadow-sm border-slate-200 dark:border-slate-800">
-          <CardHeader className="bg-muted/30 border-b border-border/60 p-5 pb-4">
-            <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
-              <BookOpen className="w-5 h-5 text-[#ABC270]" />
-              Active Classes Overview
-            </CardTitle>
-            <CardDescription className="text-xs text-muted-foreground font-medium">
-              Daily attendance and routine completion across all active classes.
-            </CardDescription>
+          <CardHeader className="bg-muted/30 border-b border-border/60 p-5 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
+                <BookOpen className="w-5 h-5 text-[#ABC270]" />
+                Active Classes Overview
+              </CardTitle>
+              <CardDescription className="text-xs text-muted-foreground font-medium">
+                Daily attendance and routine completion across all active classes.
+              </CardDescription>
+            </div>
+            <Button variant="outline" size="sm" asChild className="rounded-xl h-8 px-3 text-xs font-semibold self-start sm:self-auto">
+              <Link href="/students/roll-numbers">
+                <Hash className="w-3.5 h-3.5 mr-1.5" />
+                Manage Roll Numbers
+              </Link>
+            </Button>
           </CardHeader>
           <CardContent className="pt-6">
             {loadingClasses ? (

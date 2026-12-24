@@ -62,6 +62,7 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
     defaultValues: {
       photoUrl: "",
       guardianRelation: "FATHER",
+      rollNumber: null,
       admissionFeePaymentMethod: "PENDING",
     },
     mode: "onChange"
@@ -87,7 +88,7 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
       } else if (currentStepId === "guardian") {
         fieldsToValidate = ['fatherName', 'motherName', 'parentMobile', 'parentEmail', 'address'];
       } else if (currentStepId === "academic") {
-        fieldsToValidate = ['classId', 'admissionDate'];
+        fieldsToValidate = ['classId', 'admissionDate', 'rollNumber'];
       } else if (currentStepId === "payment") {
         fieldsToValidate = ['admissionFeeAmount', 'admissionFeePaymentMethod'];
       }
@@ -559,6 +560,27 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
                 <FormField label="Admission Date" required error={errors.admissionDate?.message}>
                   <Input type="date" {...register("admissionDate", { valueAsDate: true })} />
                 </FormField>
+
+                <FormField
+                  label="Roll Number (Optional)"
+                  error={errors.rollNumber?.message}
+                >
+                  <Input
+                    type="number"
+                    min={1}
+                    step={1}
+                    placeholder="Auto-assigned (next in class)"
+                    {...register("rollNumber", {
+                      setValueAs: (v) =>
+                        v === "" || v === null || v === undefined || Number.isNaN(Number(v))
+                          ? null
+                          : Math.trunc(Number(v)),
+                    })}
+                  />
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    Leave blank to auto-assign the next number in this class.
+                  </p>
+                </FormField>
              </div>
           </div>
 
@@ -622,6 +644,7 @@ export function StudentAdmissionWizard({ onSubmit, isSubmitting, error }: Studen
                     <h4 className="text-sm font-semibold text-primary mb-3">Academic Placement</h4>
                     <dl className="space-y-2 text-sm max-w-sm">
                       <div className="flex justify-between"><dt className="text-muted-foreground">Class:</dt><dd className="font-medium">{classes.find(c => c.id === values.classId)?.name || '—'}</dd></div>
+                      <div className="flex justify-between"><dt className="text-muted-foreground">Roll No:</dt><dd className="font-medium">{values.rollNumber ? `#${values.rollNumber}` : "Auto-assigned (next in class)"}</dd></div>
                       <div className="flex justify-between"><dt className="text-muted-foreground">Admission Date:</dt><dd className="font-medium">{values.admissionDate ? formatDate(values.admissionDate, "dd/MM/yyyy", "—") : '—'}</dd></div>
                     </dl>
                   </div>

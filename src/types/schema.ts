@@ -208,6 +208,7 @@ export interface SalaryPayment extends Omit<BaseEntity, 'status'> {
 export interface Student extends Omit<BaseEntity, 'status'> {
   studentId: string;
   admissionNo?: string;
+  rollNumber?: number | null | undefined;
   name: string;
   gender?: Gender | undefined;
   dob?: Timestamp | undefined;
@@ -328,6 +329,7 @@ export interface Result extends BaseEntity {
 export interface DailyAttendanceRecord {
   status: "PRESENT" | "ABSENT" | "LEAVE" | "NONE";
   remarks?: string;
+  leaveOverridden?: boolean;
   markedBy?: string;
   updatedBy: string;
   updatedAt: Timestamp;
@@ -557,6 +559,8 @@ export interface Notice {
   madrassaId: string;
   createdAt: any;
   updatedAt: any;
+  createdBy?: string;
+  updatedBy?: string;
   title: string;
   description: string;
   attachments?: Attachment[];

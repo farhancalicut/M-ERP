@@ -18,7 +18,8 @@ import {
   FileText,
   Clock,
   ArrowRight,
-  CheckCircle2
+  CheckCircle2,
+  Hash
 } from "lucide-react";
 import { format } from "date-fns";
 import { NoticeBoardWidget } from "@/features/notifications/components/NoticeBoardWidget";
@@ -305,20 +306,31 @@ export default function TeacherDashboard() {
                             )}
                           </div>
 
-                          <div className="pt-3 border-t border-border/60">
+                          <div className="pt-3 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <Button 
                               variant={metrics.attendanceSubmitted ? "outline" : "default"} 
                               size="sm" 
                               asChild 
-                              className={`w-full min-h-[42px] font-bold rounded-xl ${
+                              className={`w-full min-h-[40px] font-bold rounded-xl ${
                                 !metrics.attendanceSubmitted 
                                   ? 'bg-[#5B7527] hover:bg-[#4d6320] text-white dark:bg-[#ABC270] dark:text-[#201A15]' 
                                   : 'border-border text-foreground hover:bg-muted'
                               }`}
                             >
                               <Link href={`/attendance/${cls.id}?date=${format(new Date(), "yyyy-MM-dd")}`}>
-                                <CheckSquare className="w-4 h-4 mr-2" />
+                                <CheckSquare className="w-4 h-4 mr-1.5" />
                                 {metrics.attendanceSubmitted ? 'View Attendance' : 'Take Attendance'}
+                              </Link>
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              asChild
+                              className="w-full min-h-[40px] font-semibold rounded-xl border-border text-foreground hover:bg-muted"
+                            >
+                              <Link href={`/students/roll-numbers?classId=${cls.id}`}>
+                                <Hash className="w-4 h-4 mr-1.5" />
+                                Roll Numbers
                               </Link>
                             </Button>
                           </div>
@@ -384,6 +396,16 @@ export default function TeacherDashboard() {
                     <BookOpen className="w-5 h-5" />
                   </div>
                   <span className="text-xs font-bold text-foreground">Materials</span>
+                </Link>
+
+                <Link
+                  href="/notices"
+                  className="col-span-2 flex items-center justify-center gap-2.5 p-3 border border-border rounded-xl hover:border-primary/50 hover:bg-muted/40 transition-all"
+                >
+                  <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <BellRing className="w-4 h-4" />
+                  </div>
+                  <span className="text-xs font-bold text-foreground">Post Class Notice</span>
                 </Link>
               </CardContent>
             </Card>

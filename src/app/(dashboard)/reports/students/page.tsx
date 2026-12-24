@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { classService } from "@/features/academic/services/classService";
 import { Class } from "@/types/schema";
 import { Student } from "@/features/students/types";
+import { isValidRollNumber, sortStudentsByRoll } from "@/features/students/utils/rollNumberUtils";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 
@@ -41,7 +42,7 @@ export default function StudentReportsPage() {
       if (gender !== "all") filters.gender = gender;
       if (status !== "all") filters.status = status;
       const res = await studentReportService.generateStudentReport(madrassaId, filters);
-      setData(res);
+      setData(classId !== "all" ? sortStudentsByRoll(res) : res);
     } catch (err: any) {
       toast.error(err.message || "Failed to generate report");
     } finally {
@@ -50,6 +51,7 @@ export default function StudentReportsPage() {
   };
 
   const columns = [
+    { header: "Roll No", dataKey: "rollNumber", formatValue: (val: unknown) => (isValidRollNumber(val) ? String(val) : "-") },
     { header: "Adm No", dataKey: "admissionNo" },
     { header: "Name", dataKey: "name" },
     { header: "Gender", dataKey: "gender" },

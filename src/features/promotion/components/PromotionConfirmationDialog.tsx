@@ -32,7 +32,7 @@ export function PromotionConfirmationDialog({ isOpen, onOpenChange, payload, onS
       if (res.newCredentials.length > 0) {
         setCredentials(res.newCredentials);
       } else {
-        toast.success("All students have been processed.");
+        toast.success("All students have been processed. Assign new roll numbers from Students → Roll Numbers.");
         onSuccess?.();
         onOpenChange(false);
         router.push("/promotion/history");
@@ -104,7 +104,7 @@ export function PromotionConfirmationDialog({ isOpen, onOpenChange, payload, onS
           <div className="bg-destructive/15 text-destructive p-4 rounded-md flex gap-3 items-start">
             <AlertTriangle className="h-5 w-5 mt-0.5 shrink-0" />
             <div className="text-sm">
-              Are you sure you want to finalize this promotion? This action will update class strengths, student records, and generate alumni accounts. 
+              Are you sure you want to finalize this promotion? This action will update class strengths, reset roll numbers for the new academic year, and generate alumni accounts. 
               <br /><strong> You can rollback this action later if the next academic year hasn&apos;t started and no marks/attendance have been recorded.</strong>
             </div>
           </div>

@@ -69,6 +69,7 @@ interface ParsedUploadRow {
   name: string;
   classText: string;
   classId: string;
+  rollNumber?: number | null | undefined;
   parentMobile: string;
   fatherName: string;
   gender: "" | Gender;
@@ -212,6 +213,7 @@ export default function ImportStudentsPage() {
           "Parent Mobile": "9876543210",
           "Father Name (Optional)": "Abdul Rahman",
           "Gender (Optional)": "MALE",
+          "Roll Number (Optional)": "",
         },
         {
           "Student Name": "Fathima Ali",
@@ -219,6 +221,7 @@ export default function ImportStudentsPage() {
           "Parent Mobile": "9876543210",
           "Father Name (Optional)": "Abdul Rahman",
           "Gender (Optional)": "FEMALE",
+          "Roll Number (Optional)": "",
         },
       ];
 
@@ -279,6 +282,12 @@ export default function ImportStudentsPage() {
         const parentMobile = normalizeMobile(mobileRaw);
         const fatherName = pickField(raw, ["father name", "father"]);
         const genderRaw = pickField(raw, ["gender"]).toUpperCase();
+        const rollRaw = pickField(raw, ["roll number", "roll no", "roll"]);
+        const parsedRoll = rollRaw ? Number(rollRaw) : null;
+        const rollNumber =
+          parsedRoll !== null && Number.isInteger(parsedRoll) && parsedRoll >= 1
+            ? parsedRoll
+            : null;
         const gender: "" | Gender =
           genderRaw === "MALE" || genderRaw === "M"
             ? "MALE"
@@ -292,6 +301,8 @@ export default function ImportStudentsPage() {
         else if (!matchedClass?.id) error = `Unknown class "${classText || "-"}"`;
         else if (parentMobile.length < 8 || parentMobile.length > 15) {
           error = "Invalid mobile number";
+        } else if (rollRaw && rollNumber === null) {
+          error = "Roll Number must be a positive whole number";
         }
 
         return {
@@ -299,6 +310,7 @@ export default function ImportStudentsPage() {
           name,
           classText,
           classId: matchedClass?.id || "",
+          rollNumber,
           parentMobile,
           fatherName,
           gender,
@@ -327,6 +339,7 @@ export default function ImportStudentsPage() {
       name: r.name,
       classId: r.classId,
       className: classMapById.get(r.classId) || r.classText,
+      ...(r.rollNumber ? { rollNumber: r.rollNumber } : {}),
       parentMobile: r.parentMobile,
       ...(r.fatherName ? { fatherName: r.fatherName } : {}),
       ...(r.gender ? { gender: r.gender } : {}),

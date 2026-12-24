@@ -24,6 +24,7 @@ export const noticeService = {
     filters?: {
       status?: Notice['status'];
       targetRoles?: string[];
+      classIds?: string[];
       pinned?: boolean;
       includeExpired?: boolean;
     },
@@ -58,6 +59,15 @@ export const noticeService = {
             noticeRoles.length > 0 &&
             !noticeRoles.includes("ALL" as Notice["targetRoles"][number]) &&
             !requestedRoles.some((r) => noticeRoles.includes(r as Notice["targetRoles"][number]))
+          ) {
+            return false;
+          }
+        }
+        if (filters?.classIds !== undefined && !hasOverseerRole) {
+          const noticeClasses = n.targetClasses ?? [];
+          if (
+            noticeClasses.length > 0 &&
+            !noticeClasses.some((cid) => filters.classIds!.includes(cid))
           ) {
             return false;
           }
@@ -114,20 +124,34 @@ export const noticeService = {
       updatedAt: serverTimestamp(),
     });
 
-    // Fire a notification to each targeted role group (best-effort)
+    // Fire a notification to targeted class(es) when specified, otherwise each targeted role group (best-effort)
     if (notice) {
-      const roles = notice.targetRoles ?? [];
-      for (const role of roles) {
+      if (notice.targetClasses && notice.targetClasses.length > 0) {
         notificationService.createNotificationSafe({
           madrassaId: notice.madrassaId,
           type: "NOTICE",
           title: notice.title,
           message: notice.description.slice(0, 160),
-          receiverType: role as ReceiverType,
+          receiverType: "CLASS",
+          receiverIds: notice.targetClasses,
           priority: notice.pinned ? "HIGH" : "MEDIUM",
           status: "ACTIVE",
           readBy: [],
         });
+      } else {
+        const roles = notice.targetRoles ?? [];
+        for (const role of roles) {
+          notificationService.createNotificationSafe({
+            madrassaId: notice.madrassaId,
+            type: "NOTICE",
+            title: notice.title,
+            message: notice.description.slice(0, 160),
+            receiverType: role as ReceiverType,
+            priority: notice.pinned ? "HIGH" : "MEDIUM",
+            status: "ACTIVE",
+            readBy: [],
+          });
+        }
       }
     }
   },
@@ -144,7 +168,11 @@ export const noticeService = {
   /**
    * Index-free fetch of currently active (PUBLISHED & non-expired) notices for startup popup.
    */
-  getActiveNotices: async (madrassaId: string, role?: string): Promise<Notice[]> => {
+  getActiveNotices: async (
+    madrassaId: string,
+    role?: string,
+    classIds?: string[]
+  ): Promise<Notice[]> => {
     const q = query(
       collection(db, COLLECTION),
       where("madrassaId", "==", madrassaId),
@@ -160,12 +188,16 @@ export const noticeService = {
         const expMs = n.expiryDate?.toDate?.()?.getTime?.();
         if (expMs !== undefined && expMs < now) return false;
         if (isStaffOverseer || !role) return true;
-        return (
+        const roleMatch =
           !n.targetRoles ||
           n.targetRoles.length === 0 ||
           n.targetRoles.includes("ALL" as Notice["targetRoles"][number]) ||
-          n.targetRoles.includes(role as Notice["targetRoles"][number])
-        );
+          n.targetRoles.includes(role as Notice["targetRoles"][number]);
+        if (!roleMatch) return false;
+        if (classIds !== undefined && n.targetClasses && n.targetClasses.length > 0) {
+          return n.targetClasses.some((cid) => classIds.includes(cid));
+        }
+        return true;
       });
 
     active.sort((a, b) => {

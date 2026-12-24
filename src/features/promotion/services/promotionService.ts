@@ -20,6 +20,7 @@ import { Promotion, PromotionStudent, Student, Class, Result } from "@/types/sch
 import { alumniService } from "./alumniService";
 import { studentFeeService } from "@/features/fees/services/studentFeeService";
 import { counterService } from "@/services/counterService";
+import { sortStudentsByRoll } from "@/features/students/utils/rollNumberUtils";
 
 const COLLECTION = "promotions";
 
@@ -53,20 +54,24 @@ export const promotionService = {
     );
     const studentsSnap = await getDocs(studentQ);
     
-    const candidates: PromotionStudent[] = [];
-    studentsSnap.forEach(snap => {
-       const student = snap.data() as Student;
-       // Result.students map is keyed by student.studentId (admission-style ID)
-       const sResult = resultData.students[student.studentId];
-       candidates.push({
-          studentId: student.studentId,
-          studentName: student.name,
-          previousClassId: classId,
-          // If no result found (student added after exam), default to DETAINED
-          resultStatus: sResult ? sResult.resultStatus : "NO_RESULT",
-          action: sResult?.resultStatus === "PASS" ? (isHighestClass ? "ALUMNI" : "PROMOTED") : "DETAINED",
-          override: false
-       });
+    const activeStudents: Student[] = [];
+    studentsSnap.forEach((snap) => {
+      activeStudents.push({ ...snap.data(), studentId: snap.id } as Student);
+    });
+
+    const sortedStudents = sortStudentsByRoll(activeStudents);
+    const candidates: PromotionStudent[] = sortedStudents.map((student) => {
+      // Result.students map is keyed by student.studentId (admission-style ID)
+      const sResult = resultData.students[student.studentId];
+      return {
+        studentId: student.studentId,
+        studentName: student.name,
+        previousClassId: classId,
+        // If no result found (student added after exam), default to DETAINED
+        resultStatus: sResult ? sResult.resultStatus : "NO_RESULT",
+        action: sResult?.resultStatus === "PASS" ? (isHighestClass ? "ALUMNI" : "PROMOTED") : "DETAINED",
+        override: false,
+      };
     });
 
     return candidates;
@@ -177,6 +182,7 @@ export const promotionService = {
           transaction.update(studentRef, {
             classId: payload.toClassId,
             academicYearId: payload.nextAcademicYearId,
+            rollNumber: null,
             updatedAt: serverTimestamp(),
             updatedBy: payload.processedByUid
           });
@@ -186,6 +192,7 @@ export const promotionService = {
         } else if (s.action === "DETAINED") {
           transaction.update(studentRef, {
             academicYearId: payload.nextAcademicYearId,
+            rollNumber: null,
             updatedAt: serverTimestamp(),
             updatedBy: payload.processedByUid
           });
@@ -195,6 +202,7 @@ export const promotionService = {
         } else if (s.action === "ALUMNI") {
           transaction.update(studentRef, {
             status: "ALUMNI",
+            rollNumber: null,
             updatedAt: serverTimestamp(),
             updatedBy: payload.processedByUid
           });

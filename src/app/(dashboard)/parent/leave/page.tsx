@@ -16,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PlusCircle, CalendarOff, Clock, CheckCircle2, XCircle, Loader2 } from "lucide-react";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
 
 const LEAVE_TYPES: { value: LeaveType; label: string }[] = [
@@ -98,8 +98,8 @@ export default function ParentLeavePage() {
         classId: student.classId,
         parentUserId: userData.uid,
         leaveType: form.leaveType,
-        fromDate: new Date(form.fromDate),
-        toDate: new Date(form.toDate),
+        fromDate: parseISO(form.fromDate),
+        toDate: parseISO(form.toDate),
         reason: form.reason.trim(),
         createdBy: userData.uid,
       };

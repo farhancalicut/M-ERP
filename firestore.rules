@@ -265,13 +265,13 @@ service cloud.firestore {
     // Assumed Data Model for Parent updates to students/{id}:
     // Parents may only update their linked child's personal/profile fields.
     // Immutable / administrative keys blocked:
-    //   madrassaId, studentId, admissionNo, parentId, classId, status,
+    //   madrassaId, studentId, admissionNo, parentId, classId, rollNumber, status,
     //   isAlumniEligible, createdAt, createdBy, deletedAt, deletedBy, admissionDate
     function isValidParentStudentUpdate(data, prevData) {
       let affected = data.diff(prevData).affectedKeys();
       return !affected.hasAny([
           'madrassaId', 'studentId', 'admissionNo', 'parentId',
-          'classId', 'status', 'isAlumniEligible', 'createdAt', 'createdBy',
+          'classId', 'rollNumber', 'status', 'isAlumniEligible', 'createdAt', 'createdBy',
           'deletedAt', 'deletedBy', 'admissionDate'
         ]) &&
         affected.hasOnly([
@@ -296,21 +296,32 @@ service cloud.firestore {
         (!('updatedBy' in affected) || (data.updatedBy is string && data.updatedBy.size() <= 128));
     }
 
+    // Validate optional class-scoped student rollNumber (int >= 1 or null)
+    function isValidStudentRollNumber(data) {
+      return data.get('rollNumber', null) == null ||
+             (data.rollNumber is int && data.rollNumber >= 1);
+    }
+
     match /students/{id} {
       // List/query: tenant-scoped; staff can list all in tenant, parents can list in tenant (app filters by parentId/parentUid)
       allow list: if isSuperAdmin() || (canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal() || isTeacher() || isParent()));
       allow get: if isSuperAdmin() || (signedIn() && isActive() && isNotLocked() && resource == null) || (canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal() || isTeacher() || (isParent() && isParentDocOwner(resource.data.get('parentId', '')))));
-      allow create: if isSuperAdmin() || (canWrite(request.resource.data.madrassaId) && (isManagement() || isPrincipal()));
-      allow update: if isSuperAdmin() || (canWrite(resource.data.madrassaId) && (
-        isManagement() ||
-        isPrincipal() ||
-        (isTeacher() && isAssignedClass(resource.data.classId)) ||
+      allow create: if isSuperAdmin() || (canWrite(request.resource.data.madrassaId) && (isManagement() || isPrincipal()) && isValidStudentRollNumber(request.resource.data));
+      allow update: if isSuperAdmin() || (
+        canWrite(resource.data.madrassaId) &&
+        request.resource.data.madrassaId == resource.data.madrassaId &&
+        (!('rollNumber' in request.resource.data.diff(resource.data).affectedKeys()) || isValidStudentRollNumber(request.resource.data)) &&
         (
-          isParent() &&
-          isParentDocOwner(resource.data.get('parentId', '')) &&
-          isValidParentStudentUpdate(request.resource.data, resource.data)
+          isManagement() ||
+          isPrincipal() ||
+          (isTeacher() && isAssignedClass(resource.data.classId) && request.resource.data.classId == resource.data.classId) ||
+          (
+            isParent() &&
+            isParentDocOwner(resource.data.get('parentId', '')) &&
+            isValidParentStudentUpdate(request.resource.data, resource.data)
+          )
         )
-      ));
+      );
       allow delete: if isSuperAdmin() || (canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal()));
     }
 
@@ -653,10 +664,113 @@ service cloud.firestore {
       allow delete: if canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal());
     }
 
+    // Assumed Data Model for notices/{id}:
+    // - id: string (optional, 1..128 chars)
+    // - madrassaId: string (required, immutable, 1..128 chars)
+    // - title: string (required, 1..200 chars)
+    // - description: string (required, 1..20000 chars)
+    // - attachments: list (optional, max 10 items)
+    // - targetRoles: list (required, 0..10 items; teachers restricted to ['PARENT'])
+    // - targetClasses: list (optional, max 200 items; teachers require >= 1 assigned class ID)
+    // - targetStudentIds: list (optional, max 500 items)
+    // - expiryDate: timestamp (required)
+    // - pinned: bool (optional)
+    // - status: string (required, 'DRAFT' | 'PUBLISHED' | 'EXPIRED' | 'ARCHIVED')
+    // - publishedAt: timestamp (optional)
+    // - publishedBy: string (optional, <= 128 chars)
+    // - createdBy, updatedBy: string (optional for Mgmt/Principal; createdBy required == auth.uid & immutable for Teacher, <= 128 chars)
+    // - createdAt, updatedAt: timestamp (optional, createdAt immutable)
+    function isValidNotice(data) {
+      return data.keys().hasAll(['madrassaId', 'title', 'description', 'targetRoles', 'expiryDate', 'status']) &&
+        data.keys().hasOnly([
+          'id', 'madrassaId', 'title', 'description', 'attachments',
+          'targetRoles', 'targetClasses', 'targetStudentIds',
+          'expiryDate', 'pinned', 'status',
+          'publishedAt', 'publishedBy',
+          'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        (!('id' in data) || (data.id is string && data.id.size() >= 1 && data.id.size() <= 128)) &&
+        data.madrassaId is string && data.madrassaId.size() >= 1 && data.madrassaId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 20000 &&
+        (!('attachments' in data) || (data.attachments is list && data.attachments.size() <= 10)) &&
+        data.targetRoles is list && data.targetRoles.size() <= 10 &&
+        data.targetRoles.hasOnly(['ALL', 'MANAGEMENT', 'PRINCIPAL', 'TEACHER', 'PARENT', 'ALUMNI']) &&
+        (!('targetClasses' in data) || (data.targetClasses is list && data.targetClasses.size() <= 200)) &&
+        (!('targetStudentIds' in data) || (data.targetStudentIds is list && data.targetStudentIds.size() <= 500)) &&
+        data.expiryDate is timestamp &&
+        (!('pinned' in data) || data.pinned is bool) &&
+        data.status is string && data.status in ['DRAFT', 'PUBLISHED', 'EXPIRED', 'ARCHIVED'] &&
+        (!('publishedAt' in data) || data.publishedAt is timestamp) &&
+        (!('publishedBy' in data) || (data.publishedBy is string && data.publishedBy.size() <= 128)) &&
+        (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() <= 128)) &&
+        (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isTeacherAssignedNoticeClasses(classIds) {
+      let uDoc = userDoc();
+      return classIds is list &&
+        classIds.size() >= 1 &&
+        classIds.size() <= 50 &&
+        (
+          (
+            uDoc != null &&
+            'assignedClassIds' in uDoc &&
+            uDoc.assignedClassIds is list &&
+            uDoc.assignedClassIds.hasAll(classIds)
+          ) ||
+          (
+            classIds.size() == 1 &&
+            classIds[0] is string &&
+            classIds[0].size() >= 1 &&
+            classIds[0].size() <= 128 &&
+            classIds[0].matches('^[^/]+$') &&
+            isTimetableClassTeacher(classIds[0])
+          )
+        );
+    }
+
+    function isValidTeacherNoticeScope(data) {
+      return data.targetRoles is list &&
+        data.targetRoles.size() == 1 &&
+        data.targetRoles.hasOnly(['PARENT']) &&
+        'targetClasses' in data &&
+        isTeacherAssignedNoticeClasses(data.targetClasses);
+    }
+
     match /notices/{id} {
       allow read: if resource == null || canAccess(resource.data.madrassaId);
-      allow create: if canWrite(request.resource.data.madrassaId) && (isManagement() || isPrincipal());
-      allow update, delete: if canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal());
+      allow create: if canWrite(request.resource.data.madrassaId) &&
+                       isValidNotice(request.resource.data) && (
+                         isManagement() ||
+                         isPrincipal() ||
+                         (
+                           isTeacher() &&
+                           request.resource.data.get('createdBy', '') == request.auth.uid &&
+                           (!('publishedBy' in request.resource.data) || request.resource.data.publishedBy == request.auth.uid) &&
+                           (!('updatedBy' in request.resource.data) || request.resource.data.updatedBy == request.auth.uid) &&
+                           isValidTeacherNoticeScope(request.resource.data)
+                         )
+                       );
+      allow update: if canWrite(resource.data.madrassaId) &&
+                       request.resource.data.madrassaId == resource.data.madrassaId &&
+                       (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt) &&
+                       (!('createdBy' in resource.data) || request.resource.data.createdBy == resource.data.createdBy) &&
+                       isValidNotice(request.resource.data) && (
+                         isManagement() ||
+                         isPrincipal() ||
+                         (
+                           isTeacher() &&
+                           resource.data.get('createdBy', '') == request.auth.uid &&
+                           request.resource.data.get('createdBy', '') == resource.data.createdBy &&
+                           (!('publishedBy' in request.resource.data) || request.resource.data.publishedBy == request.auth.uid || ('publishedBy' in resource.data && request.resource.data.publishedBy == resource.data.publishedBy)) &&
+                           (!('updatedBy' in request.resource.data) || request.resource.data.updatedBy == request.auth.uid || ('updatedBy' in resource.data && request.resource.data.updatedBy == resource.data.updatedBy)) &&
+                           isValidTeacherNoticeScope(request.resource.data)
+                         )
+                       );
+      allow delete: if canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal());
     }
 
     // Assumed Data Model for calendarEvents/{id}:

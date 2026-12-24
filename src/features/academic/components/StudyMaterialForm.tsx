@@ -131,7 +131,13 @@ export function StudyMaterialForm({ initialData, onSubmit, isLoading, classes, s
         <div className="space-y-4 border rounded-md p-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Files (Required, Max 10)</label>
-            <FileUpload onUpload={handleUpload} maxSizeMB={10} label="Upload File" />
+            <FileUpload
+              onUpload={handleUpload}
+              maxSizeMB={10}
+              accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.mp3,.mp4,.doc,.docx,.ppt,.pptx,image/jpeg,image/png,image/webp,image/gif,application/pdf,audio/*,video/*"
+              allowedDescription="JPG, PNG, WEBP, PDF, Audio, Video, or Office documents"
+              label="Upload File"
+            />
           </div>
           {form.formState.errors.files && (
             <p className="text-sm text-destructive">{form.formState.errors.files.message as string}</p>

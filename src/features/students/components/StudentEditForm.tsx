@@ -26,7 +26,7 @@ interface StudentEditFormProps {
 
 export function StudentEditForm({ initialData, classes, onSubmit, isSubmitting, error, onCancel }: StudentEditFormProps) {
   const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<StudentEditData>({
-    resolver: zodResolver(studentEditSchema),
+    resolver: zodResolver(studentEditSchema) as any,
     defaultValues: {
       name: initialData.name,
       gender: initialData.gender || "MALE",
@@ -34,6 +34,7 @@ export function StudentEditForm({ initialData, classes, onSubmit, isSubmitting, 
       admissionDate: initialData.admissionDate?.toDate ? initialData.admissionDate.toDate() : new Date(),
       bloodGroup: initialData.bloodGroup || "",
       classId: initialData.classId,
+      rollNumber: initialData.rollNumber ?? null,
       address: initialData.address || "",
       photoUrl: initialData.photoUrl || "",
       medicalNotes: initialData.medicalNotes || "",
@@ -127,7 +128,15 @@ export function StudentEditForm({ initialData, classes, onSubmit, isSubmitting, 
 
       <FormSection title="Academic Information">
         <FormField label="Class" required error={errors.classId?.message}>
-          <Select value={watch("classId")} onValueChange={(val) => setValue("classId", val, { shouldValidate: true })}>
+          <Select
+            value={watch("classId")}
+            onValueChange={(val) => {
+              setValue("classId", val, { shouldValidate: true });
+              if (val !== initialData.classId) {
+                setValue("rollNumber", null, { shouldValidate: true });
+              }
+            }}
+          >
             <SelectTrigger><SelectValue placeholder="Select a class" /></SelectTrigger>
             <SelectContent>
               {classes.map((cls) => (
@@ -139,6 +148,21 @@ export function StudentEditForm({ initialData, classes, onSubmit, isSubmitting, 
         
         <FormField label="Admission Date" required error={errors.admissionDate?.message}>
           <Input type="date" {...register("admissionDate", { valueAsDate: true })} />
+        </FormField>
+
+        <FormField label="Roll Number" error={errors.rollNumber?.message}>
+          <Input
+            type="number"
+            min={1}
+            step={1}
+            placeholder="Not assigned"
+            {...register("rollNumber", {
+              setValueAs: (v) =>
+                v === "" || v === null || v === undefined || Number.isNaN(Number(v))
+                  ? null
+                  : Math.trunc(Number(v)),
+            })}
+          />
         </FormField>
       </FormSection>
 

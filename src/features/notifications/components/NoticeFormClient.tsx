@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Plus, Edit } from "lucide-react";
 import {
@@ -13,28 +13,56 @@ import {
 import { NoticeFormValues } from "../schemas/notificationSchemas";
 import { NoticeForm } from "./NoticeForm";
 import { noticeService } from "../services/noticeService";
+import { classService } from "@/features/academic/services/classService";
 import { useAuth } from "@/hooks/useAuth";
 import { Timestamp } from "firebase/firestore";
-import { Notice } from "@/types/schema";
+import { Class, Notice } from "@/types/schema";
 
 interface NoticeFormClientProps {
   initialData?: Notice;
+  classes?: Class[];
   onSuccess?: () => void;
   trigger?: React.ReactNode;
 }
 
-export function NoticeFormClient({ initialData, onSuccess, trigger }: NoticeFormClientProps) {
+export function NoticeFormClient({ initialData, classes: propClasses, onSuccess, trigger }: NoticeFormClientProps) {
   const { userData } = useAuth();
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string>();
+  const [fetchedClasses, setFetchedClasses] = useState<Class[]>([]);
 
   const isEdit = !!initialData;
+  const isTeacher = userData?.role === "TEACHER";
+  const myUid = userData?.uid || (userData as { id?: string } | null)?.id || "";
+
+  useEffect(() => {
+    if (!open || propClasses || !userData?.madrassaId) return;
+    classService
+      .getClasses(userData.madrassaId, "ACTIVE", undefined, 200)
+      .then((res) => setFetchedClasses(res.classes || []))
+      .catch(() => setFetchedClasses([]));
+  }, [open, propClasses, userData?.madrassaId]);
+
+  const allClasses = propClasses ?? fetchedClasses;
+  const assignedSet = new Set(userData?.assignedClassIds || []);
+  const visibleClasses = isTeacher
+    ? allClasses.filter(
+        (c) =>
+          (c.id && assignedSet.has(c.id)) ||
+          (Boolean(myUid) && c.classTeacherId === myUid)
+      )
+    : allClasses;
 
   const handleSubmit = async (data: NoticeFormValues) => {
     if (!userData) return;
     setIsSubmitting(true);
     setError(undefined);
+
+    const effectiveRoles = isTeacher ? ["PARENT"] : data.targetRoles;
+    const effectiveClasses = isTeacher
+      ? (data.targetClasses || []).filter((cid) => visibleClasses.some((c) => c.id === cid))
+      : data.targetClasses || [];
 
     try {
       if (isEdit) {
@@ -42,41 +70,46 @@ export function NoticeFormClient({ initialData, onSuccess, trigger }: NoticeForm
           title: data.title,
           description: data.description,
           attachments: data.attachments || [],
-          targetRoles: data.targetRoles as any[],
-          targetClasses: data.targetClasses,
+          targetRoles: effectiveRoles as any[],
+          targetClasses: effectiveClasses,
           targetStudentIds: data.targetStudentIds,
           expiryDate: Timestamp.fromDate(data.expiryDate),
           pinned: data.pinned,
           status: data.status,
+          updatedBy: myUid,
         });
         if (data.status === "PUBLISHED" && initialData?.status !== "PUBLISHED") {
-            await noticeService.publishNotice(initialData!.id, userData.uid, {
-              ...initialData,
-              ...data,
-              madrassaId: userData.madrassaId,
-              targetRoles: data.targetRoles as any[],
-              expiryDate: Timestamp.fromDate(data.expiryDate),
-            } as any);
+          await noticeService.publishNotice(initialData!.id, myUid, {
+            ...initialData,
+            ...data,
+            madrassaId: userData.madrassaId,
+            targetRoles: effectiveRoles as any[],
+            targetClasses: effectiveClasses,
+            expiryDate: Timestamp.fromDate(data.expiryDate),
+          } as any);
         }
       } else {
         const noticeId = await noticeService.createNotice({
           madrassaId: userData.madrassaId,
+          createdBy: myUid,
+          updatedBy: myUid,
           title: data.title,
           description: data.description,
           attachments: data.attachments || [],
-          targetRoles: data.targetRoles as any[],
-          targetClasses: data.targetClasses,
+          targetRoles: effectiveRoles as any[],
+          targetClasses: effectiveClasses,
           targetStudentIds: data.targetStudentIds,
           expiryDate: Timestamp.fromDate(data.expiryDate),
           pinned: data.pinned,
           status: data.status,
         });
         if (data.status === "PUBLISHED") {
-          await noticeService.publishNotice(noticeId, userData.uid, {
+          await noticeService.publishNotice(noticeId, myUid, {
             madrassaId: userData.madrassaId,
             title: data.title,
             description: data.description,
-            targetRoles: data.targetRoles as any[],
+            targetRoles: effectiveRoles as any[],
+            targetClasses: effectiveClasses,
             pinned: data.pinned,
           } as any);
         }
@@ -117,22 +150,16 @@ export function NoticeFormClient({ initialData, onSuccess, trigger }: NoticeForm
         <DialogHeader>
           <DialogTitle>{isEdit ? "Edit Notice" : "Create Notice"}</DialogTitle>
         </DialogHeader>
-        {defaultValues ? (
-          <NoticeForm 
-            onSubmit={handleSubmit} 
-            onCancel={() => setOpen(false)}
-            defaultValues={defaultValues}
-            isSubmitting={isSubmitting} 
-            error={error} 
-          />
-        ) : (
-          <NoticeForm 
-            onSubmit={handleSubmit} 
-            onCancel={() => setOpen(false)}
-            isSubmitting={isSubmitting} 
-            error={error} 
-          />
-        )}
+        <NoticeForm
+          key={`${open}-${visibleClasses.length}-${initialData?.id || "new"}`}
+          classes={visibleClasses}
+          isTeacher={isTeacher}
+          onSubmit={handleSubmit}
+          onCancel={() => setOpen(false)}
+          {...(defaultValues ? { defaultValues } : {})}
+          isSubmitting={isSubmitting}
+          error={error}
+        />
       </DialogContent>
     </Dialog>
   );

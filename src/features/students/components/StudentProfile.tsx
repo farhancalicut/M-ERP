@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/utils/date";
+import { isValidRollNumber } from "../utils/rollNumberUtils";
 
 export function StudentProfile({ student, className, parent }: { student: Student, className?: string, parent?: Parent | null }) {
   return (
@@ -15,7 +16,15 @@ export function StudentProfile({ student, className, parent }: { student: Studen
           </Avatar>
           <div className="text-center sm:text-left space-y-1 flex-1">
             <h2 className="text-2xl font-bold">{student.name}</h2>
-            <div className="flex items-center justify-center sm:justify-start gap-2 text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-muted-foreground">
+              {isValidRollNumber(student.rollNumber) && (
+                <>
+                  <Badge variant="secondary" className="font-mono text-xs font-bold bg-[#ABC270]/25 text-[#473C33] dark:text-[#ABC270] border-0">
+                    Roll #{student.rollNumber}
+                  </Badge>
+                  <span>•</span>
+                </>
+              )}
               <span>{student.admissionNo}</span>
               <span>•</span>
               <span>Class {className || student.classId}</span>

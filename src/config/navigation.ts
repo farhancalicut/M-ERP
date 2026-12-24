@@ -55,6 +55,7 @@ export const navigationConfig: Partial<Record<Role, { title: string; href: strin
     { title: "Marks", href: "/marks", icon: ClipboardList },
     { title: "Results", href: "/results", icon: TrendingUp },
     { title: "Collect Fees", href: "/finance", icon: CreditCard },
+    { title: "Notices", href: "/notices", icon: Bell },
     { title: "Calendar", href: "/calendar", icon: CalendarDays },
     { title: "Timetable", href: "/timetable", icon: CalendarClock },
     { title: "Leave", href: "/teacher/leave", icon: CalendarOff },

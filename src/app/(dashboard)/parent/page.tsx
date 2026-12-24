@@ -34,6 +34,7 @@ import { attendanceSettingsService } from "@/features/settings/services/attendan
 import { Result, Exam, Notice, Homework, HomeworkSubmission, TimetableSlot } from "@/types/schema";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { isValidRollNumber } from "@/features/students/utils/rollNumberUtils";
 
 type AttendanceStatus = "PRESENT" | "ABSENT" | "LEAVE" | "LATE" | "NOT_RECORDED";
 
@@ -291,7 +292,11 @@ export default function ParentDashboard() {
           .getStudentSubmissions(madrassaId, studentId, undefined, 200)
           .catch(() => ({ submissions: [] as HomeworkSubmission[] })),
         resultService.getStudentPublishedResults(madrassaId, academicYearId, [studentId]),
-        noticeService.getNotices(madrassaId, { status: "PUBLISHED", targetRoles: ["PARENT"] }, 3),
+        noticeService.getNotices(
+          madrassaId,
+          { status: "PUBLISHED", targetRoles: ["PARENT"], classIds: [student.classId] },
+          3
+        ),
         classService.getClass(student.classId),
         getDocs(query(
           collection(db, "dailyRoutineLogs"),
@@ -485,6 +490,7 @@ export default function ParentDashboard() {
               </p>
               <p className="text-[11px] text-muted-foreground font-medium">
                 {data?.className ? `Class ${data.className} • ` : ""}
+                {isValidRollNumber(selectedChild.rollNumber) ? `Roll #${selectedChild.rollNumber} • ` : ""}
                 Adm: {selectedChild.admissionNo || "—"}
               </p>
             </div>

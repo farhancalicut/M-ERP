@@ -80,10 +80,21 @@ export function SubmissionForm({ initialData, onSubmit, isLoading, disabled }: S
         />
 
         <div className="space-y-4 border rounded-md p-4">
-          <div className="flex items-center justify-between">
-            <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Attachments (Optional, Max 5)</label>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Attachments (Optional, Max 5)</label>
+              <p className="text-xs text-muted-foreground mt-1">
+                Allowed formats: JPG, PNG, WEBP, GIF images (max 1MB) or PDF (max 5MB).
+              </p>
+            </div>
             {!disabled && (
-              <FileUpload onUpload={handleUpload} maxSizeMB={5} label="Upload Work" />
+              <FileUpload
+                onUpload={handleUpload}
+                maxSizeMB={5}
+                accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,image/jpeg,image/png,image/webp,image/gif,application/pdf"
+                allowedDescription="JPG, PNG, WEBP, GIF images or PDF"
+                label="Upload Work"
+              />
             )}
           </div>
           {form.formState.errors.attachments && (

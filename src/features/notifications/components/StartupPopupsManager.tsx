@@ -31,6 +31,7 @@ import { db } from "@/lib/firebase/firestore";
 import { useAuthStore } from "@/stores/authStore";
 import { safeSessionStorage } from "@/lib/safeStorage";
 import { noticeService } from "@/features/notifications/services/noticeService";
+import { studentService } from "@/features/students/services/studentService";
 import {
   actionAlertsService,
   RoleActionAlert,
@@ -117,9 +118,22 @@ export function StartupPopupsManager() {
     if (!shouldCheckNotices && !shouldCheckActions) return;
 
     async function loadStartupPopups() {
+      let viewerClassIds: string[] | undefined = undefined;
+      if (userData!.role === "PARENT") {
+        try {
+          const parentIdentifier = (userData as any).domainId || userData!.uid;
+          const myStudents = await studentService.getStudentsByParent(userData!.madrassaId, parentIdentifier);
+          viewerClassIds = Array.from(new Set(myStudents.map((s) => s.classId).filter(Boolean)));
+        } catch {
+          viewerClassIds = [];
+        }
+      } else if (userData!.role === "TEACHER") {
+        viewerClassIds = userData!.assignedClassIds || [];
+      }
+
       const [noticesRes, actionsRes] = await Promise.allSettled([
         shouldCheckNotices
-          ? noticeService.getActiveNotices(userData!.madrassaId, userData!.role)
+          ? noticeService.getActiveNotices(userData!.madrassaId, userData!.role, viewerClassIds)
           : Promise.resolve([] as Notice[]),
         shouldCheckActions
           ? actionAlertsService.getPendingActions(

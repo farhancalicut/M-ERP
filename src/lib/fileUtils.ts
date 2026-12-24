@@ -22,18 +22,30 @@ export function isPdfFileMeta(
 
 /**
  * Normalizes a file URL for inline preview:
- * Older Cloudinary PDF uploads injected `/fl_attachment/` into `/image/upload/`,
- * which forces `Content-Disposition: attachment` and breaks iframe previews.
+ * - Older Cloudinary PDF uploads injected `/fl_attachment/` into `/image/upload/`,
+ *   which forces `Content-Disposition: attachment` and breaks iframe previews.
+ * - Legacy `.heic`/`.heif` image uploads on Cloudinary cannot render directly in
+ *   Chrome/Android/Windows browsers; adding `f_jpg,q_auto` serves a standard JPEG.
  */
 export function getPreviewableFileUrl(fileUrl: string): string {
   if (!fileUrl) return "";
+  let normalized = fileUrl;
   if (
-    fileUrl.includes("res.cloudinary.com") &&
-    fileUrl.includes("/image/upload/fl_attachment/")
+    normalized.includes("res.cloudinary.com") &&
+    normalized.includes("/image/upload/fl_attachment/")
   ) {
-    return fileUrl.replace("/image/upload/fl_attachment/", "/image/upload/");
+    normalized = normalized.replace("/image/upload/fl_attachment/", "/image/upload/");
   }
-  return fileUrl;
+  const basePath = (normalized.split("?")[0] ?? "").toLowerCase();
+  if (
+    normalized.includes("res.cloudinary.com") &&
+    normalized.includes("/image/upload/") &&
+    /\.(heic|heif)$/i.test(basePath) &&
+    !normalized.includes("/image/upload/f_jpg")
+  ) {
+    normalized = normalized.replace("/image/upload/", "/image/upload/f_jpg,q_auto/");
+  }
+  return normalized;
 }
 
 /**

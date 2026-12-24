@@ -15,11 +15,12 @@ import {
   QueryDocumentSnapshot,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
-import { Attendance, DailyAttendanceRecord } from "@/types/schema";
+import { Attendance, DailyAttendanceRecord, LeaveRequest } from "@/types/schema";
 import { Role } from "@/types/enums";
 import { Student } from "@/features/students/types";
 import { differenceInDays, startOfDay, parseISO } from "date-fns";
 import { AttendanceSettings } from "@/types/schema";
+import { leaveService } from "@/features/leave/services/leaveService";
 
 const COLLECTION = "attendance";
 const STUDENTS_COLLECTION = "students";
@@ -81,19 +82,27 @@ export const attendanceService = {
     date: string, // YYYY-MM-DD
     createdByUserId: string,
     createdByRole: Role,
-    settings?: Pick<AttendanceSettings, 'defaultStatus'>
+    settings?: Pick<AttendanceSettings, 'defaultStatus'>,
+    prefetchedApprovedLeaves?: Record<string, LeaveRequest>
   ): Promise<Attendance> => {
     const docId = attendanceService.getDocId(classId, date);
     const docRef = doc(db, COLLECTION, docId);
 
-    // 1. Fetch active students for this class first (outside transaction, since it's just a read)
+    // 1. Fetch active students and approved leaves for this class & date
     const studentsQuery = query(
       collection(db, STUDENTS_COLLECTION),
       where("madrassaId", "==", madrassaId),
       where("classId", "==", classId),
       where("status", "==", "ACTIVE")
     );
-    const studentsSnap = await getDocs(studentsQuery);
+    const [studentsSnap, approvedLeaves] = await Promise.all([
+      getDocs(studentsQuery),
+      prefetchedApprovedLeaves
+        ? Promise.resolve(prefetchedApprovedLeaves)
+        : leaveService
+            .getApprovedStudentLeavesForDate(madrassaId, classId, date)
+            .catch(() => ({} as Record<string, LeaveRequest>)),
+    ]);
     const students: Student[] = studentsSnap.docs.map((d) => {
       const data = d.data();
       return {
@@ -107,18 +116,33 @@ export const attendanceService = {
     // 2. Prepare the map and IDs snapshot
     const studentIds: string[] = [];
     const attendanceMap: Record<string, DailyAttendanceRecord> = {};
-    
-    // Use defaultStatus from settings, fallback to PRESENT
+
+    // Use defaultStatus from settings, fallback to PRESENT (approved leaves override to LEAVE)
     const defStatus = settings?.defaultStatus ?? "PRESENT";
-    
+    let presentCount = 0;
+    let absentCount = 0;
+    let leaveCount = 0;
+
     students.forEach((student) => {
       studentIds.push(student.studentId);
+      const approvedLeave = approvedLeaves[student.studentId];
+      const status = approvedLeave ? "LEAVE" : defStatus;
+      const remarks = approvedLeave
+        ? approvedLeave.reason
+          ? `Leave approved: ${approvedLeave.reason}`
+          : "Approved leave"
+        : "";
+
+      if (status === "PRESENT") presentCount++;
+      else if (status === "ABSENT") absentCount++;
+      else if (status === "LEAVE") leaveCount++;
+
       attendanceMap[student.studentId] = {
-        status: defStatus,
-        remarks: "",
+        status,
+        remarks,
         markedBy: createdByUserId,
         updatedBy: createdByUserId,
-        updatedAt: serverTimestamp() as unknown as Timestamp
+        updatedAt: serverTimestamp() as unknown as Timestamp,
       };
     });
 
@@ -144,9 +168,9 @@ export const attendanceService = {
           year: parseInt(yearStr || '0', 10),
           studentIds,
           totalStudents,
-          presentCount: totalStudents,
-          absentCount: 0,
-          leaveCount: 0,
+          presentCount,
+          absentCount,
+          leaveCount,
           status: "DRAFT",
           locked: false,
           attendance: attendanceMap,

@@ -13,6 +13,7 @@ import { Class } from "@/types/schema";
 import { RoleGuard } from "@/features/auth/components/RoleGuard";
 import { useAuthStore } from "@/stores/authStore";
 import { StudentEditData } from "@/features/students/schemas/studentSchema";
+import { isValidRollNumber } from "@/features/students/utils/rollNumberUtils";
 import { Timestamp } from "firebase/firestore";
 import { toast } from "sonner";
 
@@ -46,6 +47,20 @@ export default function EditStudentPage() {
     setIsSubmitting(true);
     setError(undefined);
     try {
+      if (userData?.madrassaId && isValidRollNumber(data.rollNumber)) {
+        const conflict = await studentService.findRollNumberConflict(
+          userData.madrassaId,
+          data.classId,
+          data.rollNumber,
+          id
+        );
+        if (conflict) {
+          setError(`Roll Number #${data.rollNumber} is already assigned to ${conflict.name} in this class.`);
+          setIsSubmitting(false);
+          return;
+        }
+      }
+
       await studentService.updateStudent(id, {
         name: data.name,
         nameSearch: data.name.toLowerCase(),
@@ -54,6 +69,7 @@ export default function EditStudentPage() {
         admissionDate: Timestamp.fromDate(data.admissionDate),
         bloodGroup: data.bloodGroup || "",
         classId: data.classId,
+        rollNumber: data.rollNumber ?? null,
         address: data.address,
         photoUrl: data.photoUrl || "",
         medicalNotes: data.medicalNotes || "",
