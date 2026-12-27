@@ -1,10 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useAuthStore } from "@/stores/authStore";
 import { leaveService, CreateStudentLeaveData } from "@/features/leave/services/leaveService";
-import { LeaveRequest, LeaveType } from "@/types/schema";
+import { CalendarEvent, LeaveRequest, LeaveType } from "@/types/schema";
 import { studentService } from "@/features/students/services/studentService";
+import { calendarService } from "@/features/calendar/services/calendarService";
+import { attendanceSettingsService } from "@/features/settings/services/attendanceSettingsService";
+import { resolveDayHolidayStatus } from "@/features/calendar/utils/holidayUtils";
 import { Student } from "@/features/students/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -15,8 +18,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, CalendarOff, Clock, CheckCircle2, XCircle, Loader2 } from "lucide-react";
-import { format, parseISO } from "date-fns";
+import { PlusCircle, CalendarOff, Clock, CheckCircle2, XCircle, Loader2, AlertTriangle } from "lucide-react";
+import { format, parseISO, eachDayOfInterval } from "date-fns";
 import { toast } from "sonner";
 
 const LEAVE_TYPES: { value: LeaveType; label: string }[] = [
@@ -46,6 +49,8 @@ export default function ParentLeavePage() {
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
+  const [weekendDays, setWeekendDays] = useState<number[]>([0, 6]);
   const today = format(new Date(), "yyyy-MM-dd");
 
   const [form, setForm] = useState({
@@ -65,12 +70,18 @@ export default function ParentLeavePage() {
       if (myStudents.length > 0 && !form.studentId) {
         setForm(f => ({ ...f, studentId: myStudents[0]!.studentId }));
       }
-      const { requests: reqs } = await leaveService.getLeaveRequests(
-        userData.madrassaId,
-        { type: "STUDENT", parentUserId: userData.uid },
-        50
-      );
+      const [{ requests: reqs }, events, attSettings] = await Promise.all([
+        leaveService.getLeaveRequests(
+          userData.madrassaId,
+          { type: "STUDENT", parentUserId: userData.uid },
+          50
+        ),
+        calendarService.getEvents(userData.madrassaId).catch(() => [] as CalendarEvent[]),
+        attendanceSettingsService.getAttendanceSettings(userData.madrassaId).catch(() => null),
+      ]);
       setRequests(reqs);
+      setCalendarEvents(events);
+      if (attSettings?.weekendDays) setWeekendDays(attSettings.weekendDays);
     } catch (e) {
       console.error(e);
     } finally {
@@ -79,6 +90,39 @@ export default function ParentLeavePage() {
   };
 
   useEffect(() => { loadData(); }, [userData]);
+
+  const holidayOverlapInfo = useMemo(() => {
+    if (!form.fromDate || !form.toDate || form.toDate < form.fromDate) {
+      return { holidayDates: [] as string[], allHoliday: false, titles: [] as string[] };
+    }
+    const student = students.find((s) => s.studentId === form.studentId);
+    const days = eachDayOfInterval({
+      start: parseISO(form.fromDate),
+      end: parseISO(form.toDate),
+    });
+    const holidayDates: string[] = [];
+    const titleSet = new Set<string>();
+
+    days.forEach((d) => {
+      const dateStr = format(d, "yyyy-MM-dd");
+      const status = resolveDayHolidayStatus({
+        dateStr,
+        ...(student?.classId ? { classId: student.classId } : {}),
+        events: calendarEvents,
+        weekendDays,
+      });
+      if (status.status === "FULL_HOLIDAY" || status.status === "WEEKLY_HOLIDAY") {
+        holidayDates.push(format(d, "dd/MM/yyyy"));
+        titleSet.add(status.title);
+      }
+    });
+
+    return {
+      holidayDates,
+      allHoliday: days.length > 0 && holidayDates.length === days.length,
+      titles: Array.from(titleSet),
+    };
+  }, [form.fromDate, form.toDate, form.studentId, students, calendarEvents, weekendDays]);
 
   const handleSubmit = async () => {
     if (!userData?.madrassaId) return;
@@ -218,6 +262,21 @@ export default function ParentLeavePage() {
                 <Input type="date" min={form.fromDate} value={form.toDate} onChange={e => setForm(f => ({ ...f, toDate: e.target.value }))} />
               </div>
             </div>
+            {holidayOverlapInfo.holidayDates.length > 0 && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
+                <div>
+                  <span className="font-semibold">
+                    {holidayOverlapInfo.allHoliday
+                      ? "Selected date(s) are already a holiday"
+                      : "Includes holiday date(s)"}
+                    :
+                  </span>{" "}
+                  {holidayOverlapInfo.holidayDates.join(", ")} ({holidayOverlapInfo.titles.join(", ")}).{" "}
+                  {holidayOverlapInfo.allHoliday && "Leave is not needed on declared holidays."}
+                </div>
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label>Reason <span className="text-red-500">*</span></Label>
               <Textarea

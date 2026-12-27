@@ -15,12 +15,14 @@ import {
   QueryDocumentSnapshot,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
-import { Attendance, DailyAttendanceRecord, LeaveRequest } from "@/types/schema";
+import { Attendance, CalendarEvent, DailyAttendanceRecord, LeaveRequest } from "@/types/schema";
 import { Role } from "@/types/enums";
 import { Student } from "@/features/students/types";
 import { differenceInDays, startOfDay, parseISO } from "date-fns";
 import { AttendanceSettings } from "@/types/schema";
 import { leaveService } from "@/features/leave/services/leaveService";
+import { calendarService } from "@/features/calendar/services/calendarService";
+import { resolveDayHolidayStatus } from "@/features/calendar/utils/holidayUtils";
 
 const COLLECTION = "attendance";
 const STUDENTS_COLLECTION = "students";
@@ -72,6 +74,29 @@ export const attendanceService = {
   },
 
   /**
+   * Throws an error if a declared full-day Campus/Class/Special holiday covers this class & date.
+   */
+  assertAttendanceNotBlocked: async (
+    madrassaId: string,
+    classId: string,
+    date: string,
+    prefetchedEvents?: CalendarEvent[]
+  ): Promise<void> => {
+    const events =
+      prefetchedEvents ?? (await calendarService.getEvents(madrassaId).catch(() => [] as CalendarEvent[]));
+    const resolved = resolveDayHolidayStatus({
+      dateStr: date,
+      classId,
+      events,
+    });
+    if (resolved.isAttendanceBlocked) {
+      throw new Error(
+        `Attendance is blocked on ${date}: "${resolved.title}" is declared as a full-day holiday.`
+      );
+    }
+  },
+
+  /**
    * Initializes a draft attendance document for a class.
    * Uses runTransaction to prevent race conditions (duplicate creation).
    */
@@ -83,8 +108,15 @@ export const attendanceService = {
     createdByUserId: string,
     createdByRole: Role,
     settings?: Pick<AttendanceSettings, 'defaultStatus'>,
-    prefetchedApprovedLeaves?: Record<string, LeaveRequest>
+    prefetchedApprovedLeaves?: Record<string, LeaveRequest>,
+    prefetchedCalendarEvents?: CalendarEvent[]
   ): Promise<Attendance> => {
+    await attendanceService.assertAttendanceNotBlocked(
+      madrassaId,
+      classId,
+      date,
+      prefetchedCalendarEvents
+    );
     const docId = attendanceService.getDocId(classId, date);
     const docRef = doc(db, COLLECTION, docId);
 
@@ -214,10 +246,14 @@ export const attendanceService = {
     const docId = attendanceService.getDocId(classId, date);
     const docRef = doc(db, COLLECTION, docId);
     
-    // First verify it's not locked
+    // First verify it's not locked or blocked by a full-day holiday
     const snap = await getDoc(docRef);
     if (snap.exists() && snap.data().locked) {
       throw new Error("Attendance is locked and cannot be modified.");
+    }
+    const draftMadrassaId = snap.exists() ? (snap.data().madrassaId as string | undefined) : undefined;
+    if (draftMadrassaId) {
+      await attendanceService.assertAttendanceNotBlocked(draftMadrassaId, classId, date);
     }
 
     const studentIds = Object.keys(attendanceMap);
@@ -252,6 +288,10 @@ export const attendanceService = {
     const snap = await getDoc(docRef);
     if (snap.exists() && snap.data().locked) {
       throw new Error("Attendance is locked and cannot be modified.");
+    }
+    const submitMadrassaId = snap.exists() ? (snap.data().madrassaId as string | undefined) : undefined;
+    if (submitMadrassaId) {
+      await attendanceService.assertAttendanceNotBlocked(submitMadrassaId, classId, date);
     }
 
     let presentCount = 0;

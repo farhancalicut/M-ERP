@@ -12,7 +12,7 @@ import { differenceInCalendarDays, format } from "date-fns";
 import Link from "next/link";
 import {
   CheckCircle2, XCircle, AlertCircle, Clock, CreditCard, BookOpen,
-  CalendarDays, CalendarClock, ChevronRight, ChevronDown, Loader2, Bell, ListTodo, Trophy, User, GraduationCap, Home, Sparkles, Coffee
+  CalendarDays, CalendarClock, CalendarOff, ChevronRight, ChevronDown, Loader2, Bell, ListTodo, Trophy, User, GraduationCap, Home, Sparkles, Coffee
 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { attendanceReportService } from "@/features/reports/services/attendanceReportService";
@@ -31,7 +31,13 @@ import {
   timetableService,
 } from "@/features/timetable/services/timetableService";
 import { attendanceSettingsService } from "@/features/settings/services/attendanceSettingsService";
-import { Result, Exam, Notice, Homework, HomeworkSubmission, TimetableSlot } from "@/types/schema";
+import { calendarService } from "@/features/calendar/services/calendarService";
+import {
+  formatHalfDaySessionLabel,
+  ResolvedDayHolidayStatus,
+  resolveDayHolidayStatus,
+} from "@/features/calendar/utils/holidayUtils";
+import { Result, Exam, Notice, Homework, HomeworkSubmission, TimetableSlot, CalendarEvent } from "@/types/schema";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { isValidRollNumber } from "@/features/students/utils/rollNumberUtils";
@@ -53,6 +59,7 @@ interface DashboardData {
   todayRoutineSubmitted: boolean;
   todayTimetable: TimetableSlot[];
   isTodayHoliday: boolean;
+  todayHolidayStatus: ResolvedDayHolidayStatus;
 }
 
 function getTodayStr() {
@@ -65,7 +72,15 @@ function getTodayStr() {
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
-function AttendanceHeroCard({ status, summary }: { status: AttendanceStatus; summary: DashboardData["attendanceSummary"] }) {
+function AttendanceHeroCard({
+  status,
+  summary,
+  holidayStatus,
+}: {
+  status: AttendanceStatus;
+  summary: DashboardData["attendanceSummary"];
+  holidayStatus: ResolvedDayHolidayStatus;
+}) {
   const configs: Record<AttendanceStatus, { bg: string; border: string; badgeBg: string; text: string; icon: React.ReactNode; label: string; sub: string }> = {
     PRESENT: {
       bg: "bg-[#ABC270]/15 dark:bg-[#ABC270]/10",
@@ -114,7 +129,27 @@ function AttendanceHeroCard({ status, summary }: { status: AttendanceStatus; sum
     },
   };
 
-  const cfg = configs[status];
+  const holidayNotRecordedOverride =
+    status === "NOT_RECORDED" &&
+    (holidayStatus.status === "FULL_HOLIDAY" || holidayStatus.status === "WEEKLY_HOLIDAY")
+      ? {
+          bg: "bg-rose-50/70 dark:bg-rose-950/25",
+          border: "border-rose-200 dark:border-rose-900/50",
+          badgeBg: "bg-rose-600 text-white",
+          text: "text-rose-700 dark:text-rose-300",
+          icon: <CalendarOff className="h-10 w-10 text-rose-500" />,
+          label:
+            holidayStatus.status === "FULL_HOLIDAY"
+              ? `Holiday Today — ${holidayStatus.title}`
+              : "Weekly Holiday Today",
+          sub:
+            holidayStatus.status === "FULL_HOLIDAY"
+              ? `${holidayStatus.scope === "CLASS" ? "Class holiday declared" : "Campus holiday declared"}. No classes scheduled today.`
+              : "Based on madrassa weekly off settings, there are no classes today.",
+        }
+      : null;
+
+  const cfg = holidayNotRecordedOverride || configs[status];
   const pct = summary.total > 0 ? Math.round((summary.present / summary.total) * 100) : null;
 
   return (
@@ -123,11 +158,16 @@ function AttendanceHeroCard({ status, summary }: { status: AttendanceStatus; sum
         <div className="flex items-start gap-4">
           <div className="shrink-0 mt-0.5">{cfg.icon}</div>
           <div>
-            <div className="flex items-center gap-2 mb-1">
+            <div className="flex flex-wrap items-center gap-2 mb-1">
               <span className={`text-[11px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${cfg.badgeBg}`}>
-                Today
+                {holidayNotRecordedOverride ? "Holiday" : "Today"}
               </span>
               <span className="text-xs text-muted-foreground font-medium">Daily Attendance</span>
+              {holidayStatus.isHalfDay && (
+                <Badge className="bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200 border-0 text-[10px] font-bold">
+                  Half-Day: {holidayStatus.title} ({formatHalfDaySessionLabel(holidayStatus.halfDaySession)})
+                </Badge>
+              )}
             </div>
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">{cfg.label}</h2>
             <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 max-w-md">{cfg.sub}</p>
@@ -278,6 +318,7 @@ export default function ParentDashboard() {
         todayRoutineLog,
         classTimetable,
         attendanceSettings,
+        calendarEvents,
       ] = await Promise.all([
         attendanceReportService.generateStudentAttendanceReport(madrassaId, studentId, academicYearId),
         getDocs(query(
@@ -306,6 +347,7 @@ export default function ParentDashboard() {
         )),
         timetableService.getClassTimetable(madrassaId, student.classId).catch(() => null),
         attendanceSettingsService.getAttendanceSettings(madrassaId).catch(() => null),
+        calendarService.getEvents(madrassaId).catch(() => [] as CalendarEvent[]),
       ]);
 
       // Today's status
@@ -385,7 +427,13 @@ export default function ParentDashboard() {
       const todayDayKey = getTodayDayKey();
       const todayTimetable = classTimetable?.days?.[todayDayKey] || [];
       const weekendDays = attendanceSettings?.weekendDays ?? [0, 6];
-      const isTodayHoliday = weekendDays.includes(new Date().getDay());
+      const todayHolidayStatus = resolveDayHolidayStatus({
+        dateStr: today,
+        classId: student.classId,
+        events: calendarEvents,
+        weekendDays,
+      });
+      const isTodayHoliday = todayHolidayStatus.isHoliday;
 
       setData({
         todayStatus,
@@ -398,6 +446,7 @@ export default function ParentDashboard() {
         todayRoutineSubmitted: todayRoutineLog && !todayRoutineLog.empty ? todayRoutineLog.docs.some(d => d.data().submitted) : false,
         todayTimetable,
         isTodayHoliday,
+        todayHolidayStatus,
       });
     } catch (e) {
       console.error("Dashboard data error:", e);
@@ -540,7 +589,11 @@ export default function ParentDashboard() {
         <div className="space-y-6">
 
           {/* ── 1. Today's Attendance Hero ── */}
-          <AttendanceHeroCard status={data.todayStatus} summary={data.attendanceSummary} />
+          <AttendanceHeroCard
+            status={data.todayStatus}
+            summary={data.attendanceSummary}
+            holidayStatus={data.todayHolidayStatus}
+          />
 
           {/* ── 1b. Highlighted Today's Timetable Card ── */}
           <div className="rounded-2xl border-2 border-[#ABC270]/70 bg-gradient-to-br from-[#ABC270]/12 via-card to-[#FEC868]/10 shadow-xs overflow-hidden">
@@ -562,13 +615,25 @@ export default function ParentDashboard() {
                         {data.className}
                       </Badge>
                     )}
+                    {data.todayHolidayStatus.isHalfDay && (
+                      <Badge className="bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200 border-0 text-[10px] font-bold">
+                        Half-Day Holiday
+                      </Badge>
+                    )}
+                    {data.todayHolidayStatus.status === "WORKING_DAY_OVERRIDE" && (
+                      <Badge className="bg-teal-100 text-teal-900 dark:bg-teal-950/60 dark:text-teal-200 border-0 text-[10px] font-bold">
+                        Special Working Day
+                      </Badge>
+                    )}
                   </div>
                   <p className="text-xs text-muted-foreground font-medium">
-                    {data.todayTimetable.length > 0
-                      ? `${data.todayTimetable.length} scheduled ${data.todayTimetable.length === 1 ? "period" : "periods"} today`
-                      : data.isTodayHoliday
-                        ? "Weekly Holiday"
-                        : "Class schedule for today"}
+                    {data.todayHolidayStatus.status === "FULL_HOLIDAY"
+                      ? `Holiday — ${data.todayHolidayStatus.title}`
+                      : data.todayTimetable.length > 0
+                        ? `${data.todayTimetable.length} scheduled ${data.todayTimetable.length === 1 ? "period" : "periods"} today`
+                        : data.isTodayHoliday
+                          ? data.todayHolidayStatus.title
+                          : "Class schedule for today"}
                   </p>
                 </div>
               </div>
@@ -587,11 +652,20 @@ export default function ParentDashboard() {
             </div>
 
             <div className="p-4 sm:p-5">
-              {data.todayTimetable.length === 0 ? (
+              {data.todayHolidayStatus.status === "FULL_HOLIDAY" ? (
+                <div className="py-6 text-center rounded-xl border border-dashed border-rose-200 dark:border-rose-900/50 bg-rose-50/50 dark:bg-rose-950/20 px-4">
+                  <p className="text-sm font-bold text-rose-800 dark:text-rose-200">
+                    Holiday Today — {data.todayHolidayStatus.title}
+                  </p>
+                  <p className="text-xs text-rose-700/90 dark:text-rose-300 mt-1">
+                    {data.todayHolidayStatus.description || "No classes scheduled today. View the full weekly timetable anytime."}
+                  </p>
+                </div>
+              ) : data.todayTimetable.length === 0 ? (
                 <div className="py-6 text-center rounded-xl border border-dashed border-border bg-background/70">
                   <p className="text-sm font-bold text-foreground">
                     {data.isTodayHoliday
-                      ? "Weekly Holiday — No Classes Today"
+                      ? `${data.todayHolidayStatus.title} — No Classes Today`
                       : "No Classes Scheduled Today"}
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">

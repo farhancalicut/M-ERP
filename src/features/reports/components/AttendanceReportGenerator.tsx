@@ -7,7 +7,9 @@ import { studentService } from "@/features/students/services/studentService";
 import { attendanceService } from "@/features/attendance/services/attendanceService";
 import { attendanceSettingsService } from "@/features/settings/services/attendanceSettingsService";
 import { academicYearService } from "@/features/academic/services/academicYearService";
-import { Class } from "@/types/schema";
+import { calendarService } from "@/features/calendar/services/calendarService";
+import { resolveDayHolidayStatus } from "@/features/calendar/utils/holidayUtils";
+import { CalendarEvent, Class } from "@/types/schema";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/table/DataTable";
@@ -122,9 +124,14 @@ export function AttendanceReportGenerator({ preloadedClasses }: { preloadedClass
 
     setLoading(true);
     try {
-      // 1. Get students for this class
-      const studentsRes = await studentService.searchStudents(madrassaId, { classId: selectedClassId, status: "ACTIVE" }, 500);
+      // 1. Get students, calendar events & attendance settings for this class
+      const [studentsRes, calendarEvents, attendanceSettings] = await Promise.all([
+        studentService.searchStudents(madrassaId, { classId: selectedClassId, status: "ACTIVE" }, 500),
+        calendarService.getEvents(madrassaId).catch(() => [] as CalendarEvent[]),
+        attendanceSettingsService.getAttendanceSettings(madrassaId).catch(() => null),
+      ]);
       const students = studentsRes.students;
+      const weekendDays = attendanceSettings?.weekendDays ?? [0, 6];
       
       let attendanceList = [];
       let days: Date[] = [];
@@ -183,7 +190,19 @@ export function AttendanceReportGenerator({ preloadedClasses }: { preloadedClass
               row.days[dateStr] = "-";
             }
           } else {
-            row.days[dateStr] = "-";
+            const dayHoliday = resolveDayHolidayStatus({
+              dateStr,
+              classId: selectedClassId,
+              events: calendarEvents,
+              weekendDays,
+            });
+            if (dayHoliday.status === "FULL_HOLIDAY" || dayHoliday.status === "WEEKLY_HOLIDAY") {
+              row.days[dateStr] = "H";
+            } else if (dayHoliday.status === "HALF_HOLIDAY") {
+              row.days[dateStr] = "HD";
+            } else {
+              row.days[dateStr] = "-";
+            }
           }
         });
 
@@ -261,6 +280,8 @@ export function AttendanceReportGenerator({ preloadedClasses }: { preloadedClass
           if (status === "P") colorClass = "text-green-600 font-medium bg-green-50 px-2 py-0.5 rounded";
           if (status === "A") colorClass = "text-red-600 font-medium bg-red-50 px-2 py-0.5 rounded";
           if (status === "L") colorClass = "text-yellow-600 font-medium bg-yellow-50 px-2 py-0.5 rounded";
+          if (status === "H") colorClass = "text-rose-600 font-semibold bg-rose-50 dark:bg-rose-950/40 px-2 py-0.5 rounded";
+          if (status === "HD") colorClass = "text-amber-700 font-semibold bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 rounded";
           return <div className={`text-center mx-auto w-6 text-xs ${colorClass}`}>{status}</div>;
         }
       });
@@ -417,7 +438,7 @@ export function AttendanceReportGenerator({ preloadedClasses }: { preloadedClass
           { label: "Total Present Days", value: String(totalPresentSum) },
           { label: "Absent / Leave Days", value: `${totalAbsentSum} / ${totalLeaveSum}` },
         ],
-        note: "Legend: P = Present, A = Absent, L = Leave, - = Not Marked / Holiday",
+        note: "Legend: P = Present, A = Absent, L = Leave, H = Holiday, HD = Half-Day (Unmarked), - = Not Marked",
         columns: pdfColumns,
         rows: pdfRows,
         footerSummaryRow,

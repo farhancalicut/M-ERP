@@ -2,6 +2,7 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -13,8 +14,18 @@ import {
   where,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
-import { CalendarEvent, CalendarEventCategory, CalendarSettings, Exam } from "@/types/schema";
+import {
+  CalendarEvent,
+  CalendarEventCategory,
+  CalendarSettings,
+  Exam,
+  HalfDaySession,
+  HolidayDuration,
+  HolidayScope,
+} from "@/types/schema";
 import { toDateKey } from "@/features/calendar/utils/hijri";
+import { notificationService } from "@/features/notifications/services/notificationService";
+import { formatHalfDaySessionLabel } from "@/features/calendar/utils/holidayUtils";
 
 const EVENTS_COLLECTION = "calendarEvents";
 
@@ -25,6 +36,12 @@ export interface CalendarEventInput {
   category: CalendarEventCategory;
   startDate: string; // YYYY-MM-DD
   endDate: string;   // YYYY-MM-DD
+  holidayScope?: HolidayScope;
+  targetClasses?: string[];
+  holidayDuration?: HolidayDuration;
+  halfDaySession?: HalfDaySession;
+  isHoliday?: boolean;
+  notifyUsers?: boolean;
 }
 
 export interface UnifiedCalendarItem {
@@ -37,6 +54,31 @@ export interface UnifiedCalendarItem {
   source: "CALENDAR" | "EXAM" | "ISLAMIC" | "SETTINGS";
   editable: boolean;
   rawEvent?: CalendarEvent;
+}
+
+function buildHolidayNotificationText(input: CalendarEventInput): {
+  title: string;
+  message: string;
+} {
+  const dateLabel =
+    input.endDate > input.startDate
+      ? `${input.startDate} to ${input.endDate}`
+      : input.startDate;
+  const isWorking = input.category === "WORKING_DAY";
+  if (isWorking) {
+    return {
+      title: `Special Working Day: ${input.title.trim()}`,
+      message: `${dateLabel} has been marked as a working day.${input.description?.trim() ? ` ${input.description.trim()}` : ""}`,
+    };
+  }
+  const durationLabel =
+    input.holidayDuration === "HALF_DAY"
+      ? ` (${formatHalfDaySessionLabel(input.halfDaySession)})`
+      : " (Full Day Holiday)";
+  return {
+    title: `Holiday Notice: ${input.title.trim()}`,
+    message: `${dateLabel}${durationLabel}.${input.description?.trim() ? ` ${input.description.trim()}` : ""}`,
+  };
 }
 
 export const calendarService = {
@@ -102,6 +144,17 @@ export const calendarService = {
     userId: string
   ): Promise<CalendarEvent> {
     const cleanEnd = input.endDate >= input.startDate ? input.endDate : input.startDate;
+    const isHoliday =
+      input.category === "HOLIDAY" ||
+      input.category === "SPECIAL_HOLIDAY" ||
+      (Boolean(input.isHoliday) && input.category !== "WORKING_DAY");
+    const isWorkingOverride = input.category === "WORKING_DAY";
+    const supportsScope = isHoliday || isWorkingOverride;
+    const scope: HolidayScope =
+      supportsScope && input.holidayScope === "CLASS" ? "CLASS" : "CAMPUS";
+    const targetClasses =
+      scope === "CLASS" ? (input.targetClasses || []).filter(Boolean) : [];
+
     const payload: Record<string, any> = {
       madrassaId: input.madrassaId,
       title: input.title.trim(),
@@ -116,8 +169,57 @@ export const calendarService = {
     if (input.description?.trim()) {
       payload.description = input.description.trim();
     }
+    if (supportsScope) {
+      payload.holidayScope = scope;
+      payload.targetClasses = targetClasses;
+    }
+    if (isHoliday) {
+      const duration: HolidayDuration =
+        input.holidayDuration === "HALF_DAY" ? "HALF_DAY" : "FULL_DAY";
+      payload.isHoliday = true;
+      payload.holidayDuration = duration;
+      if (duration === "HALF_DAY") {
+        payload.halfDaySession = input.halfDaySession || "AFTERNOON";
+      }
+    } else if (input.category === "ISLAMIC_DAY" || input.category === "MADRASSA_EVENT" || isWorkingOverride) {
+      payload.isHoliday = false;
+    }
 
     const docRef = await addDoc(collection(db, EVENTS_COLLECTION), payload);
+
+    if (input.notifyUsers) {
+      const notif = buildHolidayNotificationText({
+        ...input,
+        endDate: cleanEnd,
+        holidayScope: scope,
+        targetClasses,
+      });
+      if (scope === "CLASS" && targetClasses.length > 0) {
+        notificationService.createNotificationSafe({
+          madrassaId: input.madrassaId,
+          type: "GENERAL",
+          title: notif.title,
+          message: notif.message.slice(0, 200),
+          receiverType: "CLASS",
+          receiverIds: targetClasses,
+          priority: input.category === "SPECIAL_HOLIDAY" ? "HIGH" : "MEDIUM",
+          status: "ACTIVE",
+          readBy: [],
+        });
+      } else {
+        notificationService.createNotificationSafe({
+          madrassaId: input.madrassaId,
+          type: "GENERAL",
+          title: notif.title,
+          message: notif.message.slice(0, 200),
+          receiverType: "ALL",
+          priority: input.category === "SPECIAL_HOLIDAY" ? "HIGH" : "MEDIUM",
+          status: "ACTIVE",
+          readBy: [],
+        });
+      }
+    }
+
     const nowTs = Timestamp.now();
     return {
       id: docRef.id,
@@ -127,6 +229,11 @@ export const calendarService = {
       category: input.category,
       startDate: input.startDate,
       endDate: cleanEnd,
+      ...(payload.holidayScope ? { holidayScope: payload.holidayScope } : {}),
+      ...(payload.targetClasses ? { targetClasses: payload.targetClasses } : {}),
+      ...(payload.holidayDuration ? { holidayDuration: payload.holidayDuration } : {}),
+      ...(payload.halfDaySession ? { halfDaySession: payload.halfDaySession } : {}),
+      ...(payload.isHoliday !== undefined ? { isHoliday: payload.isHoliday } : {}),
       createdBy: userId,
       updatedBy: userId,
       createdAt: nowTs,
@@ -140,6 +247,17 @@ export const calendarService = {
     userId: string
   ): Promise<void> {
     const cleanEnd = input.endDate >= input.startDate ? input.endDate : input.startDate;
+    const isHoliday =
+      input.category === "HOLIDAY" ||
+      input.category === "SPECIAL_HOLIDAY" ||
+      (Boolean(input.isHoliday) && input.category !== "WORKING_DAY");
+    const isWorkingOverride = input.category === "WORKING_DAY";
+    const supportsScope = isHoliday || isWorkingOverride;
+    const scope: HolidayScope =
+      supportsScope && input.holidayScope === "CLASS" ? "CLASS" : "CAMPUS";
+    const targetClasses =
+      scope === "CLASS" ? (input.targetClasses || []).filter(Boolean) : [];
+
     const payload: Record<string, any> = {
       madrassaId: input.madrassaId,
       title: input.title.trim(),
@@ -149,6 +267,18 @@ export const calendarService = {
       endDate: cleanEnd,
       updatedBy: userId,
       updatedAt: serverTimestamp(),
+      holidayScope: supportsScope ? scope : deleteField(),
+      targetClasses: supportsScope ? targetClasses : deleteField(),
+      isHoliday: isHoliday,
+      holidayDuration: isHoliday
+        ? input.holidayDuration === "HALF_DAY"
+          ? "HALF_DAY"
+          : "FULL_DAY"
+        : deleteField(),
+      halfDaySession:
+        isHoliday && input.holidayDuration === "HALF_DAY"
+          ? input.halfDaySession || "AFTERNOON"
+          : deleteField(),
     };
     await updateDoc(doc(db, EVENTS_COLLECTION, eventId), payload);
   },

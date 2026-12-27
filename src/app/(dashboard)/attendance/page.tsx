@@ -3,11 +3,18 @@
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuthStore } from "@/stores/authStore";
-import { Class, Attendance } from "@/types/schema";
+import { Class, Attendance, CalendarEvent } from "@/types/schema";
 import { classService } from "@/features/academic/services/classService";
 import { attendanceService } from "@/features/attendance/services/attendanceService";
 import { studentService } from "@/features/students/services/studentService";
 import { academicYearService } from "@/features/academic/services/academicYearService";
+import { calendarService } from "@/features/calendar/services/calendarService";
+import {
+  formatHalfDaySessionLabel,
+  ResolvedDayHolidayStatus,
+  resolveDayHolidayStatus,
+} from "@/features/calendar/utils/holidayUtils";
+import { parseDateKey } from "@/features/calendar/utils/hijri";
 import {
   AbsentWhatsAppModal,
   AbsentStudentItem,
@@ -21,12 +28,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { format, subDays } from "date-fns";
 import { toast } from "sonner";
-import { Loader2, CheckCircle2, Lock, Unlock, Edit, AlertCircle, Users, Calendar, ChevronLeft, ChevronRight, RotateCcw, BarChart3, MessageCircle } from "lucide-react";
+import { Loader2, CheckCircle2, Lock, Unlock, Edit, AlertCircle, Users, Calendar, ChevronLeft, ChevronRight, RotateCcw, BarChart3, MessageCircle, CalendarOff, Ban, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type ClassWithAttendance = Class & {
   attendanceRecord?: Attendance | null;
   statusText: string;
+  holidayStatus?: ResolvedDayHolidayStatus;
 };
 
 function AttendanceDashboardContent() {
@@ -61,6 +69,7 @@ function AttendanceDashboardContent() {
 
   const [activeYear, setActiveYear] = useState<{ id: string; name: string } | null>(null);
   const [settings, setSettings] = useState<AttendanceSettings | null>(null);
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
 
   useEffect(() => {
     if (currentAcademicYear) {
@@ -84,12 +93,14 @@ function AttendanceDashboardContent() {
     const loadData = async () => {
       setLoading(true);
       try {
-        const [classesRes, settingsRes] = await Promise.all([
+        const [classesRes, settingsRes, eventsRes] = await Promise.all([
           classService.getClasses(madrassaId, "ALL", undefined, 200),
           attendanceSettingsService.getAttendanceSettings(madrassaId),
+          calendarService.getEvents(madrassaId).catch(() => [] as CalendarEvent[]),
         ]);
 
         setSettings(settingsRes);
+        setCalendarEvents(eventsRes);
         const allClasses = classesRes.classes;
 
         let filteredClasses = allClasses;
@@ -102,15 +113,24 @@ function AttendanceDashboardContent() {
           filteredClasses.map(c => attendanceService.getAttendance(madrassaId, c.id as string, selectedDate))
         );
 
+        const weekendDays = settingsRes?.weekendDays ?? [0, 6];
         const combinedData: ClassWithAttendance[] = filteredClasses.map((c, index) => {
           const record = attendanceResults[index];
+          const holidayStatus = resolveDayHolidayStatus({
+            dateStr: selectedDate,
+            classId: c.id as string,
+            events: eventsRes,
+            weekendDays,
+          });
           let statusText = "Not Taken";
-          if (record) {
+          if (holidayStatus.isAttendanceBlocked && !record) {
+            statusText = "Holiday";
+          } else if (record) {
             if (record.status === "SUBMITTED") statusText = "Submitted";
             else if (record.status === "LOCKED") statusText = "Locked";
             else statusText = "Draft";
           }
-          return { ...c, attendanceRecord: record || null, statusText };
+          return { ...c, attendanceRecord: record || null, statusText, holidayStatus };
         });
 
         setClasses(combinedData);
@@ -126,10 +146,22 @@ function AttendanceDashboardContent() {
 
   const handleMarkAllPresent = async (classItem: ClassWithAttendance) => {
     if (!madrassaId || !activeYear || !user?.id) return;
+    if (classItem.holidayStatus?.isAttendanceBlocked) {
+      toast.error(`Attendance is blocked for "${classItem.holidayStatus.title}" (Full-Day Holiday).`);
+      return;
+    }
     setProcessingId(classItem.id as string);
     try {
       const draft = await attendanceService.initializeDraft(
-        madrassaId, activeYear.id, classItem.id as string, selectedDate, user.id, user.role as Role
+        madrassaId,
+        activeYear.id,
+        classItem.id as string,
+        selectedDate,
+        user.id,
+        user.role as Role,
+        settings || undefined,
+        undefined,
+        calendarEvents
       );
       await attendanceService.submitAttendance(
         classItem.id as string, selectedDate, draft.attendance, user.id, user.role as Role
@@ -146,14 +178,26 @@ function AttendanceDashboardContent() {
 
   const handleToggleLock = async (classItem: ClassWithAttendance, isLocked: boolean) => {
     if (!user?.id) return;
-    setProcessingId(classItem.id as string);
-    let draft = classItem.attendanceRecord;
-    if (!draft) {
-      draft = await attendanceService.initializeDraft(
-        madrassaId!, activeYear!.id, classItem.id as string, selectedDate, user.id, user.role as Role, settings || undefined
-      );
+    if (classItem.holidayStatus?.isAttendanceBlocked && !classItem.attendanceRecord) {
+      toast.error(`Attendance is blocked on declared holidays.`);
+      return;
     }
+    setProcessingId(classItem.id as string);
     try {
+      let draft = classItem.attendanceRecord;
+      if (!draft) {
+        draft = await attendanceService.initializeDraft(
+          madrassaId!,
+          activeYear!.id,
+          classItem.id as string,
+          selectedDate,
+          user.id,
+          user.role as Role,
+          settings || undefined,
+          undefined,
+          calendarEvents
+        );
+      }
       if (isLocked) {
         await attendanceService.unlockAttendance(classItem.id as string, selectedDate, user.id, user.role as Role);
         toast.success("Attendance unlocked");
@@ -212,7 +256,13 @@ function AttendanceDashboardContent() {
     return undefined;
   };
 
-  const isWeekend = settings && settings.weekendDays.includes(new Date(selectedDate).getDay());
+  const campusEventsOnly = calendarEvents.filter((ev) => ev.holidayScope !== "CLASS");
+  const campusDayStatus = resolveDayHolidayStatus({
+    dateStr: selectedDate,
+    events: campusEventsOnly,
+    weekendDays: settings?.weekendDays ?? [0, 6],
+  });
+  const isWeekend = campusDayStatus.status === "WEEKLY_HOLIDAY";
 
   const overallStats = classes.reduce((acc, c) => {
     if (c.attendanceRecord) {
@@ -228,6 +278,7 @@ function AttendanceDashboardContent() {
 
   const getStatusVariant = (statusText: string) => {
     switch (statusText) {
+      case "Holiday": return "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300";
       case "Locked": return "bg-slate-700 text-white";
       case "Submitted": return "bg-emerald-600 text-white";
       case "Draft": return "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300";
@@ -235,7 +286,9 @@ function AttendanceDashboardContent() {
     }
   };
 
-  const submittedCount = classes.filter(c => c.statusText === "Submitted" || c.statusText === "Locked").length;
+  const workingClasses = classes.filter((c) => !c.holidayStatus?.isAttendanceBlocked);
+  const blockedHolidayClassesCount = classes.length - workingClasses.length;
+  const submittedCount = workingClasses.filter(c => c.statusText === "Submitted" || c.statusText === "Locked").length;
 
   return (
     <div className="space-y-5 pb-10 max-w-7xl mx-auto">
@@ -318,7 +371,37 @@ function AttendanceDashboardContent() {
       </div>
     </div>
 
-      {/* Weekend Warning */}
+      {/* Campus Holiday / Half-Day / Special Working Day / Weekend Banners */}
+      {campusDayStatus.status === "FULL_HOLIDAY" && (
+        <div className="p-4 bg-rose-50 text-rose-900 dark:bg-rose-950/35 dark:text-rose-200 border border-rose-200 dark:border-rose-800 rounded-xl flex items-start gap-3 text-sm">
+          <CalendarOff className="w-5 h-5 mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" />
+          <div>
+            <p className="font-bold">Campus Holiday — {campusDayStatus.title}</p>
+            <p className="text-xs sm:text-sm mt-0.5 opacity-90">
+              Attendance marking is completely blocked on this date.{campusDayStatus.description ? ` ${campusDayStatus.description}` : ""}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {campusDayStatus.status === "HALF_HOLIDAY" && (
+        <div className="p-3.5 bg-amber-50 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200 border border-amber-200 dark:border-amber-800 rounded-xl flex items-start gap-3 text-sm">
+          <CalendarOff className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />
+          <div>
+            <strong>Half-Day Holiday — {campusDayStatus.title}</strong> ({formatHalfDaySessionLabel(campusDayStatus.halfDaySession)}). Attendance marking remains open for the active half-day session.
+          </div>
+        </div>
+      )}
+
+      {campusDayStatus.status === "WORKING_DAY_OVERRIDE" && (
+        <div className="p-3.5 bg-teal-50 text-teal-900 dark:bg-teal-950/30 dark:text-teal-200 border border-teal-200 dark:border-teal-800 rounded-xl flex items-start gap-3 text-sm">
+          <Sparkles className="w-4 h-4 mt-0.5 shrink-0 text-teal-600" />
+          <div>
+            <strong>Special Working Day — {campusDayStatus.title}.</strong> Scheduled as an active working day overriding the regular weekly off.
+          </div>
+        </div>
+      )}
+
       {isWeekend && (
         <div className="p-3.5 bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300 border border-amber-200 dark:border-amber-800 rounded-xl flex items-start gap-3 text-sm">
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
@@ -377,12 +460,19 @@ function AttendanceDashboardContent() {
         ) : (
           <>
             {/* Progress summary bar */}
-            <div className="flex items-center justify-between mb-3 text-sm">
-              <span className="font-medium text-foreground">
-                {submittedCount}/{classes.length} classes recorded
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3 text-sm">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-medium text-foreground">
+                  {submittedCount}/{workingClasses.length} working {workingClasses.length === 1 ? "class" : "classes"} recorded
+                </span>
+                {blockedHolidayClassesCount > 0 && (
+                  <Badge variant="outline" className="text-[11px] border-rose-300 text-rose-700 dark:text-rose-300">
+                    {blockedHolidayClassesCount} on holiday
+                  </Badge>
+                )}
+              </div>
               <span className="text-xs text-muted-foreground">
-                {format(new Date(selectedDate), "EEEE, dd/MM/yyyy")}
+                {format(parseDateKey(selectedDate), "EEEE, dd/MM/yyyy")}
               </span>
             </div>
 
@@ -391,6 +481,8 @@ function AttendanceDashboardContent() {
                 const rec = c.attendanceRecord;
                 const isLocked = rec?.status === "LOCKED";
                 const isProcessing = processingId === c.id;
+                const isHolidayBlocked = Boolean(c.holidayStatus?.isAttendanceBlocked);
+                const isHalfDayHoliday = Boolean(c.holidayStatus?.isHalfDay);
                 const total = (rec?.presentCount || 0) + (rec?.absentCount || 0) + (rec?.leaveCount || 0);
                 const presentPct = total > 0 ? Math.round(((rec?.presentCount || 0) / total) * 100) : 0;
 
@@ -399,11 +491,12 @@ function AttendanceDashboardContent() {
                     key={c.id}
                     className={cn(
                       "flex flex-col p-4 rounded-xl border bg-card transition-all",
+                      isHolidayBlocked && "border-rose-200 dark:border-rose-900 bg-rose-50/30 dark:bg-rose-950/15",
                       isProcessing && "opacity-70"
                     )}
                   >
                     {/* Card Header */}
-                    <div className="flex items-start justify-between mb-3">
+                    <div className="flex items-start justify-between mb-3 gap-2">
                       <div>
                         <h3 className="font-semibold text-base text-foreground">{c.name}</h3>
                         {c.capacity && (
@@ -412,13 +505,29 @@ function AttendanceDashboardContent() {
                           </p>
                         )}
                       </div>
-                      <span className={cn("inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold", getStatusVariant(c.statusText))}>
+                      <span className={cn("inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0", getStatusVariant(c.statusText))}>
                         {c.statusText}
                       </span>
                     </div>
 
+                    {isHalfDayHoliday && c.holidayStatus && (
+                      <div className="mb-2.5 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+                        Half-Day: {c.holidayStatus.title} ({formatHalfDaySessionLabel(c.holidayStatus.halfDaySession)})
+                      </div>
+                    )}
+
                     {/* Attendance Stats */}
-                    {rec ? (
+                    {isHolidayBlocked && !rec ? (
+                      <div className="mb-3 min-h-[60px] flex flex-col items-center justify-center rounded-lg bg-rose-100/60 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-3 py-2 text-center">
+                        <span className="text-xs font-bold text-rose-800 dark:text-rose-200 flex items-center gap-1">
+                          <Ban className="w-3.5 h-3.5" />
+                          {c.holidayStatus?.title}
+                        </span>
+                        <span className="text-[11px] text-rose-700/90 dark:text-rose-300 mt-0.5">
+                          {c.holidayStatus?.scope === "CLASS" ? "Class Holiday" : "Campus Holiday"} — Attendance blocked
+                        </span>
+                      </div>
+                    ) : rec ? (
                       <div className="mb-3 space-y-2">
                         <div className="flex items-center gap-2 text-xs">
                           <span className="flex-1 font-medium text-muted-foreground">Attendance</span>
@@ -452,7 +561,7 @@ function AttendanceDashboardContent() {
 
                     {/* Action Buttons */}
                     <div className="mt-auto flex flex-wrap gap-2 pt-3 border-t">
-                      {!rec && isPrincipalOrAdmin && (
+                      {!rec && !isHolidayBlocked && isPrincipalOrAdmin && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -465,28 +574,40 @@ function AttendanceDashboardContent() {
                         </Button>
                       )}
 
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled={openingClassId === c.id || isProcessing}
-                        onClick={() => {
-                          if (c.id) setOpeningClassId(c.id);
-                          router.push(`/attendance/${c.id}?date=${selectedDate}`);
-                        }}
-                        className="flex-1 h-8 text-xs gap-1"
-                      >
-                        {openingClassId === c.id ? (
-                          <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            <span>Opening...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Edit className="h-3.5 w-3.5" />
-                            <span>{rec && isLocked && !isPrincipalOrAdmin ? "View" : "Open"}</span>
-                          </>
-                        )}
-                      </Button>
+                      {isHolidayBlocked && !rec ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled
+                          className="flex-1 h-8 text-xs gap-1 opacity-70"
+                        >
+                          <Ban className="h-3.5 w-3.5 text-rose-600" />
+                          <span>Holiday (Blocked)</span>
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={openingClassId === c.id || isProcessing}
+                          onClick={() => {
+                            if (c.id) setOpeningClassId(c.id);
+                            router.push(`/attendance/${c.id}?date=${selectedDate}`);
+                          }}
+                          className="flex-1 h-8 text-xs gap-1"
+                        >
+                          {openingClassId === c.id ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              <span>Opening...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Edit className="h-3.5 w-3.5" />
+                              <span>{isHolidayBlocked || (rec && isLocked && !isPrincipalOrAdmin) ? "View" : "Open"}</span>
+                            </>
+                          )}
+                        </Button>
+                      )}
 
                       {rec && (rec.absentCount || 0) > 0 && (rec.status === "SUBMITTED" || rec.status === "LOCKED") && (
                         <Button

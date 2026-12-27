@@ -4,6 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { RoleGuard } from "@/features/auth/components/RoleGuard";
 import { classService } from "@/features/academic/services/classService";
 import { attendanceService } from "@/features/attendance/services/attendanceService";
+import { attendanceSettingsService } from "@/features/settings/services/attendanceSettingsService";
+import { calendarService } from "@/features/calendar/services/calendarService";
+import {
+  formatHalfDaySessionLabel,
+  ResolvedDayHolidayStatus,
+  resolveDayHolidayStatus,
+} from "@/features/calendar/utils/holidayUtils";
 import { useAuthStore } from "@/stores/authStore";
 import { 
   Users, 
@@ -14,12 +21,14 @@ import {
   Sparkles,
   ShieldCheck,
   CalendarCheck,
+  CalendarOff,
   CreditCard,
   FileText,
   Clock,
   ArrowRight,
   CheckCircle2,
-  Hash
+  Hash,
+  Ban
 } from "lucide-react";
 import { format } from "date-fns";
 import { NoticeBoardWidget } from "@/features/notifications/components/NoticeBoardWidget";
@@ -27,7 +36,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
-import { Class } from "@/types/schema";
+import { CalendarEvent, Class } from "@/types/schema";
 
 export default function TeacherDashboard() {
   const { userData, currentAcademicYear } = useAuthStore();
@@ -49,12 +58,23 @@ export default function TeacherDashboard() {
       }
 
       const todayDate = format(new Date(), "yyyy-MM-dd");
+      const [calendarEvents, attendanceSettings] = await Promise.all([
+        calendarService.getEvents(madrassaId).catch(() => [] as CalendarEvent[]),
+        attendanceSettingsService.getAttendanceSettings(madrassaId).catch(() => null),
+      ]);
+      const weekendDays = attendanceSettings?.weekendDays ?? [0, 6];
       const metrics: Record<string, any> = {};
       
       await Promise.all(activeClasses.map(async (cls) => {
         if (!cls.id) return;
         let attSubmitted = false;
         let present = 0, absent = 0, total = cls.capacity || 0;
+        const holidayStatus = resolveDayHolidayStatus({
+          dateStr: todayDate,
+          classId: cls.id,
+          events: calendarEvents,
+          weekendDays,
+        });
         
         try {
           const { collection, query, where, getCountFromServer } = await import("firebase/firestore");
@@ -80,7 +100,8 @@ export default function TeacherDashboard() {
           attendanceSubmitted: attSubmitted,
           presentCount: present,
           absentCount: absent,
-          totalStudents: total
+          totalStudents: total,
+          holidayStatus,
         };
       }));
       
@@ -95,7 +116,13 @@ export default function TeacherDashboard() {
 
   const totalStudents = classes.reduce((sum, cls) => sum + (cls.id ? (classMetrics[cls.id]?.totalStudents || 0) : 0), 0);
   const totalClasses = classes.length;
-  const pendingAttendance = classes.filter(c => c.id && !classMetrics[c.id]?.attendanceSubmitted).length;
+  const workingAssignedClasses = classes.filter(
+    (c) => c.id && !(classMetrics[c.id]?.holidayStatus as ResolvedDayHolidayStatus | undefined)?.isAttendanceBlocked
+  );
+  const pendingAttendance = workingAssignedClasses.filter(
+    (c) => c.id && !classMetrics[c.id]?.attendanceSubmitted
+  ).length;
+  const allAssignedOnHoliday = totalClasses > 0 && workingAssignedClasses.length === 0;
 
   return (
     <RoleGuard allowedRoles={["TEACHER", "SUPER_ADMIN", "MANAGEMENT"]}>
@@ -196,10 +223,10 @@ export default function TeacherDashboard() {
             </div>
             <div>
               <p className="text-2xl sm:text-3xl font-extrabold text-foreground">
-                {loading ? "..." : (pendingAttendance === 0 ? "Completed" : `${pendingAttendance} Due`)}
+                {loading ? "..." : allAssignedOnHoliday ? "Holiday" : (pendingAttendance === 0 ? "Completed" : `${pendingAttendance} Due`)}
               </p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {pendingAttendance === 0 ? "All marked today" : "Classes pending"}
+                {allAssignedOnHoliday ? "Classes on holiday" : pendingAttendance === 0 ? "All marked today" : "Classes pending"}
               </p>
             </div>
           </div>
@@ -259,6 +286,9 @@ export default function TeacherDashboard() {
                     {classes.map((cls) => {
                       if (!cls.id) return null;
                       const metrics = classMetrics[cls.id] || { attendanceSubmitted: false, presentCount: 0, absentCount: 0, totalStudents: cls.capacity || 0 };
+                      const holidayStatus = metrics.holidayStatus as ResolvedDayHolidayStatus | undefined;
+                      const isHolidayBlocked = Boolean(holidayStatus?.isAttendanceBlocked);
+                      const isHalfDay = Boolean(holidayStatus?.isHalfDay);
                       const attPercent = metrics.totalStudents > 0 
                         ? Math.round((metrics.presentCount / metrics.totalStudents) * 100) 
                         : 0;
@@ -266,17 +296,23 @@ export default function TeacherDashboard() {
                       return (
                         <div
                           key={cls.id}
-                          className="flex flex-col justify-between p-4 sm:p-5 rounded-xl border border-border bg-card hover:border-primary/40 transition-all"
+                          className={`flex flex-col justify-between p-4 sm:p-5 rounded-xl border bg-card hover:border-primary/40 transition-all ${
+                            isHolidayBlocked ? "border-rose-200 dark:border-rose-900 bg-rose-50/25 dark:bg-rose-950/10" : "border-border"
+                          }`}
                         >
                           <div>
-                            <div className="flex justify-between items-start mb-2">
+                            <div className="flex justify-between items-start mb-2 gap-2">
                               <div>
                                 <h3 className="font-bold text-base text-foreground mb-0.5">{cls.name}</h3>
                                 <p className="text-xs text-muted-foreground flex items-center gap-1.5">
                                   <Users className="w-3.5 h-3.5" /> {metrics.totalStudents} enrolled students
                                 </p>
                               </div>
-                              {metrics.attendanceSubmitted ? (
+                              {isHolidayBlocked && !metrics.attendanceSubmitted ? (
+                                <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200 border border-rose-200 dark:border-rose-800 font-bold text-xs px-2.5 py-0.5 rounded-full">
+                                  <CalendarOff className="w-3 h-3 mr-1" /> Holiday
+                                </Badge>
+                              ) : metrics.attendanceSubmitted ? (
                                 <Badge className="bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-bold text-xs px-2.5 py-0.5 rounded-full">
                                   <CheckCircle2 className="w-3 h-3 mr-1" /> Marked
                                 </Badge>
@@ -287,8 +323,19 @@ export default function TeacherDashboard() {
                               )}
                             </div>
 
+                            {isHalfDay && holidayStatus && (
+                              <div className="mb-2 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+                                Half-Day: {holidayStatus.title} ({formatHalfDaySessionLabel(holidayStatus.halfDaySession)})
+                              </div>
+                            )}
+
                             {/* Attendance Status Row */}
-                            {metrics.attendanceSubmitted ? (
+                            {isHolidayBlocked && !metrics.attendanceSubmitted ? (
+                              <div className="my-3 bg-rose-100/60 dark:bg-rose-950/40 p-2.5 rounded-xl border border-rose-200 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200">
+                                <Ban className="w-3.5 h-3.5 inline mr-1" />
+                                <strong>{holidayStatus?.title}</strong> — Attendance blocked today.
+                              </div>
+                            ) : metrics.attendanceSubmitted ? (
                               <div className="my-3 bg-muted/30 p-2.5 rounded-xl border border-border/60">
                                 <div className="flex justify-between items-center text-xs font-semibold mb-1">
                                   <span className="text-muted-foreground">Present today:</span>
@@ -307,21 +354,33 @@ export default function TeacherDashboard() {
                           </div>
 
                           <div className="pt-3 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <Button 
-                              variant={metrics.attendanceSubmitted ? "outline" : "default"} 
-                              size="sm" 
-                              asChild 
-                              className={`w-full min-h-[40px] font-bold rounded-xl ${
-                                !metrics.attendanceSubmitted 
-                                  ? 'bg-[#5B7527] hover:bg-[#4d6320] text-white dark:bg-[#ABC270] dark:text-[#201A15]' 
-                                  : 'border-border text-foreground hover:bg-muted'
-                              }`}
-                            >
-                              <Link href={`/attendance/${cls.id}?date=${format(new Date(), "yyyy-MM-dd")}`}>
-                                <CheckSquare className="w-4 h-4 mr-1.5" />
-                                {metrics.attendanceSubmitted ? 'View Attendance' : 'Take Attendance'}
-                              </Link>
-                            </Button>
+                            {isHolidayBlocked && !metrics.attendanceSubmitted ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled
+                                className="w-full min-h-[40px] font-semibold rounded-xl opacity-70"
+                              >
+                                <Ban className="w-4 h-4 mr-1.5 text-rose-600" />
+                                Holiday (Blocked)
+                              </Button>
+                            ) : (
+                              <Button 
+                                variant={metrics.attendanceSubmitted ? "outline" : "default"} 
+                                size="sm" 
+                                asChild 
+                                className={`w-full min-h-[40px] font-bold rounded-xl ${
+                                  !metrics.attendanceSubmitted 
+                                    ? 'bg-[#5B7527] hover:bg-[#4d6320] text-white dark:bg-[#ABC270] dark:text-[#201A15]' 
+                                    : 'border-border text-foreground hover:bg-muted'
+                                }`}
+                              >
+                                <Link href={`/attendance/${cls.id}?date=${format(new Date(), "yyyy-MM-dd")}`}>
+                                  <CheckSquare className="w-4 h-4 mr-1.5" />
+                                  {metrics.attendanceSubmitted ? 'View Attendance' : 'Take Attendance'}
+                                </Link>
+                              </Button>
+                            )}
                             <Button
                               variant="outline"
                               size="sm"

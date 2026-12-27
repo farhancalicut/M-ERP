@@ -44,7 +44,13 @@ export type CalendarEventCategory =
   | 'MADRASSA_EVENT'
   | 'ISLAMIC_DAY'
   | 'HOLIDAY'
+  | 'SPECIAL_HOLIDAY'
+  | 'WORKING_DAY'
   | 'EXAMINATION'
   | 'CELEBRATION'
   | 'MEETING'
   | 'OTHER';
+
+export type HolidayScope = 'CAMPUS' | 'CLASS';
+export type HolidayDuration = 'FULL_DAY' | 'HALF_DAY';
+export type HalfDaySession = 'MORNING' | 'AFTERNOON';

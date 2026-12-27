@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { collection, doc, getDocs, query, updateDoc, where } from "firebase/firestore";
 import {
   CalendarClock,
+  CalendarOff,
   ChevronDown,
   Clock,
   Coffee,
@@ -14,6 +15,7 @@ import {
   Loader2,
   MapPin,
   Plus,
+  Sparkles,
   Trash2,
   User as UserIcon,
 } from "lucide-react";
@@ -21,7 +23,7 @@ import { toast } from "sonner";
 
 import { db } from "@/lib/firebase/firestore";
 import { useAuthStore } from "@/stores/authStore";
-import { Class, ClassTimetable, Subject, TimetableDayKey, TimetableSlot, User } from "@/types/schema";
+import { CalendarEvent, Class, ClassTimetable, Subject, TimetableDayKey, TimetableSlot, User } from "@/types/schema";
 import { Student } from "@/features/students/types";
 import { formatDate } from "@/utils/date";
 import { classService } from "@/features/academic/services/classService";
@@ -29,6 +31,12 @@ import { subjectService } from "@/features/academic/services/subjectService";
 import { staffService } from "@/features/staff/services/staffService";
 import { studentService } from "@/features/students/services/studentService";
 import { attendanceSettingsService } from "@/features/settings/services/attendanceSettingsService";
+import { calendarService } from "@/features/calendar/services/calendarService";
+import {
+  formatHalfDaySessionLabel,
+  resolveDayHolidayStatus,
+} from "@/features/calendar/utils/holidayUtils";
+import { toDateKey } from "@/features/calendar/utils/hijri";
 import { userService } from "@/features/auth/services/userService";
 import { madrassaService } from "@/features/super-admin/services/madrassaService";
 import {
@@ -82,6 +90,7 @@ export function TimetableClient() {
   const [allSubjects, setAllSubjects] = useState<Subject[]>([]);
   const [teachers, setTeachers] = useState<User[]>([]);
   const [weekendDays, setWeekendDays] = useState<number[]>([0, 6]);
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
 
   // Timetable state
   const [timetable, setTimetable] = useState<ClassTimetable | null>(null);
@@ -104,12 +113,16 @@ export function TimetableClient() {
     async function init() {
       setLoadingInit(true);
       try {
-        const attendanceRes = await attendanceSettingsService
-          .getAttendanceSettings(madrassaId)
-          .catch(() => null);
+        const [attendanceRes, eventsRes] = await Promise.all([
+          attendanceSettingsService
+            .getAttendanceSettings(madrassaId)
+            .catch(() => null),
+          calendarService.getEvents(madrassaId).catch(() => [] as CalendarEvent[]),
+        ]);
         if (attendanceRes?.weekendDays) {
           setWeekendDays(attendanceRes.weekendDays);
         }
+        setCalendarEvents(eventsRes);
 
         if (isParent) {
           let parentIdentifier = (userData as any).domainId;
@@ -184,6 +197,18 @@ export function TimetableClient() {
   const selectedClass = useMemo(
     () => classes.find((c) => c.id === selectedClassId) || null,
     [classes, selectedClassId]
+  );
+
+  const todayDateKey = useMemo(() => toDateKey(new Date()), []);
+  const todayHolidayStatus = useMemo(
+    () =>
+      resolveDayHolidayStatus({
+        dateStr: todayDateKey,
+        ...(selectedClassId ? { classId: selectedClassId } : {}),
+        events: calendarEvents,
+        weekendDays,
+      }),
+    [todayDateKey, selectedClassId, calendarEvents, weekendDays]
   );
 
   // Filter subjects applicable to the selected class (fallback to all if none mapped)
@@ -672,6 +697,40 @@ export function TimetableClient() {
         </div>
       </div>
 
+      {/* Today's Declared Holiday / Half-Day / Working Override Banner */}
+      {todayHolidayStatus.status === "FULL_HOLIDAY" && (
+        <div className="p-4 bg-rose-50 text-rose-900 dark:bg-rose-950/35 dark:text-rose-200 border border-rose-200 dark:border-rose-800 rounded-2xl flex items-start gap-3 text-sm">
+          <CalendarOff className="w-5 h-5 mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" />
+          <div>
+            <p className="font-bold">
+              Today is a Holiday — {todayHolidayStatus.title}
+            </p>
+            <p className="text-xs sm:text-sm mt-0.5 opacity-90">
+              {todayHolidayStatus.scope === "CLASS" ? "Selected class is off today." : "Whole campus is closed today."}{" "}
+              Regular weekly timetable periods do not apply today.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {todayHolidayStatus.status === "HALF_HOLIDAY" && (
+        <div className="p-3.5 bg-amber-50 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200 border border-amber-200 dark:border-amber-800 rounded-2xl flex items-start gap-3 text-sm">
+          <CalendarOff className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />
+          <div>
+            <strong>Half-Day Holiday Today — {todayHolidayStatus.title}</strong> ({formatHalfDaySessionLabel(todayHolidayStatus.halfDaySession)}).
+          </div>
+        </div>
+      )}
+
+      {todayHolidayStatus.status === "WORKING_DAY_OVERRIDE" && (
+        <div className="p-3.5 bg-teal-50 text-teal-900 dark:bg-teal-950/30 dark:text-teal-200 border border-teal-200 dark:border-teal-800 rounded-2xl flex items-start gap-3 text-sm">
+          <Sparkles className="w-4 h-4 mt-0.5 shrink-0 text-teal-600" />
+          <div>
+            <strong>Special Working Day Today — {todayHolidayStatus.title}.</strong> Classes are scheduled today overriding the regular weekly off.
+          </div>
+        </div>
+      )}
+
       {/* View Mode Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="inline-flex items-center gap-1 p-1 bg-muted/60 border border-border rounded-xl self-start">
@@ -754,7 +813,9 @@ export function TimetableClient() {
             const dayMeta = TIMETABLE_DAYS.find((d) => d.key === activeDay)!;
             const slots = effectiveDays[activeDay] || [];
             const isToday = activeDay === todayDayKey;
-            const isWeekend = weekendSet.has(dayMeta.jsDay);
+            const isWeekend =
+              weekendSet.has(dayMeta.jsDay) &&
+              !(isToday && todayHolidayStatus.status === "WORKING_DAY_OVERRIDE");
 
             return (
               <div
@@ -837,7 +898,9 @@ export function TimetableClient() {
           {TIMETABLE_DAYS.map((day) => {
             const slots = effectiveDays[day.key] || [];
             const isToday = day.key === todayDayKey;
-            const isWeekend = weekendSet.has(day.jsDay);
+            const isWeekend =
+              weekendSet.has(day.jsDay) &&
+              !(isToday && todayHolidayStatus.status === "WORKING_DAY_OVERRIDE");
 
             return (
               <div

@@ -18,13 +18,19 @@ import {
 import { toast } from "sonner";
 
 import { useAuthStore } from "@/stores/authStore";
-import { CalendarEvent } from "@/types/schema";
+import { CalendarEvent, Class } from "@/types/schema";
 import {
   calendarService,
   UnifiedCalendarItem,
 } from "@/features/calendar/services/calendarService";
+import { classService } from "@/features/academic/services/classService";
+import { studentService } from "@/features/students/services/studentService";
 import { attendanceSettingsService } from "@/features/settings/services/attendanceSettingsService";
 import { CATEGORY_CONFIG_MAP } from "@/features/calendar/constants/categories";
+import {
+  formatHalfDaySessionLabel,
+  isHolidayCalendarEvent,
+} from "@/features/calendar/utils/holidayUtils";
 import {
   getHijriDate,
   getHijriMonthSpanLabel,
@@ -74,6 +80,8 @@ export function MadrassaCalendarClient() {
   const [selectedDateKey, setSelectedDateKey] = useState(todayKey);
 
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [classes, setClasses] = useState<Class[]>([]);
+  const [viewerClassIds, setViewerClassIds] = useState<string[] | null>(null);
   const [examItems, setExamItems] = useState<UnifiedCalendarItem[]>([]);
   const [weekendDays, setWeekendDays] = useState<number[]>([]);
   const [hijriOffset, setHijriOffset] = useState(0);
@@ -88,7 +96,7 @@ export function MadrassaCalendarClient() {
     if (!userData?.madrassaId) return;
     setLoading(true);
     try {
-      const [fetchedEvents, fetchedSettings, fetchedExams, attendanceSettings] =
+      const [fetchedEvents, fetchedSettings, fetchedExams, attendanceSettings, classesRes] =
         await Promise.all([
           calendarService.getEvents(userData.madrassaId),
           calendarService.getCalendarSettings(userData.madrassaId),
@@ -96,8 +104,31 @@ export function MadrassaCalendarClient() {
           attendanceSettingsService
             .getAttendanceSettings(userData.madrassaId)
             .catch(() => null),
+          classService
+            .getClasses(userData.madrassaId, "ACTIVE", undefined, 200)
+            .catch(() => ({ classes: [] as Class[] })),
         ]);
+
+      const activeClasses = classesRes.classes || [];
+      let scopedClassIds: string[] | null = null;
+      if (userData.role === "TEACHER") {
+        const myId = userData.uid || userData.id || "";
+        const assigned = new Set<string>(userData.assignedClassIds || []);
+        activeClasses.forEach((c) => {
+          if (c.id && c.classTeacherId === myId) assigned.add(c.id);
+        });
+        scopedClassIds = Array.from(assigned);
+      } else if (userData.role === "PARENT") {
+        const parentIdentifier = (userData as { domainId?: string }).domainId || userData.uid || userData.id || "";
+        const children = await studentService
+          .getStudentsByParent(userData.madrassaId, parentIdentifier)
+          .catch(() => []);
+        scopedClassIds = Array.from(new Set(children.map((s) => s.classId).filter(Boolean)));
+      }
+
       setEvents(fetchedEvents);
+      setClasses(activeClasses);
+      setViewerClassIds(scopedClassIds);
       setHijriOffset(fetchedSettings.hijriOffset || 0);
       setExamItems(fetchedExams);
       setWeekendDays(attendanceSettings?.weekendDays ?? [0, 6]);
@@ -132,9 +163,19 @@ export function MadrassaCalendarClient() {
     return cells;
   }, [viewYear, viewMonth]);
 
+  const classNameMap = useMemo(
+    () => new Map(classes.filter((c) => c.id).map((c) => [c.id!, c.name])),
+    [classes]
+  );
+
   // Merge custom CalendarEvents + Exam items into UnifiedCalendarItems
   const baseItems = useMemo<UnifiedCalendarItem[]>(() => {
-    const custom: UnifiedCalendarItem[] = events.map((ev) => ({
+    const visibleEvents = events.filter((ev) => {
+      if (canManage || viewerClassIds === null) return true;
+      if (ev.holidayScope !== "CLASS") return true;
+      return Boolean(ev.targetClasses?.some((cid) => viewerClassIds.includes(cid)));
+    });
+    const custom: UnifiedCalendarItem[] = visibleEvents.map((ev) => ({
       id: ev.id || `${ev.title}-${ev.startDate}`,
       title: ev.title,
       ...(ev.description ? { description: ev.description } : {}),
@@ -146,7 +187,7 @@ export function MadrassaCalendarClient() {
       rawEvent: ev,
     }));
     return [...custom, ...examItems];
-  }, [events, examItems]);
+  }, [events, examItems, canManage, viewerClassIds]);
 
   const weekendSet = useMemo(() => new Set(weekendDays), [weekendDays]);
 
@@ -178,11 +219,15 @@ export function MadrassaCalendarClient() {
         });
       }
 
-      // 3. Weekly holiday from Attendance Settings (if not already covered by a custom HOLIDAY)
+      // 3. Weekly holiday from Attendance Settings (suppressed if a custom holiday or Special Working Day override exists)
       const weekday = date.getDay();
       if (weekendSet.has(weekday)) {
-        const hasCustomHoliday = items.some((i) => i.category === "HOLIDAY");
-        if (!hasCustomHoliday) {
+        const hasHolidayOrWorkingOverride = items.some(
+          (i) =>
+            i.category === "WORKING_DAY" ||
+            (i.rawEvent ? isHolidayCalendarEvent(i.rawEvent) : i.category === "HOLIDAY")
+        );
+        if (!hasHolidayOrWorkingOverride) {
           items.push({
             id: `settings-holiday-${dateKey}`,
             title: "Weekly Holiday",
@@ -736,6 +781,23 @@ export function MadrassaCalendarClient() {
                                 From Settings
                               </Badge>
                             )}
+                            {item.rawEvent && isHolidayCalendarEvent(item.rawEvent) && (
+                              <Badge variant="outline" className="text-[10px] font-semibold border-rose-300 text-rose-700 dark:text-rose-300">
+                                {item.rawEvent.holidayDuration === "HALF_DAY"
+                                  ? formatHalfDaySessionLabel(item.rawEvent.halfDaySession)
+                                  : "Full Day Holiday"}
+                              </Badge>
+                            )}
+                            {item.rawEvent?.holidayScope === "CLASS" &&
+                              item.rawEvent.targetClasses &&
+                              item.rawEvent.targetClasses.length > 0 && (
+                                <Badge variant="outline" className="text-[10px] font-semibold">
+                                  Class:{" "}
+                                  {item.rawEvent.targetClasses
+                                    .map((cid) => classNameMap.get(cid) || cid)
+                                    .join(", ")}
+                                </Badge>
+                              )}
                           </div>
                           <h4 className="font-bold text-sm text-foreground leading-snug">
                             {item.title}
@@ -876,6 +938,7 @@ export function MadrassaCalendarClient() {
             hijriOffset={hijriOffset}
             defaultDate={selectedDateKey}
             editingEvent={editingEvent}
+            classes={classes}
             onSaved={loadCalendarData}
           />
 

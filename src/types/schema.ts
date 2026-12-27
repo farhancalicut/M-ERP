@@ -3,14 +3,14 @@ import { Role, Status, FeeType, FeeStatus, PaymentMethod, PaymentStatus, Receive
 AcademicYearStatus, AssignmentStatus, ExamStatus, MarksStatus, ResultStatus, PromotionAction, PromotionStatus, 
 HomeworkStatus, AcademicAssignmentStatus, StudyMaterialStatus, SubmissionStatus, NoticeStatus, NotificationStatus, 
 NotificationType, NotificationPriority, NotificationIcon, SubscriptionStatus, AuditLogAction, AuditLogModule, PlatformInvoiceStatus,
-LeaveStatus, LeaveType, LeaveRequestType, CalendarEventCategory } from "./enums";
+LeaveStatus, LeaveType, LeaveRequestType, CalendarEventCategory, HolidayScope, HolidayDuration, HalfDaySession } from "./enums";
 import { UserPermissions } from "./permissions";
 
 export type { Role, Status, FeeType, FeeStatus, PaymentMethod, PaymentStatus, ReceiverType, Gender, Relationship, 
 AcademicYearStatus, AssignmentStatus, ExamStatus, MarksStatus, ResultStatus, PromotionAction, PromotionStatus, 
 HomeworkStatus, AcademicAssignmentStatus, StudyMaterialStatus, SubmissionStatus, NoticeStatus, NotificationStatus, 
 NotificationType, NotificationPriority, NotificationIcon, SubscriptionStatus, AuditLogAction, AuditLogModule, PlatformInvoiceStatus, UserPermissions,
-LeaveStatus, LeaveType, LeaveRequestType, CalendarEventCategory };
+LeaveStatus, LeaveType, LeaveRequestType, CalendarEventCategory, HolidayScope, HolidayDuration, HalfDaySession };
 
 export interface BaseEntity {
   id?: string;
@@ -868,6 +868,11 @@ export interface CalendarEvent extends BaseEntity {
   category: CalendarEventCategory;
   startDate: string; // YYYY-MM-DD
   endDate: string;   // YYYY-MM-DD
+  holidayScope?: HolidayScope;
+  targetClasses?: string[];
+  holidayDuration?: HolidayDuration;
+  halfDaySession?: HalfDaySession;
+  isHoliday?: boolean;
 }
 
 export interface CalendarSettings {

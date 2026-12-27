@@ -50,6 +50,30 @@ export const CALENDAR_CATEGORIES: CategoryVisualConfig[] = [
     borderAccentClass: "border-l-rose-500",
   },
   {
+    value: "SPECIAL_HOLIDAY",
+    label: "Special / Emergency Holiday",
+    shortLabel: "Special",
+    dotClass: "bg-red-600",
+    badgeClass:
+      "bg-red-100 text-red-900 dark:bg-red-950/60 dark:text-red-300 border-red-300 dark:border-red-700",
+    pillSolidClass: "bg-red-600 text-white",
+    cellBgClass: "bg-red-100/80 dark:bg-red-950/40",
+    topStripClass: "bg-red-600",
+    borderAccentClass: "border-l-red-600",
+  },
+  {
+    value: "WORKING_DAY",
+    label: "Special Working Day",
+    shortLabel: "Working",
+    dotClass: "bg-teal-600",
+    badgeClass:
+      "bg-teal-100 text-teal-900 dark:bg-teal-950/60 dark:text-teal-300 border-teal-300 dark:border-teal-700",
+    pillSolidClass: "bg-teal-600 text-white",
+    cellBgClass: "bg-teal-100/70 dark:bg-teal-950/35",
+    topStripClass: "bg-teal-600",
+    borderAccentClass: "border-l-teal-600",
+  },
+  {
     value: "EXAMINATION",
     label: "Examinations",
     shortLabel: "Exam",
