@@ -3,8 +3,11 @@ import { differenceInDays, format } from "date-fns";
 import { db } from "@/lib/firebase/firestore";
 import { classService } from "@/features/academic/services/classService";
 import { attendanceService } from "@/features/attendance/services/attendanceService";
+import { attendanceSettingsService } from "@/features/settings/services/attendanceSettingsService";
+import { calendarService } from "@/features/calendar/services/calendarService";
+import { resolveDayHolidayStatus } from "@/features/calendar/utils/holidayUtils";
 import { marksService } from "@/features/exams/services/marksService";
-import { Exam, LeaveRequest, Madrassa, Mark, User } from "@/types/schema";
+import { CalendarEvent, Exam, LeaveRequest, Madrassa, Mark, User } from "@/types/schema";
 
 export type ActionAlertSeverity = "HIGH" | "MEDIUM";
 
@@ -164,9 +167,13 @@ export const actionAlertsService = {
             )
           )
         : Promise.resolve(null),
+      // 5. Calendar events (holidays / working day overrides)
+      calendarService.getEvents(madrassaId),
+      // 6. Attendance settings (weekly off days)
+      attendanceSettingsService.getAttendanceSettings(madrassaId),
     ]);
 
-    const [leaveRes, classRes, attRes, marksRes] = tasks;
+    const [leaveRes, classRes, attRes, marksRes, calendarRes, attSettingsRes] = tasks;
 
     if (leaveRes.status === "fulfilled") {
       const pendingLeaves = leaveRes.value.docs.map((d) => d.data() as LeaveRequest);
@@ -202,6 +209,24 @@ export const actionAlertsService = {
 
     if (classRes.status === "fulfilled" && attRes.status === "fulfilled") {
       const activeClasses = classRes.value.classes || [];
+      const calendarEvents =
+        calendarRes.status === "fulfilled" ? calendarRes.value : ([] as CalendarEvent[]);
+      const weekendDays =
+        attSettingsRes.status === "fulfilled" && attSettingsRes.value?.weekendDays
+          ? attSettingsRes.value.weekendDays
+          : [0, 6];
+
+      const workingClasses = activeClasses.filter((c) => {
+        if (!c.id) return false;
+        const holidayStatus = resolveDayHolidayStatus({
+          dateStr: todayDate,
+          classId: c.id,
+          events: calendarEvents,
+          weekendDays,
+        });
+        return !holidayStatus.isAttendanceBlocked && holidayStatus.status !== "WEEKLY_HOLIDAY";
+      });
+
       const submittedClassIds = new Set<string>();
       attRes.value.docs.forEach((d) => {
         const data = d.data() as any;
@@ -210,13 +235,13 @@ export const actionAlertsService = {
         }
       });
 
-      const pendingClasses = activeClasses.filter(
+      const pendingClasses = workingClasses.filter(
         (c) => c.id && !submittedClassIds.has(c.id)
       );
       if (pendingClasses.length > 0) {
         alerts.push({
           id: "prin-attendance-pending",
-          title: `Today's Attendance Pending (${pendingClasses.length}/${activeClasses.length} Classes)`,
+          title: `Today's Attendance Pending (${pendingClasses.length}/${workingClasses.length} Classes)`,
           description: `Not yet submitted for ${pendingClasses.slice(0, 3).map((c) => c.name).join(", ")}${pendingClasses.length > 3 ? ` +${pendingClasses.length - 3} more` : ""}.`,
           href: "/attendance",
           ctaLabel: "Check Attendance",
@@ -255,20 +280,39 @@ export const actionAlertsService = {
     const alerts: RoleActionAlert[] = [];
     const madrassaId = userData.madrassaId;
     const assignedClassIds = userData.assignedClassIds || [];
-    if (assignedClassIds.length === 0) return [];
-
+    const myUid = userData.uid || userData.id || "";
     const todayDate = format(new Date(), "yyyy-MM-dd");
 
-    // Load assigned classes details
-    const classResults = await Promise.all(
-      assignedClassIds.map((cid) => classService.getClass(cid).catch(() => null))
-    );
-    const activeClasses = classResults.filter((c): c is NonNullable<typeof c> => !!c && c.status === "ACTIVE");
-    const activeClassIds = activeClasses.map((c) => c.id!).filter(Boolean);
+    const [allClassesRes, calendarEvents, attSettings] = await Promise.all([
+      classService.getClasses(madrassaId, "ACTIVE", undefined, 200).catch(() => ({ classes: [] })),
+      calendarService.getEvents(madrassaId).catch(() => [] as CalendarEvent[]),
+      attendanceSettingsService.getAttendanceSettings(madrassaId).catch(() => null),
+    ]);
 
-    // 1. Check Today's Attendance for each assigned class
+    const assignedSet = new Set(assignedClassIds);
+    const activeClasses = (allClassesRes.classes || []).filter(
+      (c) =>
+        c.id &&
+        (assignedSet.has(c.id) || (Boolean(myUid) && c.classTeacherId === myUid))
+    );
+    if (activeClasses.length === 0) return [];
+
+    const activeClassIds = activeClasses.map((c) => c.id!).filter(Boolean);
+    const weekendDays = attSettings?.weekendDays ?? [0, 6];
+
+    // 1. Check Today's Attendance only for non-holiday working assigned classes
+    const workingAssignedClasses = activeClasses.filter((cls) => {
+      const holidayStatus = resolveDayHolidayStatus({
+        dateStr: todayDate,
+        classId: cls.id!,
+        events: calendarEvents,
+        weekendDays,
+      });
+      return !holidayStatus.isAttendanceBlocked && holidayStatus.status !== "WEEKLY_HOLIDAY";
+    });
+
     const attChecks = await Promise.all(
-      activeClasses.map(async (cls) => {
+      workingAssignedClasses.map(async (cls) => {
         try {
           const att = await attendanceService.getAttendance(madrassaId, cls.id!, todayDate);
           const done = att && (att.status === "SUBMITTED" || att.status === "LOCKED");

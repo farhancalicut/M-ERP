@@ -44,6 +44,58 @@ function withTimeout<T>(promise: Promise<T>, ms: number, timeoutMessage: string)
   });
 }
 
+function createLoginError(code?: string, fallbackMessage?: string): AppError {
+  const errCode = (code || "").trim();
+  let message = fallbackMessage || "Unable to sign in right now. Please try again.";
+
+  switch (errCode) {
+    case "auth/invalid-credential":
+    case "auth/invalid-login-credentials":
+    case "auth/wrong-password":
+    case "auth/user-not-found":
+      message =
+        "Incorrect email, User ID, or password. If your phone autofilled the boxes, clear them and type manually.";
+      break;
+    case "auth/invalid-email":
+      message = "Please enter a valid email address or User ID.";
+      break;
+    case "auth/user-disabled":
+      message = "This account has been disabled. Please contact your madrassa administrator.";
+      break;
+    case "auth/too-many-requests":
+      message =
+        "Too many failed attempts. Please wait 15–30 minutes and try again, or use Forgot password.";
+      break;
+    case "auth/network-request-failed":
+      message =
+        "Network error while signing in. Please check your internet connection, Data Saver, VPN, or Private DNS and try again.";
+      break;
+    case "auth/web-storage-unsupported":
+      message =
+        "App storage is blocked on this device. Please allow cookies/storage or open Hikma ERP in Chrome.";
+      break;
+    case "auth/operation-not-allowed":
+      message = "Email/password sign-in is currently unavailable. Please contact support.";
+      break;
+    case "unavailable":
+      message =
+        "Cannot reach the server right now. Check your internet connection or tap 'Reset App Cache' below.";
+      break;
+    case "permission-denied":
+      message =
+        "Could not verify your account status right now. Please try again or contact your administrator.";
+      break;
+    default:
+      break;
+  }
+
+  const appErr = new AppError(message);
+  if (errCode) {
+    (appErr as AppError & { refCode?: string }).refCode = errCode;
+  }
+  return appErr;
+}
+
 export const authService = {
   async login({ email, password }: { email?: string; password?: string }) {
     const cleanEmail = email?.trim() || "";
@@ -79,14 +131,30 @@ export const authService = {
         throw error;
       }
 
-      if (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential' || error.code === 'auth/invalid-login-credentials' || error.code === 'auth/invalid-email') {
-        // Check if they are a pending user
-        const pendingRef = doc(db, "pendingUsers", cleanEmail.toLowerCase());
-        const pendingSnap = await withTimeout(
-          getDoc(pendingRef),
-          15000,
-          "Unable to verify account right now. Please check your internet connection or reopen the app."
-        );
+      const authCode = typeof error?.code === "string" ? error.code : "";
+      const isCredentialMiss =
+        authCode === 'auth/user-not-found' ||
+        authCode === 'auth/invalid-credential' ||
+        authCode === 'auth/invalid-login-credentials' ||
+        authCode === 'auth/invalid-email';
+
+      if (isCredentialMiss) {
+        // Check if they are a pending user awaiting first-time activation
+        let pendingSnap;
+        try {
+          const pendingRef = doc(db, "pendingUsers", cleanEmail.toLowerCase());
+          pendingSnap = await withTimeout(
+            getDoc(pendingRef),
+            15000,
+            "Unable to verify account right now. Please check your internet connection or tap 'Reset App Cache' below."
+          );
+        } catch (pendingErr: any) {
+          if (pendingErr instanceof AppError) {
+            throw pendingErr;
+          }
+          const pendingCode = typeof pendingErr?.code === "string" ? pendingErr.code : "";
+          throw createLoginError(pendingCode || authCode);
+        }
 
         if (pendingSnap.exists()) {
           const pendingData = pendingSnap.data() as PendingUser;
@@ -116,7 +184,7 @@ export const authService = {
         }
       }
 
-      throw new AppError("Invalid credentials or account inactive.");
+      throw createLoginError(authCode);
     }
   },
 

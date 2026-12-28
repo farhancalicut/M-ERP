@@ -27,7 +27,6 @@ import {
   Clock,
   ArrowRight,
   CheckCircle2,
-  Hash,
   Ban
 } from "lucide-react";
 import { format } from "date-fns";
@@ -353,7 +352,7 @@ export default function TeacherDashboard() {
                             )}
                           </div>
 
-                          <div className="pt-3 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <div className="pt-3 border-t border-border/60">
                             {isHolidayBlocked && !metrics.attendanceSubmitted ? (
                               <Button
                                 variant="outline"
@@ -381,17 +380,6 @@ export default function TeacherDashboard() {
                                 </Link>
                               </Button>
                             )}
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              asChild
-                              className="w-full min-h-[40px] font-semibold rounded-xl border-border text-foreground hover:bg-muted"
-                            >
-                              <Link href={`/students/roll-numbers?classId=${cls.id}`}>
-                                <Hash className="w-4 h-4 mr-1.5" />
-                                Roll Numbers
-                              </Link>
-                            </Button>
                           </div>
                         </div>
                       );

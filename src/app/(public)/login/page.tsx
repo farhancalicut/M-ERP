@@ -13,7 +13,7 @@ import { AppError } from "@/lib/errors/AppError";
 import Link from "next/link";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import Image from "next/image";
-import { Eye, EyeOff, Lock, User, Sparkles, ArrowRight, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { Eye, EyeOff, Lock, User, Sparkles, ArrowRight, ShieldCheck, CheckCircle2, RefreshCw } from "lucide-react";
 import {
   ParentOnboardingWizard,
   PendingParentOnboardingInfo,
@@ -42,6 +42,8 @@ const activationSchema = z.object({
 
 export default function LoginPage() {
   const [error, setError] = useState("");
+  const [errorRefCode, setErrorRefCode] = useState("");
+  const [resettingCache, setResettingCache] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [activationData, setActivationData] = useState<{ email: string; tempPassword: string } | null>(null);
@@ -65,8 +67,35 @@ export default function LoginPage() {
     },
   });
 
+  async function handleResetAppCache() {
+    if (resettingCache || typeof window === "undefined") return;
+    setResettingCache(true);
+    try {
+      if ("serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister().catch(() => false)));
+      }
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k).catch(() => false)));
+      }
+      try {
+        Object.keys(sessionStorage).forEach((key) => {
+          if (key.startsWith("hikma_startup_")) {
+            sessionStorage.removeItem(key);
+          }
+        });
+      } catch {
+        // ignore storage errors
+      }
+    } finally {
+      window.location.replace(`/login?refresh=${Date.now()}`);
+    }
+  }
+
   async function onSubmit(values: z.infer<typeof loginSchema>) {
     setError("");
+    setErrorRefCode("");
     try {
       await authService.login(values);
       // AuthProvider handles redirect automatically when state updates
@@ -109,8 +138,12 @@ export default function LoginPage() {
       
       if (err instanceof AppError) {
         setError(err.message);
+        const refCode = (err as AppError & { refCode?: string }).refCode;
+        setErrorRefCode(refCode || "");
       } else {
         setError("Incorrect email, User ID, or password. Please verify and try again.");
+        const rawCode = typeof err?.code === "string" ? err.code : "";
+        setErrorRefCode(rawCode);
       }
     }
   }
@@ -202,6 +235,10 @@ export default function LoginPage() {
                         <User className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground pointer-events-none" />
                         <Input
                           type="text"
+                          autoComplete="username"
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
                           placeholder="e.g. name@school.com or TCH001"
                           className="pl-10 h-11 rounded-xl border-[#E3DED4] dark:border-border bg-background text-sm font-medium focus-visible:ring-[#ABC270]"
                           {...field}
@@ -235,6 +272,10 @@ export default function LoginPage() {
                         <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground pointer-events-none" />
                         <Input
                           type={showPassword ? "text" : "password"}
+                          autoComplete="current-password"
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
                           placeholder="Enter your password"
                           className="pl-10 pr-10 h-11 rounded-xl border-[#E3DED4] dark:border-border bg-background text-sm font-medium focus-visible:ring-[#ABC270]"
                           {...field}
@@ -256,8 +297,11 @@ export default function LoginPage() {
 
               {/* Error Message Box */}
               {error && (
-                <div className="text-xs font-semibold text-destructive p-3 bg-destructive/10 rounded-xl border border-destructive/20 text-center animate-in fade-in">
-                  {error}
+                <div className="text-xs font-semibold text-destructive p-3 bg-destructive/10 rounded-xl border border-destructive/20 text-center animate-in fade-in space-y-1">
+                  <p>{error}</p>
+                  {errorRefCode && (
+                    <p className="text-[10px] font-mono opacity-80">Ref: {errorRefCode}</p>
+                  )}
                 </div>
               )}
 
@@ -279,12 +323,21 @@ export default function LoginPage() {
             </form>
           </Form>
 
-          {/* Institutional Trust Note */}
-          <div className="pt-2 border-t border-[#E3DED4]/60 dark:border-border/60 text-center">
+          {/* Institutional Trust Note + PWA Recovery */}
+          <div className="pt-3 border-t border-[#E3DED4]/60 dark:border-border/60 text-center space-y-2">
             <p className="text-[11px] text-muted-foreground font-medium flex items-center justify-center gap-1.5">
               <ShieldCheck className="h-3.5 w-3.5 text-[#ABC270]" />
               Multi-tenant School Enterprise Platform
             </p>
+            <button
+              type="button"
+              onClick={handleResetAppCache}
+              disabled={resettingCache}
+              className="inline-flex items-center justify-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors underline underline-offset-2 disabled:opacity-60"
+            >
+              <RefreshCw className={`h-3 w-3 ${resettingCache ? "animate-spin" : ""}`} />
+              {resettingCache ? "Refreshing app..." : "Having trouble in the app? Reset App Cache"}
+            </button>
           </div>
         </div>
 

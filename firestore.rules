@@ -314,7 +314,6 @@ service cloud.firestore {
         (
           isManagement() ||
           isPrincipal() ||
-          (isTeacher() && isAssignedClass(resource.data.classId) && request.resource.data.classId == resource.data.classId) ||
           (
             isParent() &&
             isParentDocOwner(resource.data.get('parentId', '')) &&

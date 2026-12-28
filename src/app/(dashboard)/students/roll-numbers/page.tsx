@@ -5,7 +5,7 @@ import { RollNumberManager } from "@/features/students/components/RollNumberMana
 
 export default function RollNumbersPage() {
   return (
-    <RoleGuard allowedRoles={["PRINCIPAL", "TEACHER"]}>
+    <RoleGuard allowedRoles={["PRINCIPAL"]}>
       <Suspense
         fallback={
           <div className="py-20 flex flex-col items-center justify-center text-muted-foreground">

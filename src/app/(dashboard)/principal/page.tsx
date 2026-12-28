@@ -6,6 +6,12 @@ import { StatCard } from "@/components/dashboard/StatCard";
 import { dashboardService } from "@/features/reports/services/dashboardService";
 import { classService } from "@/features/academic/services/classService";
 import { attendanceService } from "@/features/attendance/services/attendanceService";
+import { attendanceSettingsService } from "@/features/settings/services/attendanceSettingsService";
+import { calendarService } from "@/features/calendar/services/calendarService";
+import {
+  ResolvedDayHolidayStatus,
+  resolveDayHolidayStatus,
+} from "@/features/calendar/utils/holidayUtils";
 import { routineService } from "@/features/routines/services/routineService";
 import { useAuthStore } from "@/stores/authStore";
 import { 
@@ -34,7 +40,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
-import { Class } from "@/types/schema";
+import { CalendarEvent, Class } from "@/types/schema";
 
 export default function PrincipalDashboard() {
   const { userData } = useAuthStore();
@@ -60,11 +66,16 @@ export default function PrincipalDashboard() {
 
       setLoadingClasses(true);
       try {
-        const classRes = await classService.getClasses(madrassaId, "ACTIVE");
+        const [classRes, calendarEvents, attSettings] = await Promise.all([
+          classService.getClasses(madrassaId, "ACTIVE"),
+          calendarService.getEvents(madrassaId).catch(() => [] as CalendarEvent[]),
+          attendanceSettingsService.getAttendanceSettings(madrassaId).catch(() => null),
+        ]);
         const activeClasses = classRes.classes || [];
         setClasses(activeClasses);
 
         const todayDate = format(new Date(), "yyyy-MM-dd");
+        const weekendDays = attSettings?.weekendDays ?? [0, 6];
         const metrics: Record<string, any> = {};
         
         await Promise.all(activeClasses.map(async (cls) => {
@@ -72,6 +83,12 @@ export default function PrincipalDashboard() {
           let attSubmitted = false;
           let present = 0, absent = 0, total = cls.capacity || 0;
           let routines = 0;
+          const holidayStatus = resolveDayHolidayStatus({
+            dateStr: todayDate,
+            classId: cls.id,
+            events: calendarEvents,
+            weekendDays,
+          });
           
           try {
             // Fetch attendance AND routines for each class in parallel (was sequential)
@@ -96,7 +113,8 @@ export default function PrincipalDashboard() {
             presentCount: present,
             absentCount: absent,
             totalStudents: total,
-            routinesSubmitted: routines
+            routinesSubmitted: routines,
+            holidayStatus,
           };
         }));
         
@@ -328,6 +346,8 @@ export default function PrincipalDashboard() {
                 {classes.map((cls) => {
                   if (!cls.id) return null;
                   const metrics = classMetrics[cls.id] || { attendanceSubmitted: false, presentCount: 0, absentCount: 0, totalStudents: cls.capacity || 0, routinesSubmitted: 0 };
+                  const holidayStatus = metrics.holidayStatus as ResolvedDayHolidayStatus | undefined;
+                  const isHolidayBlocked = Boolean(holidayStatus?.isAttendanceBlocked);
                   const attPercent = metrics.totalStudents > 0 
                     ? Math.round((metrics.presentCount / metrics.totalStudents) * 100) 
                     : 0;
@@ -335,7 +355,9 @@ export default function PrincipalDashboard() {
                   return (
                     <div
                       key={cls.id}
-                      className="flex flex-col p-3 sm:p-4 rounded-xl border bg-card hover:shadow-md transition-all group"
+                      className={`flex flex-col p-3 sm:p-4 rounded-xl border bg-card hover:shadow-md transition-all group ${
+                        isHolidayBlocked ? "border-rose-200 dark:border-rose-900 bg-rose-50/20 dark:bg-rose-950/10" : ""
+                      }`}
                     >
                       <div className="flex justify-between items-start mb-4">
                         <div>
@@ -346,6 +368,11 @@ export default function PrincipalDashboard() {
                               (!!userData?.id && cls.classTeacherId === userData.id)) && (
                               <Badge variant="secondary" className="text-[10px] font-semibold bg-primary/10 text-primary border-primary/20">
                                 My Class
+                              </Badge>
+                            )}
+                            {holidayStatus?.isHalfDay && (
+                              <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200 border-0 text-[10px] font-semibold">
+                                Half-Day
                               </Badge>
                             )}
                           </div>
@@ -361,7 +388,11 @@ export default function PrincipalDashboard() {
                           <span className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
                             <CheckSquare className="w-3.5 h-3.5" /> Attendance
                           </span>
-                          {metrics.attendanceSubmitted ? (
+                          {isHolidayBlocked && !metrics.attendanceSubmitted ? (
+                            <span className="text-rose-600 dark:text-rose-400 text-[10px] font-bold uppercase tracking-wider">
+                              Holiday ({holidayStatus?.title})
+                            </span>
+                          ) : metrics.attendanceSubmitted ? (
                             <span className="text-emerald-600 font-semibold">{attPercent}%</span>
                           ) : (
                             <span className="text-amber-600 text-[10px] uppercase tracking-wider">Pending</span>
@@ -380,7 +411,9 @@ export default function PrincipalDashboard() {
                           <span className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
                             <Calendar className="w-3.5 h-3.5" /> Routines
                           </span>
-                          {metrics.routinesSubmitted > 0 ? (
+                          {isHolidayBlocked && metrics.routinesSubmitted === 0 ? (
+                            <span className="text-rose-500 text-[10px] uppercase tracking-wider">Holiday</span>
+                          ) : metrics.routinesSubmitted > 0 ? (
                             <span className="text-teal-600 text-[11px] font-semibold">{metrics.routinesSubmitted} Logs</span>
                           ) : (
                             <span className="text-slate-400 text-[10px] uppercase tracking-wider">Pending</span>
@@ -389,12 +422,19 @@ export default function PrincipalDashboard() {
                       </div>
 
                       <div className="mt-auto grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-                        <Button variant="outline" size="sm" asChild className="h-8 px-2 text-xs bg-white dark:bg-slate-950 hover:bg-slate-50">
-                          <Link href={`/attendance/${cls.id}?date=${format(new Date(), "yyyy-MM-dd")}`}>
+                        {isHolidayBlocked && !metrics.attendanceSubmitted ? (
+                          <Button variant="outline" size="sm" disabled className="h-8 px-2 text-xs opacity-70">
                             <CheckSquare className="w-3.5 h-3.5 mr-1 shrink-0" />
-                            <span className="truncate">Attendance</span>
-                          </Link>
-                        </Button>
+                            <span className="truncate">Holiday</span>
+                          </Button>
+                        ) : (
+                          <Button variant="outline" size="sm" asChild className="h-8 px-2 text-xs bg-white dark:bg-slate-950 hover:bg-slate-50">
+                            <Link href={`/attendance/${cls.id}?date=${format(new Date(), "yyyy-MM-dd")}`}>
+                              <CheckSquare className="w-3.5 h-3.5 mr-1 shrink-0" />
+                              <span className="truncate">Attendance</span>
+                            </Link>
+                          </Button>
+                        )}
                         <Button variant="secondary" size="sm" asChild className="h-8 px-2 text-xs bg-primary/10 hover:bg-primary/20 text-primary">
                           <Link href="/homework">
                             <BookOpen className="w-3.5 h-3.5 mr-1 shrink-0" />

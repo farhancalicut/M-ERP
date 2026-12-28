@@ -148,7 +148,7 @@ export default function StudentsPage() {
             <p className="text-sm text-muted-foreground mt-0.5 font-medium">Manage, search, and view student profiles.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-            {(userData?.role === 'PRINCIPAL' || userData?.role === 'TEACHER') && (
+            {userData?.role === 'PRINCIPAL' && (
               <Button asChild variant="outline" className="rounded-xl h-10 px-4 font-semibold border-border">
                 <Link href="/students/roll-numbers">
                   <Hash className="mr-2 h-4 w-4" />
