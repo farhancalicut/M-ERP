@@ -136,9 +136,11 @@ export default function EditStaffPage({ params }: { params: { id: string } }) {
                     <SelectItem value="TEACHER">Teacher</SelectItem>
                     <SelectItem value="PRINCIPAL">Principal</SelectItem>
                     <SelectItem value="MANAGEMENT">Management</SelectItem>
-                    <SelectItem value="STAFF">Other Staff</SelectItem>
                   </SelectContent>
                 </Select>
+                <p className="text-xs text-muted-foreground mt-1">
+                  To record non-teaching staff without login, use Add Staff Member &rarr; Other Staff (No Login).
+                </p>
               </FormField>
               <FormField label="Joining Date">
                 <Input type="date" value={joiningDateStr} onChange={e => setJoiningDateStr(e.target.value)} />

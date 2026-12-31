@@ -4,8 +4,9 @@ import { useEffect, useState, useMemo } from "react";
 import { useAuthStore } from "@/stores/authStore";
 import { RoleGuard } from "@/features/auth/components/RoleGuard";
 import { staffService } from "@/features/staff/services/staffService";
+import { nonTeachingStaffService } from "@/features/staff/services/nonTeachingStaffService";
 import { salaryService } from "@/features/finance/services/salaryService";
-import { User, SalaryPayment } from "@/types/schema";
+import { NonTeachingStaff, User, SalaryPayment } from "@/types/schema";
 import { toast } from "sonner";
 import { DataTable } from "@/components/table/DataTable";
 import { ColumnDef } from "@tanstack/react-table";
@@ -22,9 +23,22 @@ const ProcessSalaryModal = dynamic(
   { ssr: false }
 );
 
+interface PayrollStaffRow {
+  id: string;
+  uid: string;
+  madrassaId: string;
+  displayName: string;
+  role: string;
+  isNonTeaching: boolean;
+  paymentStatus: "PAID" | "PENDING";
+  netPaid: number;
+  paymentId: string | undefined;
+}
+
 export function PayrollTab() {
   const { userData, currentAcademicYear } = useAuthStore();
   const [staff, setStaff] = useState<User[]>([]);
+  const [nonTeachingStaff, setNonTeachingStaff] = useState<NonTeachingStaff[]>([]);
   const [payments, setPayments] = useState<SalaryPayment[]>([]);
   const [loading, setLoading] = useState(true);
   
@@ -57,14 +71,19 @@ export function PayrollTab() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [staffMembers, salaryPayments] = await Promise.all([
+      const [staffMembers, otherStaff, salaryPayments] = await Promise.all([
         staffService.getStaffMembers(userData!.madrassaId),
+        nonTeachingStaffService.list(userData!.madrassaId).catch((err) => {
+          console.warn("Could not load non-teaching staff for payroll:", err);
+          return [] as NonTeachingStaff[];
+        }),
         salaryService.getSalaryPayments(userData!.madrassaId, {
           month: parseInt(selectedMonth),
           year: selectedYear
         })
       ]);
       setStaff(staffMembers);
+      setNonTeachingStaff(otherStaff.filter((s) => s.status === "ACTIVE" && s.isActive !== false));
       setPayments(salaryPayments);
     } catch (error) {
       toast.error("Failed to load payroll data");
@@ -84,21 +103,47 @@ export function PayrollTab() {
     }
   };
 
-  const enrichedStaff = useMemo(() => {
-    return staff.map(user => {
-      const payment = payments.find(p => p.userId === (user.uid || user.id) && p.status === "PAID");
+  const enrichedStaff = useMemo<PayrollStaffRow[]>(() => {
+    const teachingRows: PayrollStaffRow[] = staff.map((user) => {
+      const uid = user.uid || user.id || "";
+      const payment = payments.find((p) => p.userId === uid && p.status === "PAID");
       return {
-        ...user,
+        id: uid,
+        uid,
+        madrassaId: user.madrassaId,
+        displayName: user.displayName,
+        role: user.role,
+        isNonTeaching: false,
         paymentStatus: payment ? "PAID" : "PENDING",
         netPaid: payment ? payment.netPaid : 0,
-        paymentId: payment?.id
+        paymentId: payment?.id,
       };
     });
-  }, [staff, payments]);
+
+    const otherRows: PayrollStaffRow[] = nonTeachingStaff
+      .filter((person) => !!person.id)
+      .map((person) => {
+        const pid = person.id!;
+        const payment = payments.find((p) => p.userId === pid && p.status === "PAID");
+        return {
+          id: pid,
+          uid: pid,
+          madrassaId: person.madrassaId,
+          displayName: person.displayName,
+          role: person.designation || "Other Staff",
+          isNonTeaching: true,
+          paymentStatus: payment ? "PAID" : "PENDING",
+          netPaid: payment ? payment.netPaid : 0,
+          paymentId: payment?.id,
+        };
+      });
+
+    return [...teachingRows, ...otherRows];
+  }, [staff, nonTeachingStaff, payments]);
 
   const totalPaid = enrichedStaff.filter(s => s.paymentStatus === "PAID").reduce((sum, s) => sum + s.netPaid, 0);
 
-  const columns: ColumnDef<any>[] = [
+  const columns: ColumnDef<PayrollStaffRow>[] = [
     {
       accessorKey: "displayName",
       header: "Employee Name",
@@ -106,11 +151,21 @@ export function PayrollTab() {
     {
       accessorKey: "role",
       header: "Role",
-      cell: ({ row }) => (
-        <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold bg-primary/10 text-primary">
-          {row.getValue("role")}
-        </span>
-      )
+      cell: ({ row }) => {
+        const isNonTeaching = row.original.isNonTeaching;
+        return (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold bg-primary/10 text-primary">
+              {row.getValue("role")}
+            </span>
+            {isNonTeaching && (
+              <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium bg-muted text-muted-foreground">
+                No Login
+              </span>
+            )}
+          </div>
+        );
+      }
     },
     {
       accessorKey: "paymentStatus",
@@ -137,8 +192,8 @@ export function PayrollTab() {
         
         return (
           <div className="flex justify-end">
-            {s.paymentStatus === "PAID" ? (
-              <Button variant="outline" size="sm" onClick={() => handleVoid(s.paymentId)} className="text-red-500 hover:text-red-600 transition-colors bg-red-500/10 border-red-500/20 hover:bg-red-500/20">
+            {s.paymentStatus === "PAID" && s.paymentId ? (
+              <Button variant="outline" size="sm" onClick={() => handleVoid(s.paymentId!)} className="text-red-500 hover:text-red-600 transition-colors bg-red-500/10 border-red-500/20 hover:bg-red-500/20">
                 <Ban className="w-4 h-4 mr-2" /> Void
               </Button>
             ) : (

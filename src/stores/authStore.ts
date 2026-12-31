@@ -34,11 +34,11 @@ export const useAuthStore = create<AuthState>()(
     {
       name: 'auth-storage',
       storage: createJSONStorage(() => safeSessionStorage),
-      partialize: (state) => ({ 
-        userData: state.userData, 
-        currentAcademicYear: state.currentAcademicYear, 
+      partialize: (state) => ({
+        userData: state.userData,
+        currentAcademicYear: state.currentAcademicYear,
         madrassa: state.madrassa,
-        isInitialized: state.isInitialized 
+        isInitialized: state.isInitialized
       }),
     }
   )

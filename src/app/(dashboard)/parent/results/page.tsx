@@ -406,6 +406,10 @@ export default function ParentResultsPage() {
         for (const activeExam of activeExamsRes.exams) {
           for (const child of myChildren) {
             if (!activeExam.classIds?.includes(child.classId)) continue;
+            const restrictedIds = activeExam.selectedStudentIds?.[child.classId];
+            if (Array.isArray(restrictedIds) && restrictedIds.length > 0 && !restrictedIds.includes(child.studentId)) {
+              continue;
+            }
             const subs = activeExam.classSubjects?.[child.classId] || activeExam.subjects || [];
             const hasSchedule = subs.some((s) => Boolean(s.examDate || s.startTime));
             if (hasSchedule && !upcoming.some((u) => u.exam.id === activeExam.id && u.classId === child.classId)) {

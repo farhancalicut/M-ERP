@@ -25,6 +25,7 @@ export default function PromotionExecutionPage() {
 
   const classId = params.classId as string;
   const examId = searchParams.get("examId");
+  const secondaryExamId = searchParams.get("secondaryExamId") || undefined;
   const academicYearId = searchParams.get("academicYearId"); // source academic year
 
   const [loading, setLoading] = useState(true);
@@ -66,19 +67,25 @@ export default function PromotionExecutionPage() {
         if (!c) throw new Error("Source class not found");
         setSourceClass(c);
 
-        // Load all classes to find highest (by displayOrder)
+        // Load all classes to find highest (by isAlumni flag or highest displayOrder)
         const classesRes = await classService.getClasses(userData.madrassaId, "ACTIVE", undefined, 100);
-        let computedIsHighest = false;
-        if (classesRes.classes.length > 0) {
+        let computedIsHighest = Boolean(c.isAlumni);
+        if (!computedIsHighest && classesRes.classes.length > 0) {
           const sorted = [...classesRes.classes].sort((a, b) => b.displayOrder - a.displayOrder);
           const topClass = sorted[0];
           // Use local variable — do NOT rely on state (async, not set yet)
           computedIsHighest = topClass?.id === classId;
-          setIsHighestClass(computedIsHighest);
         }
+        setIsHighestClass(computedIsHighest);
 
-        // Load candidates using the locally computed isHighestClass
-        const candidates = await promotionService.getPromotionCandidates(userData.madrassaId, classId, examId, computedIsHighest);
+        // Load candidates using primary exam + optional secondary fallback exam
+        const candidates = await promotionService.getPromotionCandidates(
+          userData.madrassaId,
+          classId,
+          examId,
+          computedIsHighest,
+          secondaryExamId
+        );
         setValue("students", candidates);
 
         // Load ALL academic years — user picks the next one; filter source year in UI

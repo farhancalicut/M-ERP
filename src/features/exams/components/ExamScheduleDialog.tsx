@@ -81,8 +81,6 @@ export function ExamScheduleDialog({
       return 0;
     });
 
-  const showCE = Boolean(exam.includeCE && exam.maxCEMarks && exam.maxCEMarks > 0);
-
   const handleDownloadJpg = () => {
     try {
       const width = 1080;
@@ -144,18 +142,16 @@ export function ExamScheduleDialog({
       ctx.fillStyle = "#EDE8DF";
       ctx.fillRect(paddingX, tableY, contentWidth, tableHeaderH);
 
-      const colDate = paddingX + 24;
-      const colSubject = paddingX + 210;
-      const colTime = paddingX + 560;
-      const colMax = width - paddingX - 24;
+      const colDate = paddingX + 28;
+      const colSubject = paddingX + 240;
+      const colTime = width - paddingX - 28;
 
       ctx.fillStyle = "#473C33";
       ctx.font = "bold 14px Inter, system-ui, -apple-system, sans-serif";
       ctx.fillText("DATE", colDate, tableY + 32);
       ctx.fillText("SUBJECT", colSubject, tableY + 32);
-      ctx.fillText("TIME", colTime, tableY + 32);
-      const maxHdr = "MAX MARKS";
-      ctx.fillText(maxHdr, colMax - ctx.measureText(maxHdr).width, tableY + 32);
+      const timeHdr = "TIME";
+      ctx.fillText(timeHdr, colTime - ctx.measureText(timeHdr).width, tableY + 32);
 
       let ry = tableY + tableHeaderH;
       if (subjects.length === 0) {
@@ -191,12 +187,7 @@ export function ExamScheduleDialog({
                 : "TBA";
           ctx.fillStyle = "#57534E";
           ctx.font = "500 16px Inter, system-ui, -apple-system, sans-serif";
-          ctx.fillText(timeLabel, colTime, ry + 37);
-
-          const maxVal = String(sub.totalMarks + (showCE ? exam.maxCEMarks || 0 : 0));
-          ctx.fillStyle = "#1F2937";
-          ctx.font = "bold 17px Inter, system-ui, -apple-system, sans-serif";
-          ctx.fillText(maxVal, colMax - ctx.measureText(maxVal).width, ry + 37);
+          ctx.fillText(timeLabel, colTime - ctx.measureText(timeLabel).width, ry + 37);
 
           ry += rowH;
         });
@@ -270,10 +261,6 @@ export function ExamScheduleDialog({
               >
                 <div>
                   <p className="font-bold text-sm text-foreground">{sub.subjectName}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Max Marks: {sub.totalMarks + (showCE ? exam.maxCEMarks || 0 : 0)} · Pass:{" "}
-                    {sub.passMarks}
-                  </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <Badge variant="outline" className="gap-1 font-semibold">

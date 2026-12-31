@@ -39,12 +39,27 @@ export const promotionService = {
   /**
    * Load students and result to generate candidates
    */
-  getPromotionCandidates: async (madrassaId: string, classId: string, examId: string, isHighestClass: boolean): Promise<PromotionStudent[]> => {
+  getPromotionCandidates: async (
+    madrassaId: string,
+    classId: string,
+    examId: string,
+    isHighestClass: boolean,
+    secondaryExamId?: string
+  ): Promise<PromotionStudent[]> => {
     const resultId = `${examId}_${classId}`;
     const resultRef = doc(db, "results", resultId);
     const resultSnap = await getDoc(resultRef);
-    if (!resultSnap.exists()) throw new Error("No published results found for this class and exam. Please generate and publish results first.");
+    if (!resultSnap.exists()) throw new Error("No published results found for the primary exam. Please generate and publish results first.");
     const resultData = resultSnap.data() as Result;
+
+    let secondaryResultData: Result | null = null;
+    if (secondaryExamId && secondaryExamId !== examId) {
+      const secondarySnap = await getDoc(doc(db, "results", `${secondaryExamId}_${classId}`));
+      if (!secondarySnap.exists()) {
+        throw new Error("No published results found for the selected secondary exam. Please generate and publish its results first.");
+      }
+      secondaryResultData = secondarySnap.data() as Result;
+    }
 
     const studentQ = query(
       collection(db, "students"), 
@@ -61,8 +76,10 @@ export const promotionService = {
 
     const sortedStudents = sortStudentsByRoll(activeStudents);
     const candidates: PromotionStudent[] = sortedStudents.map((student) => {
-      // Result.students map is keyed by student.studentId (admission-style ID)
-      const sResult = resultData.students[student.studentId];
+      // Primary exam result takes precedence; fall back to secondary exam (e.g. Public Exam + Internal Final Exam)
+      const sResult =
+        resultData.students[student.studentId] ||
+        secondaryResultData?.students[student.studentId];
       return {
         studentId: student.studentId,
         studentName: student.name,

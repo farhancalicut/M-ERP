@@ -947,6 +947,67 @@ service cloud.firestore {
       allow delete: if canWrite(resource.data.madrassaId) && isManagement();
     }
 
+    // Assumed Data Model for nonTeachingStaff/{id}:
+    // Record-only non-teaching staff with no login account (e.g., Clerk, Driver, Cleaner, Watchman, Cook, Peon).
+    // - madrassaId: string (required, immutable, 1..100 chars)
+    // - displayName: string (required, 1..150 chars)
+    // - designation: string (required, 1..80 chars)
+    // - contactNumber: string (required, 1..30 chars)
+    // - email: string (optional, <= 150 chars)
+    // - joiningDate: timestamp (optional)
+    // - address: string (optional, <= 500 chars)
+    // - bloodGroup: string (optional, <= 10 chars)
+    // - identityMarks: string (optional, <= 200 chars)
+    // - isActive: bool (required)
+    // - status: string (required, 'ACTIVE' | 'INACTIVE' | 'DELETED')
+    // - createdAt: timestamp (required, immutable)
+    // - updatedAt: timestamp (required)
+    // - createdBy: string (required, immutable, <= 128 chars, == auth.uid on create)
+    // - updatedBy: string (required, <= 128 chars, == auth.uid on create/update)
+    function isValidNonTeachingStaff(data) {
+      return data.keys().hasAll([
+          'madrassaId', 'displayName', 'designation', 'contactNumber',
+          'isActive', 'status', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'madrassaId', 'displayName', 'designation', 'contactNumber',
+          'email', 'joiningDate', 'address', 'bloodGroup', 'identityMarks',
+          'isActive', 'status', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy'
+        ]) &&
+        data.madrassaId is string && data.madrassaId.size() > 0 && data.madrassaId.size() <= 100 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 150 &&
+        data.designation is string && data.designation.size() >= 1 && data.designation.size() <= 80 &&
+        data.contactNumber is string && data.contactNumber.size() >= 1 && data.contactNumber.size() <= 30 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
+        (!('joiningDate' in data) || data.joiningDate is timestamp) &&
+        (!('address' in data) || (data.address is string && data.address.size() <= 500)) &&
+        (!('bloodGroup' in data) || (data.bloodGroup is string && data.bloodGroup.size() <= 10)) &&
+        (!('identityMarks' in data) || (data.identityMarks is string && data.identityMarks.size() <= 200)) &&
+        data.isActive is bool &&
+        data.status is string && data.status in ['ACTIVE', 'INACTIVE', 'DELETED'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.createdBy is string && data.createdBy.size() <= 128 &&
+        data.updatedBy is string && data.updatedBy.size() <= 128;
+    }
+
+    match /nonTeachingStaff/{id} {
+      allow read: if canAccess(resource.data.madrassaId) && (isManagement() || isPrincipal());
+      allow create: if canWrite(request.resource.data.madrassaId) &&
+                       (isManagement() || isPrincipal()) &&
+                       isValidNonTeachingStaff(request.resource.data) &&
+                       request.resource.data.createdBy == request.auth.uid &&
+                       request.resource.data.updatedBy == request.auth.uid;
+      allow update: if canWrite(resource.data.madrassaId) &&
+                       request.resource.data.madrassaId == resource.data.madrassaId &&
+                       (isManagement() || isPrincipal()) &&
+                       isValidNonTeachingStaff(request.resource.data) &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       request.resource.data.createdBy == resource.data.createdBy &&
+                       request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if canWrite(resource.data.madrassaId) && (isManagement() || isPrincipal());
+    }
+
     match /gradeConfigs/{id} {
       allow read: if canAccess(resource.data.madrassaId);
       allow create: if canWrite(request.resource.data.madrassaId) && isPrincipal();

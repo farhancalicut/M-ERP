@@ -198,11 +198,17 @@ export const marksService = {
     const classSubjects = exam.classSubjects?.[classId] || exam.subjects || [];
 
     // Use preloaded active students when available to avoid duplicate Firestore reads
-    const students = preloadedActiveStudents ?? (await studentService.searchStudents(
+    const allActiveStudents = preloadedActiveStudents ?? (await studentService.searchStudents(
       exam.madrassaId, 
       { classId: classId, status: "ACTIVE" }, 
       500
     )).students;
+
+    const restrictedIds = exam.selectedStudentIds?.[classId];
+    const hasRestriction = Array.isArray(restrictedIds) && restrictedIds.length > 0;
+    const students = hasRestriction
+      ? allActiveStudents.filter((s) => restrictedIds.includes(s.studentId))
+      : allActiveStudents;
 
     try {
       return await runTransaction(db, async (transaction) => {
@@ -263,9 +269,14 @@ export const marksService = {
     activeStudents: Student[]
   ): Mark => {
     const classSubjects = exam.classSubjects?.[classId] || exam.subjects || [];
+    const restrictedIds = exam.selectedStudentIds?.[classId];
+    const hasRestriction = Array.isArray(restrictedIds) && restrictedIds.length > 0;
+    const eligibleStudents = hasRestriction
+      ? activeStudents.filter((s) => restrictedIds.includes(s.studentId))
+      : activeStudents;
     const marksMap: Record<string, Record<string, SubjectMark>> = {};
     const studentIds: string[] = [];
-    activeStudents.forEach((student) => {
+    eligibleStudents.forEach((student) => {
       studentIds.push(student.studentId);
       marksMap[student.studentId] = buildEmptyStudentMarks(classSubjects, "SYSTEM");
     });
@@ -299,7 +310,12 @@ export const marksService = {
     userId: string
   ): Mark => {
     const classSubjects = exam.classSubjects?.[classId] || exam.subjects || [];
-    return syncUnlockedMarkDoc(markDoc, activeStudents, classSubjects, userId);
+    const restrictedIds = exam.selectedStudentIds?.[classId];
+    const hasRestriction = Array.isArray(restrictedIds) && restrictedIds.length > 0;
+    const eligibleStudents = hasRestriction
+      ? activeStudents.filter((s) => restrictedIds.includes(s.studentId))
+      : activeStudents;
+    return syncUnlockedMarkDoc(markDoc, eligibleStudents, classSubjects, userId);
   },
 
   /**

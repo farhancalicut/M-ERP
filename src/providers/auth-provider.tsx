@@ -8,28 +8,69 @@ import { userService } from "@/features/auth/services/userService";
 import { academicYearService } from "@/features/academic/services/academicYearService";
 import { madrassaService } from "@/features/super-admin/services/madrassaService";
 
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`Timed out waiting for ${label}`));
+    }, ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
-  const { setUser, clearUser, userData, isInitialized } = useAuthStore();
+  const { setUser, clearUser, isInitialized } = useAuthStore();
 
   useEffect(() => {
+    let authSettled = false;
+
+    const safetyTimer = setTimeout(() => {
+      if (!authSettled && !useAuthStore.getState().isInitialized) {
+        console.warn("Auth initialization timed out; falling back to unauthenticated state.");
+        clearUser();
+        setLoading(false);
+      }
+    }, 10000);
+
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      authSettled = true;
+      clearTimeout(safetyTimer);
+
       if (firebaseUser) {
-        const hasCachedUser = Boolean(userData && userData.uid === firebaseUser.uid);
+        const cachedState = useAuthStore.getState();
+        const cachedUser = cachedState.userData;
+        const hasCachedUser = Boolean(cachedUser && cachedUser.uid === firebaseUser.uid);
         if (hasCachedUser) {
-          setUser(firebaseUser, userData, useAuthStore.getState().currentAcademicYear, useAuthStore.getState().madrassa);
+          setUser(firebaseUser, cachedUser, cachedState.currentAcademicYear, cachedState.madrassa);
           setLoading(false);
         }
 
         try {
-          let fetchedUser = await userService.getCurrentUser(firebaseUser.uid);
+          let fetchedUser = await withTimeout(
+            userService.getCurrentUser(firebaseUser.uid),
+            15000,
+            "user profile"
+          );
 
           // Avoid clearing brand-new accounts while first-login Firestore docs are being written
           if (!fetchedUser && firebaseUser.metadata?.creationTime) {
             const createdMs = Date.parse(firebaseUser.metadata.creationTime);
             if (!Number.isNaN(createdMs) && Date.now() - createdMs < 15000) {
               await new Promise((r) => setTimeout(r, 900));
-              fetchedUser = await userService.getCurrentUser(firebaseUser.uid);
+              fetchedUser = await withTimeout(
+                userService.getCurrentUser(firebaseUser.uid),
+                15000,
+                "user profile retry"
+              );
             }
           }
 
@@ -50,10 +91,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               let madrassa = null;
               if (fetchedUser.role !== 'SUPER_ADMIN') {
                 // Fetch academic year settings and madrassa data IN PARALLEL
-                [currentYearSettings, madrassa] = await Promise.all([
-                  academicYearService.getCurrentAcademicYearSettings(fetchedUser.madrassaId),
-                  madrassaService.getMadrassaById(fetchedUser.madrassaId),
-                ]);
+                [currentYearSettings, madrassa] = await withTimeout(
+                  Promise.all([
+                    academicYearService.getCurrentAcademicYearSettings(fetchedUser.madrassaId),
+                    madrassaService.getMadrassaById(fetchedUser.madrassaId),
+                  ]),
+                  15000,
+                  "tenant settings"
+                );
 
                 // Layer 3 Security: Block suspended or locked tenants
                 if (
@@ -84,9 +129,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     });
 
-    return () => unsubscribe();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setUser, clearUser]); // Intentionally omitting userData from deps
+    return () => {
+      clearTimeout(safetyTimer);
+      unsubscribe();
+    };
+  }, [setUser, clearUser]);
 
   if (loading && !isInitialized) {
     return (

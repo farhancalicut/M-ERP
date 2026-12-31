@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { ParentTable } from "@/features/students/components/ParentTable";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { ParentTable, ParentSortOption, PARENT_SORT_OPTIONS } from "@/features/students/components/ParentTable";
 import { parentService, ParentCredentialSummary } from "@/features/students/services/parentService";
 import { studentService } from "@/features/students/services/studentService";
 import { classService } from "@/features/academic/services/classService";
@@ -10,7 +10,14 @@ import { useAuthStore } from "@/stores/authStore";
 import { RoleGuard } from "@/features/auth/components/RoleGuard";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Loader2, Search } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ArrowUpDown, Loader2, Search } from "lucide-react";
 import { QueryDocumentSnapshot } from "firebase/firestore";
 import { toast } from "sonner";
 import { PageSkeleton } from "@/components/shared/PageSkeleton";
@@ -27,6 +34,24 @@ import {
 
 const PARENTS_PAGE_SIZE = 200;
 
+function getTimestampMillis(value: unknown): number {
+  if (!value) return 0;
+  if (typeof value === "object" && value !== null) {
+    if ("toMillis" in value && typeof (value as { toMillis: () => number }).toMillis === "function") {
+      return (value as { toMillis: () => number }).toMillis();
+    }
+    if ("seconds" in value && typeof (value as { seconds: number }).seconds === "number") {
+      return (value as { seconds: number }).seconds * 1000;
+    }
+  }
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === "string" || typeof value === "number") {
+    const parsed = new Date(value).getTime();
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  return 0;
+}
+
 export default function ParentsPage() {
   const { userData } = useAuthStore();
   const [parents, setParents] = useState<Parent[]>([]);
@@ -38,6 +63,7 @@ export default function ParentsPage() {
   const [lastDoc, setLastDoc] = useState<QueryDocumentSnapshot | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [sortBy, setSortBy] = useState<ParentSortOption>("STUDENT_ASC");
   const [deleteTarget, setDeleteTarget] = useState<Parent | null>(null);
   const [deleting, setDeleting] = useState(false);
   
@@ -181,22 +207,116 @@ export default function ParentsPage() {
     }
   };
 
+  const sortedParents = useMemo(() => {
+    const studentMap = new Map<string, Student>();
+    students.forEach((s) => studentMap.set(s.studentId, s));
+
+    const getActiveChildren = (p: Parent): Student[] => {
+      const seen = new Set<string>();
+      const list: Student[] = [];
+      for (const id of p.studentIds || []) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const s = studentMap.get(id);
+        if (s && s.status !== "DELETED") list.push(s);
+      }
+      return list;
+    };
+
+    const getPrimaryClassName = (p: Parent): string => {
+      const children = getActiveChildren(p);
+      if (children.length === 0) return "";
+      const clsNames = children
+        .map((s) => s.className || (s.classId ? classMap[s.classId] : "") || "")
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+      return clsNames[0] || "";
+    };
+
+    const getPrimaryStudentName = (p: Parent): string => {
+      const children = getActiveChildren(p);
+      if (children.length === 0) return "";
+      const names = children
+        .map((s) => s.name || "")
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+      return names[0] || "";
+    };
+
+    const compareFatherName = (a: Parent, b: Parent) =>
+      (a.fatherName || "").localeCompare(b.fatherName || "", undefined, {
+        sensitivity: "base",
+        numeric: true,
+      });
+
+    return [...parents].sort((a, b) => {
+      switch (sortBy) {
+        case "STUDENT_ASC": {
+          const sA = getPrimaryStudentName(a);
+          const sB = getPrimaryStudentName(b);
+          if (!sA && sB) return 1;
+          if (sA && !sB) return -1;
+          const cmp = sA.localeCompare(sB, undefined, { sensitivity: "base", numeric: true });
+          return cmp !== 0 ? cmp : compareFatherName(a, b);
+        }
+        case "CLASS_ASC": {
+          const cA = getPrimaryClassName(a);
+          const cB = getPrimaryClassName(b);
+          if (!cA && cB) return 1;
+          if (cA && !cB) return -1;
+          const cmp = cA.localeCompare(cB, undefined, { sensitivity: "base", numeric: true });
+          return cmp !== 0 ? cmp : compareFatherName(a, b);
+        }
+        case "NEWEST":
+          return getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt);
+        case "OLDEST":
+          return getTimestampMillis(a.createdAt) - getTimestampMillis(b.createdAt);
+        case "PENDING_FIRST": {
+          const pA = credMap[a.parentId]?.isPending ? 0 : 1;
+          const pB = credMap[b.parentId]?.isPending ? 0 : 1;
+          return pA !== pB ? pA - pB : compareFatherName(a, b);
+        }
+        default:
+          return 0;
+      }
+    });
+  }, [parents, students, classMap, credMap, sortBy]);
+
   return (
     <RoleGuard allowedRoles={["MANAGEMENT", "PRINCIPAL"]}>
-      <div className="space-y-6 pb-10 max-w-7xl mx-auto">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="space-y-4 sm:space-y-6 pb-10 max-w-7xl mx-auto">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Parents & Guardians</h1>
             <p className="text-sm text-muted-foreground mt-0.5 font-medium">Manage parent profiles and linked students.</p>
           </div>
-          <div className="relative w-full sm:w-72">
-            <Search className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search by name or mobile..."
-              className="pl-10 h-10 rounded-xl border-border bg-card text-sm"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-64">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search by name or mobile..."
+                className="pl-10 h-9 sm:h-10 rounded-xl border-border bg-card text-sm"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+            <div className="hidden sm:block">
+              <Select value={sortBy} onValueChange={(v) => setSortBy(v as ParentSortOption)}>
+                <SelectTrigger className="h-10 w-52 rounded-xl border-border bg-card text-sm">
+                  <div className="flex items-center gap-2 truncate">
+                    <ArrowUpDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <SelectValue placeholder="Sort by" />
+                  </div>
+                </SelectTrigger>
+                <SelectContent className="rounded-xl">
+                  {PARENT_SORT_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </div>
 
@@ -206,7 +326,15 @@ export default function ParentsPage() {
           </div>
         ) : (
           <>
-            <ParentTable data={parents} students={students} classMap={classMap} credMap={credMap} onDelete={handleRequestDelete} />
+            <ParentTable
+              data={sortedParents}
+              students={students}
+              classMap={classMap}
+              credMap={credMap}
+              sortBy={sortBy}
+              onSortChange={setSortBy}
+              onDelete={handleRequestDelete}
+            />
             {parents.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
                 <span>

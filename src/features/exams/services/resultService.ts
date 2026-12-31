@@ -143,10 +143,15 @@ export const resultService = {
     let failCount = 0;
 
     const activeSubjects = await examService.resolveClassSubjects(examDoc, classId);
-    const isFinalExam = examDoc.examType === "Final";
+    const isFinalExam =
+      examDoc.examType === "Final" ||
+      examDoc.examType === "Public Exam" ||
+      examDoc.examType === "Supplementary";
+    const restrictedIds = examDoc.selectedStudentIds?.[classId];
+    const hasRestriction = Array.isArray(restrictedIds) && restrictedIds.length > 0;
     const resultStudentIds = Array.from(
       new Set([...(marksDoc.studentIds || []), ...Object.keys(marksDoc.marks || {})])
-    );
+    ).filter((sid) => !hasRestriction || restrictedIds.includes(sid));
 
     const resolvedPassPercentage = gradeSettingsService.resolvePassPercentage(gradeConfig);
     const mappedConfig = {

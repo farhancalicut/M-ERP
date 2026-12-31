@@ -10,7 +10,13 @@ import {
   Archive,
   Trash2,
   MoreHorizontal,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
+import {
+  MobileViewToggle,
+  useMobileViewPreference,
+} from "@/components/shared/MobileViewToggle";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/table/DataTable";
 import { ColumnDef } from "@tanstack/react-table";
@@ -41,6 +47,10 @@ import { Status } from "@/types/enums";
 
 export default function SubjectsPage() {
   const [data, setData] = useState<Subject[]>([]);
+  const [mobileView, setMobileView] = useMobileViewPreference("subjects_mobile_view");
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const toggleExpand = (id: string) =>
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
   const [classes, setClasses] = useState<Class[]>([]);
   const [loading, setLoading] = useState(true);
   const { userData, madrassa } = useAuthStore();
@@ -308,8 +318,17 @@ export default function SubjectsPage() {
         </div>
       ) : (
         <>
-          {/* Mobile Cards */}
-          <div className="grid grid-cols-1 gap-3 sm:hidden">
+          {/* Mobile View */}
+          <div className="sm:hidden space-y-2.5">
+            {data.length > 0 && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {data.length} subject{data.length === 1 ? "" : "s"}
+                </span>
+                <MobileViewToggle value={mobileView} onChange={setMobileView} />
+              </div>
+            )}
+
             {data.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center text-sm text-muted-foreground space-y-2">
                 <p>No subjects added yet.</p>
@@ -317,8 +336,89 @@ export default function SubjectsPage() {
                   Tap <strong>New Subject</strong> to add your first subject.
                 </p>
               </div>
+            ) : mobileView === "list" ? (
+              <div className="rounded-2xl border border-border bg-card divide-y divide-border overflow-hidden">
+                {data.map((sub) => {
+                  const sid = sub.id || sub.name;
+                  const isActive = sub.status === "ACTIVE";
+                  const isExpanded = !!expandedIds[sid];
+                  const classCount = sub.classIds?.length || 0;
+                  return (
+                    <div key={sid} className="px-3.5 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleExpand(sid)}
+                        className="w-full flex items-center gap-2.5 text-left"
+                      >
+                        <BookOpen className="h-4 w-4 text-[#5A7224] dark:text-[#ABC270] shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-semibold text-sm text-foreground truncate">{sub.name}</span>
+                            <Badge
+                              className={`text-[9px] font-semibold border-0 px-1.5 py-0 shrink-0 ${
+                                isActive
+                                  ? "bg-[#ABC270]/25 text-[#473C33] dark:text-[#ABC270]"
+                                  : "bg-muted text-muted-foreground"
+                              }`}
+                            >
+                              {sub.status}
+                            </Badge>
+                          </div>
+                          <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                            {classCount === 0 ? "No classes assigned" : `${classCount} class${classCount === 1 ? "" : "es"}`}
+                          </div>
+                        </div>
+                        {isExpanded ? (
+                          <ChevronUp className="h-4 w-4 text-muted-foreground shrink-0" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+                        )}
+                      </button>
+
+                      {isExpanded && (
+                        <div className="mt-2.5 pt-2.5 border-t border-border/60 space-y-2">
+                          <div>{renderAssignedClassesSummary(sub)}</div>
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="flex-1 h-7 rounded-lg text-xs font-semibold"
+                              onClick={() => {
+                                setEditingSubject(sub);
+                                setFormError(undefined);
+                                setIsModalOpen(true);
+                              }}
+                            >
+                              <Edit2 className="h-3 w-3 mr-1" /> Edit
+                            </Button>
+                            {sub.status !== "ARCHIVED" && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 px-2.5 rounded-lg text-xs"
+                                onClick={() => handleArchive(sub)}
+                              >
+                                <Archive className="h-3 w-3" />
+                              </Button>
+                            )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 px-2.5 rounded-lg text-xs text-destructive hover:text-destructive"
+                              onClick={() => handleDelete(sub)}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             ) : (
-              data.map((sub) => {
+              <div className="grid grid-cols-1 gap-3">
+                {data.map((sub) => {
                 const isActive = sub.status === "ACTIVE";
                 return (
                   <div
@@ -383,7 +483,8 @@ export default function SubjectsPage() {
                     </div>
                   </div>
                 );
-              })
+              })}
+              </div>
             )}
           </div>
 

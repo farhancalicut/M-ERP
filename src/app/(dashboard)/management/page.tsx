@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { differenceInDays, format, parseISO } from "date-fns";
+import { toValidDate } from "@/utils/date";
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -129,8 +130,9 @@ export default function ManagementDashboard() {
   const todayHijri = useMemo(() => getHijriDate(new Date()).formatted, []);
 
   const subscriptionAlert = useMemo(() => {
-    if (!madrassa?.subscriptionExpiry) return null;
-    const daysRemaining = differenceInDays(madrassa.subscriptionExpiry.toDate(), new Date());
+    const expiryDate = toValidDate(madrassa?.subscriptionExpiry);
+    if (!expiryDate) return null;
+    const daysRemaining = differenceInDays(expiryDate, new Date());
     if (daysRemaining < 0) {
       return {
         label: `Plan expired ${Math.abs(daysRemaining)}d ago`,

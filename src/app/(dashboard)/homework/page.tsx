@@ -6,7 +6,11 @@ import { classService } from "@/features/academic/services/classService";
 import { subjectService } from "@/features/academic/services/subjectService";
 import { useAuthStore } from "@/stores/authStore";
 import { Button } from "@/components/ui/button";
-import { Eye, Plus, BookOpen, Loader2, Edit2, Lock, Unlock, Search, Trash2 } from "lucide-react";
+import { Eye, Plus, BookOpen, Loader2, Edit2, Lock, Unlock, Search, Trash2, ChevronDown, ChevronUp } from "lucide-react";
+import {
+  MobileViewToggle,
+  useMobileViewPreference,
+} from "@/components/shared/MobileViewToggle";
 import Link from "next/link";
 import { DataTable } from "@/components/table/DataTable";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +31,10 @@ export default function HomeworkListPage() {
   const [subjectFilter, setSubjectFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "PUBLISHED" | "CLOSED">("ALL");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [mobileView, setMobileView] = useMobileViewPreference("homework_mobile_view");
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const toggleExpand = (id: string) =>
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
 
   useEffect(() => {
     if (userData?.madrassaId && currentAcademicYear?.id) {
@@ -259,8 +267,8 @@ export default function HomeworkListPage() {
       </div>
 
       {/* Filters Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-card p-3.5 rounded-2xl border border-border">
-        <div className="relative">
+      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 bg-card p-3 sm:p-3.5 rounded-2xl border border-border">
+        <div className="relative col-span-2 sm:col-span-1">
           <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
           <Input
             value={searchTerm}
@@ -271,7 +279,7 @@ export default function HomeworkListPage() {
         </div>
 
         <Select value={classFilter} onValueChange={setClassFilter}>
-          <SelectTrigger className="h-9 rounded-xl text-sm">
+          <SelectTrigger className="h-9 rounded-xl text-xs sm:text-sm">
             <SelectValue placeholder="All Classes" />
           </SelectTrigger>
           <SelectContent>
@@ -285,7 +293,7 @@ export default function HomeworkListPage() {
         </Select>
 
         <Select value={subjectFilter} onValueChange={setSubjectFilter}>
-          <SelectTrigger className="h-9 rounded-xl text-sm">
+          <SelectTrigger className="h-9 rounded-xl text-xs sm:text-sm">
             <SelectValue placeholder="All Subjects" />
           </SelectTrigger>
           <SelectContent>
@@ -302,7 +310,7 @@ export default function HomeworkListPage() {
           value={statusFilter}
           onValueChange={(v) => setStatusFilter(v as "ALL" | "PUBLISHED" | "CLOSED")}
         >
-          <SelectTrigger className="h-9 rounded-xl text-sm">
+          <SelectTrigger className="h-9 rounded-xl text-xs sm:text-sm col-span-2 sm:col-span-1">
             <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
@@ -313,14 +321,105 @@ export default function HomeworkListPage() {
         </Select>
       </div>
 
-      {/* Mobile Card List */}
-      <div className="grid grid-cols-1 gap-3 sm:hidden">
+      {/* Mobile Toolbar + Card/List View */}
+      <div className="sm:hidden space-y-2.5">
+        {filteredHomeworks.length > 0 && (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              {filteredHomeworks.length} assignment{filteredHomeworks.length === 1 ? "" : "s"}
+            </span>
+            <MobileViewToggle value={mobileView} onChange={setMobileView} />
+          </div>
+        )}
+
         {filteredHomeworks.length === 0 ? (
           <div className="p-10 text-center text-sm text-muted-foreground bg-card border rounded-2xl">
             No homework found matching your filters.
           </div>
+        ) : mobileView === "list" ? (
+          <div className="rounded-2xl border border-border bg-card divide-y divide-border overflow-hidden">
+            {filteredHomeworks.map((hw) => {
+              const isExpanded = !!expandedIds[hw.id];
+              return (
+                <div key={hw.id} className="px-3.5 py-2.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleExpand(hw.id)}
+                    className="w-full flex items-center gap-2.5 text-left"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-semibold text-sm text-foreground truncate">{hw.title}</span>
+                        <Badge
+                          variant={(hw.status === "PUBLISHED" ? "success" : "warning") as any}
+                          className="text-[9px] px-1.5 py-0 shrink-0"
+                        >
+                          {hw.status}
+                        </Badge>
+                      </div>
+                      <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                        {hw.className} · {hw.subjectName} · Due {formatDate(hw.dueDate)}
+                      </div>
+                    </div>
+                    {isExpanded ? (
+                      <ChevronUp className="h-4 w-4 text-muted-foreground shrink-0" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+                    )}
+                  </button>
+
+                  {isExpanded && (
+                    <div className="mt-2.5 pt-2.5 border-t border-border/60 space-y-2 text-xs">
+                      <div className="flex items-center justify-between text-muted-foreground">
+                        <span>Assigned: {formatDate(hw.assignedDate)}</span>
+                        <span className="font-semibold text-foreground">Due: {formatDate(hw.dueDate)}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Button variant="outline" size="sm" asChild className="flex-1 h-7 text-xs rounded-lg">
+                          <Link href={`/homework/${hw.id}`}>
+                            <Eye className="mr-1 h-3 w-3" /> Submissions
+                          </Link>
+                        </Button>
+                        <Button variant="outline" size="sm" asChild className="h-7 px-2 text-xs rounded-lg">
+                          <Link href={`/homework/${hw.id}/edit`}>
+                            <Edit2 className="h-3 w-3" />
+                          </Link>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={busyId === hw.id}
+                          onClick={() => handleToggleStatus(hw)}
+                          className="h-7 px-2 text-xs rounded-lg"
+                        >
+                          {hw.status === "CLOSED" ? (
+                            <Unlock className="h-3 w-3 text-emerald-600" />
+                          ) : (
+                            <Lock className="h-3 w-3 text-amber-600" />
+                          )}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={busyId === hw.id}
+                          onClick={() => handleArchive(hw.id)}
+                          className="h-7 px-2 text-xs rounded-lg text-destructive hover:text-destructive"
+                          aria-label="Delete homework"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         ) : (
-          filteredHomeworks.map((hw) => (
+          <div className="grid grid-cols-1 gap-3">
+            {filteredHomeworks.map((hw) => (
             <div key={hw.id} className="p-4 rounded-2xl border bg-card space-y-3 shadow-2xs">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -377,7 +476,8 @@ export default function HomeworkListPage() {
                 </Button>
               </div>
             </div>
-          ))
+          ))}
+          </div>
         )}
       </div>
 

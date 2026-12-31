@@ -14,6 +14,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
+import { toValidDate } from "@/utils/date";
 
 // Dynamically load ProfileModal and StartupPopupsManager on-demand
 const ProfileModal = dynamic(
@@ -36,8 +37,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   // Determine Grace Period / Warnings
   let daysRemaining = null;
   let isGracePeriod = false;
-  if (madrassa?.subscriptionExpiry) {
-    daysRemaining = differenceInDays(madrassa.subscriptionExpiry.toDate(), new Date());
+  const expiryDate = toValidDate(madrassa?.subscriptionExpiry);
+  if (expiryDate) {
+    daysRemaining = differenceInDays(expiryDate, new Date());
     isGracePeriod = daysRemaining < 0 && daysRemaining >= -7;
   }
 

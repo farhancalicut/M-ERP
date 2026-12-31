@@ -12,7 +12,13 @@ import {
   Trash2,
   MoreHorizontal,
   GraduationCap,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
+import {
+  MobileViewToggle,
+  useMobileViewPreference,
+} from "@/components/shared/MobileViewToggle";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/table/DataTable";
 import { ColumnDef } from "@tanstack/react-table";
@@ -53,6 +59,10 @@ import { deleteField } from "firebase/firestore";
 
 export default function ClassesPage() {
   const [data, setData] = useState<Class[]>([]);
+  const [mobileView, setMobileView] = useMobileViewPreference("classes_mobile_view");
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const toggleExpand = (id: string) =>
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
   const [loading, setLoading] = useState(true);
   const [academicYears, setAcademicYears] = useState<AcademicYear[]>([]);
   const [teachers, setTeachers] = useState<Record<string, User>>({});
@@ -409,14 +419,103 @@ export default function ClassesPage() {
         </div>
       ) : (
         <>
-          {/* Mobile Class Cards */}
-          <div className="grid grid-cols-1 gap-3 sm:hidden">
+          {/* Mobile Class View */}
+          <div className="sm:hidden space-y-2.5">
+            {data.length > 0 && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {data.length} class{data.length === 1 ? "" : "es"}
+                </span>
+                <MobileViewToggle value={mobileView} onChange={setMobileView} />
+              </div>
+            )}
+
             {data.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center text-sm text-muted-foreground">
                 No classes created yet. Tap <strong>New Class</strong> to add your first class.
               </div>
+            ) : mobileView === "list" ? (
+              <div className="rounded-2xl border border-border bg-card divide-y divide-border overflow-hidden">
+                {data.map((cls) => {
+                  const cid = cls.id || cls.name;
+                  const allocated = cls.classTeacherId ? teachers[cls.classTeacherId] : undefined;
+                  const isActive = cls.status === "ACTIVE";
+                  const isExpanded = !!expandedIds[cid];
+                  return (
+                    <div key={cid} className="px-3.5 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleExpand(cid)}
+                        className="w-full flex items-center gap-2.5 text-left"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-semibold text-sm text-foreground truncate">{cls.name}</span>
+                            {cls.isAlumni && (
+                              <Badge variant="outline" className="text-[9px] px-1.5 py-0 shrink-0">Alumni</Badge>
+                            )}
+                            <Badge
+                              className={`text-[9px] font-semibold border-0 px-1.5 py-0 shrink-0 ${
+                                isActive
+                                  ? "bg-[#ABC270]/25 text-[#473C33] dark:text-[#ABC270]"
+                                  : "bg-muted text-muted-foreground"
+                              }`}
+                            >
+                              {cls.status}
+                            </Badge>
+                          </div>
+                          <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                            {cls.currentStrength || 0} student(s) · {allocated ? allocated.displayName : "No teacher"}
+                          </div>
+                        </div>
+                        {isExpanded ? (
+                          <ChevronUp className="h-4 w-4 text-muted-foreground shrink-0" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+                        )}
+                      </button>
+
+                      {isExpanded && (
+                        <div className="mt-2.5 pt-2.5 border-t border-border/60 flex items-center gap-1.5">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="flex-1 h-7 rounded-lg text-xs font-semibold"
+                            onClick={() => {
+                              setEditingClass(cls);
+                              setFormError(undefined);
+                              setIsModalOpen(true);
+                            }}
+                          >
+                            <Edit2 className="h-3 w-3 mr-1" /> Edit
+                          </Button>
+                          {cls.status !== "ARCHIVED" && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2.5 rounded-lg text-xs"
+                              onClick={() => handleArchive(cls)}
+                            >
+                              <Archive className="h-3 w-3" />
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2.5 rounded-lg text-xs text-destructive hover:text-destructive"
+                            onClick={() => handleDelete(cls)}
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             ) : (
-              data.map((cls) => {
+              <div className="grid grid-cols-1 gap-3">
+                {data.map((cls) => {
                 const allocated = cls.classTeacherId ? teachers[cls.classTeacherId] : undefined;
                 const isActive = cls.status === "ACTIVE";
                 return (
@@ -502,7 +601,8 @@ export default function ClassesPage() {
                     </div>
                   </div>
                 );
-              })
+              })}
+              </div>
             )}
           </div>
 

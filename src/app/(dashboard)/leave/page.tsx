@@ -14,7 +14,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { CalendarOff, Clock, CheckCircle2, XCircle, Users, UserCheck, User, PlusCircle, Search, Loader2 } from "lucide-react";
+import { CalendarOff, Clock, CheckCircle2, XCircle, Users, UserCheck, User, PlusCircle, Search, Loader2, ChevronDown, ChevronUp } from "lucide-react";
+import {
+  MobileViewToggle,
+  useMobileViewPreference,
+} from "@/components/shared/MobileViewToggle";
 import { format } from "date-fns";
 import { toast } from "sonner";
 
@@ -152,6 +156,11 @@ function LeaveTable({
   showReview: boolean;
   onReview?: (r: LeaveRequest) => void;
 }) {
+  const [mobileView, setMobileView] = useMobileViewPreference("leave_mobile_view");
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const toggleExpand = (id: string) =>
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+
   if (requests.length === 0) {
     return (
       <div className="py-12 px-4 text-center text-muted-foreground my-2">
@@ -164,47 +173,118 @@ function LeaveTable({
 
   return (
     <div>
-      {/* Mobile Card View (shown below md) */}
-      <div className="grid grid-cols-1 gap-3 md:hidden">
-        {requests.map(r => (
-          <div key={r.id} className="p-4 rounded-xl border border-border bg-card shadow-2xs space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h4 className="font-bold text-base text-foreground leading-snug">{r.requesterName}</h4>
-                <p className="text-xs text-muted-foreground font-medium mt-0.5">{formatDateRange(r.fromDate, r.toDate)}</p>
-              </div>
-              <StatusBadge status={r.status} />
-            </div>
+      {/* Mobile Toolbar + Card/List View (shown below md) */}
+      <div className="md:hidden space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-medium text-muted-foreground">
+            {requests.length} request{requests.length === 1 ? "" : "s"}
+          </span>
+          <MobileViewToggle value={mobileView} onChange={setMobileView} />
+        </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
-              <Badge variant="outline" className="rounded-lg text-[11px] font-medium border-border">
-                {r.leaveType}
-              </Badge>
-              {r.reason && (
-                <p className="text-xs text-foreground/80 line-clamp-2 bg-muted/40 px-2.5 py-1 rounded-lg flex-1">
-                  {r.reason}
-                </p>
-              )}
-            </div>
+        {mobileView === "list" ? (
+          <div className="rounded-2xl border border-border bg-card divide-y divide-border overflow-hidden">
+            {requests.map((r) => {
+              const rowKey = r.id || `${r.requesterName}-${formatDateRange(r.fromDate, r.toDate)}`;
+              const isExpanded = !!expandedIds[rowKey];
+              return (
+                <div key={rowKey} className="px-3.5 py-2.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleExpand(rowKey)}
+                    className="w-full flex items-center gap-2.5 text-left"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-semibold text-sm text-foreground truncate">{r.requesterName}</span>
+                        <StatusBadge status={r.status} />
+                      </div>
+                      <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                        {formatDateRange(r.fromDate, r.toDate)} · {r.leaveType}
+                      </div>
+                    </div>
+                    {isExpanded ? (
+                      <ChevronUp className="h-4 w-4 text-muted-foreground shrink-0" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+                    )}
+                  </button>
 
-            {r.reviewerNote && (
-              <p className="text-xs text-muted-foreground bg-muted/20 p-2 rounded-lg border border-border/60">
-                <span className="font-semibold text-foreground">Note: </span>{r.reviewerNote}
-              </p>
-            )}
-
-            {showReview && (
-              <div className="pt-2 border-t border-border/60 flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">{r.reviewerName ? `By: ${r.reviewerName}` : "Pending review"}</span>
-                {r.status === "PENDING" && onReview ? (
-                  <Button size="sm" onClick={() => onReview(r)} className="rounded-xl h-9 px-4 text-xs font-bold bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] shadow-xs">
-                    Review Request
-                  </Button>
-                ) : null}
-              </div>
-            )}
+                  {isExpanded && (
+                    <div className="mt-2.5 pt-2.5 border-t border-border/60 space-y-2 text-xs">
+                      {r.reason && (
+                        <p className="text-foreground/85 bg-muted/40 px-2.5 py-1.5 rounded-lg">{r.reason}</p>
+                      )}
+                      {r.reviewerNote && (
+                        <p className="text-muted-foreground">
+                          <span className="font-semibold text-foreground">Note: </span>{r.reviewerNote}
+                        </p>
+                      )}
+                      {showReview && (
+                        <div className="flex items-center justify-between pt-0.5">
+                          <span className="text-muted-foreground">
+                            {r.reviewerName ? `By: ${r.reviewerName}` : "Pending review"}
+                          </span>
+                          {r.status === "PENDING" && onReview && (
+                            <Button
+                              size="sm"
+                              onClick={() => onReview(r)}
+                              className="rounded-lg h-7 px-3 text-xs font-bold bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33]"
+                            >
+                              Review
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
-        ))}
+        ) : (
+          <div className="grid grid-cols-1 gap-3">
+            {requests.map(r => (
+              <div key={r.id} className="p-4 rounded-xl border border-border bg-card shadow-2xs space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h4 className="font-bold text-base text-foreground leading-snug">{r.requesterName}</h4>
+                    <p className="text-xs text-muted-foreground font-medium mt-0.5">{formatDateRange(r.fromDate, r.toDate)}</p>
+                  </div>
+                  <StatusBadge status={r.status} />
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Badge variant="outline" className="rounded-lg text-[11px] font-medium border-border">
+                    {r.leaveType}
+                  </Badge>
+                  {r.reason && (
+                    <p className="text-xs text-foreground/80 line-clamp-2 bg-muted/40 px-2.5 py-1 rounded-lg flex-1">
+                      {r.reason}
+                    </p>
+                  )}
+                </div>
+
+                {r.reviewerNote && (
+                  <p className="text-xs text-muted-foreground bg-muted/20 p-2 rounded-lg border border-border/60">
+                    <span className="font-semibold text-foreground">Note: </span>{r.reviewerNote}
+                  </p>
+                )}
+
+                {showReview && (
+                  <div className="pt-2 border-t border-border/60 flex items-center justify-between">
+                    <span className="text-xs text-muted-foreground">{r.reviewerName ? `By: ${r.reviewerName}` : "Pending review"}</span>
+                    {r.status === "PENDING" && onReview ? (
+                      <Button size="sm" onClick={() => onReview(r)} className="rounded-xl h-9 px-4 text-xs font-bold bg-[#ABC270] hover:bg-[#ABC270]/90 text-[#473C33] shadow-xs">
+                        Review Request
+                      </Button>
+                    ) : null}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Desktop Table View (hidden on mobile) */}

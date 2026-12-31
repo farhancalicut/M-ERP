@@ -8,7 +8,11 @@ import { Class } from "@/types/schema";
 import { DataTable } from "@/components/table/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, Edit, Eye, Trash, Download, FileText, Loader2 } from "lucide-react";
+import { MoreHorizontal, Edit, Eye, Trash, Download, FileText, Loader2, ChevronDown, ChevronUp } from "lucide-react";
+import {
+  MobileViewToggle,
+  useMobileViewPreference,
+} from "@/components/shared/MobileViewToggle";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "sonner";
@@ -136,6 +140,10 @@ export const getStudentColumns = (classMap: Record<string, string> = {}, onDelet
 export function StudentTable({ data, classes = [], onDelete }: { data: Student[], classes?: Class[], onDelete?: (id: string) => void }) {
   const { madrassa, currentAcademicYear, userData } = useAuthStore();
   const [mobilePdfLoading, setMobilePdfLoading] = useState(false);
+  const [mobileView, setMobileView] = useMobileViewPreference("students_mobile_view");
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const toggleExpand = (id: string) =>
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
 
   const classMap = useMemo(() => {
     return classes.reduce((acc, c) => ({ ...acc, [c.id!]: c.name }), {} as Record<string, string>);
@@ -199,38 +207,146 @@ export function StudentTable({ data, classes = [], onDelete }: { data: Student[]
 
   return (
     <div>
-      {/* Mobile Export Bar + Cards */}
+      {/* Mobile Toolbar + Cards/List */}
       {data.length > 0 && (
-        <div className="flex sm:hidden justify-end gap-2 mb-3">
-          <Button variant="outline" size="sm" className="h-8 text-xs" onClick={handleMobileCsv}>
-            <Download className="mr-1.5 h-3.5 w-3.5" />
-            Export
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 text-xs"
-            disabled={mobilePdfLoading}
-            onClick={handleMobilePdf}
-          >
-            {mobilePdfLoading ? (
-              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <FileText className="mr-1.5 h-3.5 w-3.5" />
-            )}
-            Download PDF
-          </Button>
+        <div className="flex sm:hidden items-center justify-between gap-2 mb-3">
+          <span className="text-xs font-medium text-muted-foreground">
+            {data.length} student{data.length === 1 ? "" : "s"}
+          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <MobileViewToggle value={mobileView} onChange={setMobileView} />
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-8 w-8 rounded-lg"
+              onClick={handleMobileCsv}
+              title="Export CSV"
+              aria-label="Export CSV"
+            >
+              <Download className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-8 w-8 rounded-lg"
+              disabled={mobilePdfLoading}
+              onClick={handleMobilePdf}
+              title="Download PDF"
+              aria-label="Download PDF"
+            >
+              {mobilePdfLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FileText className="h-3.5 w-3.5" />
+              )}
+            </Button>
+          </div>
         </div>
       )}
-      {/* Mobile Student Cards (visible on smaller screens) */}
-      <div className="grid grid-cols-1 gap-3 sm:hidden mb-4">
+      {/* Mobile Student View (visible on smaller screens) */}
+      <div className="sm:hidden mb-4">
         {data.length === 0 ? (
           <div className="py-12 px-4 text-center text-muted-foreground bg-card rounded-2xl border border-dashed border-border/80">
             <p className="font-bold text-base text-foreground">No students found</p>
             <p className="text-xs text-muted-foreground mt-1">Try adjusting your search criteria.</p>
           </div>
+        ) : mobileView === "list" ? (
+          <div className="rounded-2xl border border-border bg-card divide-y divide-border overflow-hidden">
+            {data.map((student) => {
+              const isActive = student.status === "ACTIVE";
+              const isExpanded = !!expandedIds[student.studentId];
+              const clsLabel = student.classId ? (classMap[student.classId] || student.classId) : "Unassigned";
+
+              return (
+                <div key={student.studentId} className="px-3.5 py-2.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleExpand(student.studentId)}
+                    className="w-full flex items-center gap-2.5 text-left"
+                  >
+                    <Avatar className="h-8 w-8 border border-border shrink-0">
+                      <AvatarImage src={student.photoUrl} alt={student.name} />
+                      <AvatarFallback className="text-[11px] font-bold bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270]">
+                        {student.name.substring(0, 2).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-semibold text-sm text-foreground truncate">
+                          {student.name}
+                        </span>
+                        {!isActive && (
+                          <Badge className="text-[9px] border-0 px-1.5 py-0 bg-muted text-muted-foreground shrink-0">
+                            {student.status}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-0.5 truncate">
+                        {isValidRollNumber(student.rollNumber) && (
+                          <span className="font-mono font-semibold text-[#5A7224] dark:text-[#ABC270]">
+                            #{student.rollNumber}
+                          </span>
+                        )}
+                        <span className="font-medium text-foreground/80">{clsLabel}</span>
+                        {student.admissionNo && (
+                          <span className="font-mono truncate">• {student.admissionNo}</span>
+                        )}
+                      </div>
+                    </div>
+                    {isExpanded ? (
+                      <ChevronUp className="h-4 w-4 text-muted-foreground shrink-0" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+                    )}
+                  </button>
+
+                  {isExpanded && (
+                    <div className="mt-2.5 pt-2.5 border-t border-border/60 space-y-2 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground">Status:</span>
+                        <Badge
+                          className={`text-[10px] font-semibold border-0 ${
+                            isActive
+                              ? "bg-[#ABC270]/20 text-[#473C33] dark:text-[#ABC270]"
+                              : "bg-muted text-muted-foreground"
+                          }`}
+                        >
+                          {student.status || "ACTIVE"}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center justify-end gap-1.5 pt-1">
+                        <Button variant="outline" size="sm" asChild className="h-7 px-2.5 text-xs font-semibold rounded-lg">
+                          <Link href={`/students/${student.studentId}`}>
+                            <Eye className="w-3 h-3 mr-1" /> View
+                          </Link>
+                        </Button>
+                        <Button variant="outline" size="sm" asChild className="h-7 px-2.5 text-xs font-semibold rounded-lg">
+                          <Link href={`/students/${student.studentId}/edit`}>
+                            <Edit className="w-3 h-3 mr-1" /> Edit
+                          </Link>
+                        </Button>
+                        {onDelete && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onDelete(student.studentId)}
+                            className="h-7 px-2 rounded-lg text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                            title="Delete Student"
+                          >
+                            <Trash className="w-3 h-3" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         ) : (
-          data.map((student) => {
+          <div className="grid grid-cols-1 gap-3">
+            {data.map((student) => {
             const isActive = student.status === "ACTIVE";
             return (
               <div key={student.studentId} className="p-4 rounded-2xl border border-border bg-card shadow-2xs space-y-3">
@@ -300,7 +416,8 @@ export function StudentTable({ data, classes = [], onDelete }: { data: Student[]
                 </div>
               </div>
             );
-          })
+          })}
+          </div>
         )}
       </div>
 

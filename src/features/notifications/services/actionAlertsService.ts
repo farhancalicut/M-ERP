@@ -1,5 +1,6 @@
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { differenceInDays, format } from "date-fns";
+import { toValidDate } from "@/utils/date";
 import { db } from "@/lib/firebase/firestore";
 import { classService } from "@/features/academic/services/classService";
 import { attendanceService } from "@/features/attendance/services/attendanceService";
@@ -90,8 +91,9 @@ export const actionAlertsService = {
       console.error("Failed to check management leave alerts:", err);
     }
 
-    if (madrassa?.subscriptionExpiry) {
-      const daysRemaining = differenceInDays(madrassa.subscriptionExpiry.toDate(), new Date());
+    const expiryDate = toValidDate(madrassa?.subscriptionExpiry);
+    if (expiryDate) {
+      const daysRemaining = differenceInDays(expiryDate, new Date());
       if (daysRemaining < 0) {
         alerts.push({
           id: "mgmt-sub-expired",

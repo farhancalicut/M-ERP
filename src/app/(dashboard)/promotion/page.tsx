@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { academicYearService } from "@/features/academic/services/academicYearService";
 import { classService } from "@/features/academic/services/classService";
 import { examService } from "@/features/exams/services/examService";
+import { resultService } from "@/features/exams/services/resultService";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -21,10 +22,17 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { ArchiveRestore, CheckCircle2, RotateCcw, Loader2 } from "lucide-react";
 
+const PROMOTION_EXAM_TYPES = new Set<Exam["examType"]>([
+  "Final",
+  "Public Exam",
+  "Supplementary",
+]);
+
 const formSchema = z.object({
   academicYearId: z.string().min(1, "Academic Year is required"),
   classId: z.string().min(1, "Class is required"),
-  examId: z.string().min(1, "A completed Final Exam is required for this class")
+  examId: z.string().min(1, "Select a completed exam for this class"),
+  secondaryExamId: z.string().optional(),
 });
 
 export default function PromotionSelectionPage() {
@@ -35,13 +43,16 @@ export default function PromotionSelectionPage() {
   const [academicYears, setAcademicYears] = useState<AcademicYear[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
+  const [resultStatusMap, setResultStatusMap] = useState<Record<string, "PUBLISHED" | "GENERATED" | "NONE">>({});
+  const [loadingExams, setLoadingExams] = useState(false);
 
   const { control, handleSubmit, watch, setValue, formState: { isSubmitting } } = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       academicYearId: currentAcademicYear?.id || "",
       classId: "",
-      examId: ""
+      examId: "",
+      secondaryExamId: "",
     }
   });
 
@@ -97,30 +108,104 @@ export default function PromotionSelectionPage() {
     classService.getClasses(madrassaId, "ACTIVE").then(res => setClasses(res.classes));
   }, [madrassaId, selectedYear]);
 
-  const finalExam = exams.find(e => e.examType === "Final");
+  const selectedExamId = watch("examId");
 
   useEffect(() => {
     if (!madrassaId || !selectedYear || !selectedClass) {
       setExams([]);
+      setResultStatusMap({});
       setValue("examId", "");
+      setValue("secondaryExamId", "");
       return;
     }
-    // Load exams for this class
-    examService.getExams(madrassaId, selectedYear, undefined, undefined, 100).then(res => {
-       const classExams = res.exams.filter(e => e.classIds.includes(selectedClass) && e.status === "COMPLETED");
-       setExams(classExams);
-       
-       const foundFinal = classExams.find(e => e.examType === "Final");
-       if (foundFinal) {
-         setValue("examId", foundFinal.id!);
-       } else {
-         setValue("examId", "");
-       }
-    });
+
+    let cancelled = false;
+    setLoadingExams(true);
+
+    // Load non-draft/non-archived exams for this class and check per-class results
+    examService
+      .getExams(madrassaId, selectedYear, undefined, undefined, 100)
+      .then(async (res) => {
+        const candidateExams = res.exams.filter(
+          (e) =>
+            e.classIds.includes(selectedClass) &&
+            (e.status === "ACTIVE" || e.status === "COMPLETED")
+        );
+
+        const resultChecks = await Promise.all(
+          candidateExams.map(async (ex) => {
+            try {
+              const r = await resultService.getResults(ex.id!, selectedClass);
+              if (!r) return { id: ex.id!, status: "NONE" as const };
+              return {
+                id: ex.id!,
+                status: r.published ? ("PUBLISHED" as const) : ("GENERATED" as const),
+              };
+            } catch {
+              return { id: ex.id!, status: "NONE" as const };
+            }
+          })
+        );
+
+        if (cancelled) return;
+
+        const statusMap: Record<string, "PUBLISHED" | "GENERATED" | "NONE"> = {};
+        resultChecks.forEach((c) => {
+          statusMap[c.id] = c.status;
+        });
+
+        // Show any exam that either has results for this class OR is marked COMPLETED
+        const eligibleExams = candidateExams
+          .filter((ex) => statusMap[ex.id!] !== "NONE" || ex.status === "COMPLETED")
+          .sort((a, b) => {
+            const aHasPublished = statusMap[a.id!] === "PUBLISHED" ? 0 : 1;
+            const bHasPublished = statusMap[b.id!] === "PUBLISHED" ? 0 : 1;
+            if (aHasPublished !== bHasPublished) return aHasPublished - bHasPublished;
+            const aPref = PROMOTION_EXAM_TYPES.has(a.examType) ? 0 : 1;
+            const bPref = PROMOTION_EXAM_TYPES.has(b.examType) ? 0 : 1;
+            if (aPref !== bPref) return aPref - bPref;
+            return (a.name || "").localeCompare(b.name || "");
+          });
+
+        setResultStatusMap(statusMap);
+        setExams(eligibleExams);
+
+        const defaultExam =
+          eligibleExams.find(
+            (e) => e.examType === "Public Exam" && statusMap[e.id!] !== "NONE"
+          ) ||
+          eligibleExams.find(
+            (e) => e.examType === "Final" && statusMap[e.id!] !== "NONE"
+          ) ||
+          eligibleExams.find((e) => statusMap[e.id!] !== "NONE") ||
+          eligibleExams[0];
+
+        setValue("examId", defaultExam?.id || "");
+        setValue("secondaryExamId", "");
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setExams([]);
+          setResultStatusMap({});
+          setValue("examId", "");
+          setValue("secondaryExamId", "");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingExams(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [madrassaId, selectedYear, selectedClass, setValue]);
 
   const onSubmit = (data: z.infer<typeof formSchema>) => {
-    router.push(`/promotion/${data.classId}?examId=${data.examId}&academicYearId=${data.academicYearId}`);
+    const secondary =
+      data.secondaryExamId && data.secondaryExamId !== "NONE" && data.secondaryExamId !== data.examId
+        ? `&secondaryExamId=${data.secondaryExamId}`
+        : "";
+    router.push(`/promotion/${data.classId}?examId=${data.examId}&academicYearId=${data.academicYearId}${secondary}`);
   };
 
   return (
@@ -180,20 +265,96 @@ export default function PromotionSelectionPage() {
             </div>
 
             {selectedClass && (
-              <div className="space-y-2 p-4 bg-muted/30 rounded-lg border">
-                <label className="text-sm font-medium">Final Exam</label>
-                {finalExam ? (
-                  <div className="text-sm font-semibold text-primary flex items-center">
-                    <div className="w-2 h-2 rounded-full bg-green-500 mr-2" />
-                    {finalExam.name} (Auto-selected)
+              <div className="space-y-4 p-4 bg-muted/30 rounded-lg border">
+                {loadingExams ? (
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    Checking published results for this class...
+                  </div>
+                ) : exams.length === 0 ? (
+                  <div className="text-sm text-destructive">
+                    No exams with generated/published results (or completed status) were found for this class in the selected academic year.
                   </div>
                 ) : (
-                  <div className="text-sm text-destructive">
-                    No completed Final Exam found for this class in the selected academic year.
-                  </div>
+                  <>
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Primary Exam</label>
+                      <Controller
+                        control={control}
+                        name="examId"
+                        render={({ field }) => (
+                          <Select
+                            onValueChange={(val) => {
+                              field.onChange(val);
+                              if (watch("secondaryExamId") === val) {
+                                setValue("secondaryExamId", "");
+                              }
+                            }}
+                            value={field.value}
+                          >
+                            <SelectTrigger><SelectValue placeholder="Select Primary Exam" /></SelectTrigger>
+                            <SelectContent>
+                              {exams.map((ex) => {
+                                const resStatus = resultStatusMap[ex.id!];
+                                const statusLabel =
+                                  resStatus === "PUBLISHED"
+                                    ? "Published"
+                                    : resStatus === "GENERATED"
+                                    ? "Generated"
+                                    : "No Results Yet";
+                                return (
+                                  <SelectItem key={ex.id!} value={ex.id!}>
+                                    {ex.name} ({ex.examType} · {statusLabel})
+                                  </SelectItem>
+                                );
+                              })}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      />
+                    </div>
+
+                    {exams.length > 1 && (
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium">Secondary / Fallback Exam (Optional)</label>
+                        <Controller
+                          control={control}
+                          name="secondaryExamId"
+                          render={({ field }) => (
+                            <Select
+                              onValueChange={(val) => field.onChange(val === "NONE" ? "" : val)}
+                              value={field.value || "NONE"}
+                            >
+                              <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="NONE">None (use primary exam only)</SelectItem>
+                                {exams
+                                  .filter((ex) => ex.id !== selectedExamId)
+                                  .map((ex) => {
+                                    const resStatus = resultStatusMap[ex.id!];
+                                    const statusLabel =
+                                      resStatus === "PUBLISHED"
+                                        ? "Published"
+                                        : resStatus === "GENERATED"
+                                        ? "Generated"
+                                        : "No Results Yet";
+                                    return (
+                                      <SelectItem key={ex.id!} value={ex.id!}>
+                                        {ex.name} ({ex.examType} · {statusLabel})
+                                      </SelectItem>
+                                    );
+                                  })}
+                              </SelectContent>
+                            </Select>
+                          )}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          For classes split across two exams (e.g., Public Exam + Internal Final Exam), students missing from the Primary Exam automatically use their Secondary Exam result.
+                        </p>
+                      </div>
+                    )}
+                  </>
                 )}
-                {/* Hidden input to register the value */}
-                <input type="hidden" {...control.register("examId")} />
               </div>
             )}
 

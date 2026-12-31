@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, Copy, Check, Loader2 } from "lucide-react";
+import { useState, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, Copy, Check, Loader2, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/forms/FormField";
@@ -10,12 +10,20 @@ import { FormError } from "@/components/forms/FormError";
 import { FormSection } from "@/components/forms/FormSection";
 import { useAuthStore } from "@/stores/authStore";
 import { staffService, OnboardStaffData } from "@/features/staff/services/staffService";
+import {
+  NON_TEACHING_DESIGNATIONS,
+  nonTeachingStaffService,
+} from "@/features/staff/services/nonTeachingStaffService";
 import { toast } from "sonner";
 import { Role } from "@/types/enums";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-export default function NewStaffPage() {
+
+type StaffRoleChoice = Role | "STAFF";
+
+function NewStaffForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { userData } = useAuthStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string>();
@@ -24,10 +32,18 @@ export default function NewStaffPage() {
   const [credentials, setCredentials] = useState<{email: string, tempPassword: string} | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const initialRole: StaffRoleChoice =
+    searchParams.get("type") === "other" ? "STAFF" : "TEACHER";
+
+  const [roleChoice, setRoleChoice] = useState<StaffRoleChoice>(initialRole);
+  const [designationChoice, setDesignationChoice] = useState<string>("Clerk");
+  const [customDesignation, setCustomDesignation] = useState<string>("");
+
   const [formData, setFormData] = useState<Partial<OnboardStaffData>>({
-    role: "TEACHER" as Role,
     joiningDate: new Date(),
   });
+
+  const isOtherStaff = roleChoice === "STAFF";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,13 +53,49 @@ export default function NewStaffPage() {
       setIsSubmitting(true);
       setError(undefined);
 
-      const creatorId = userData?.id || userData?.uid || "SYSTEM";
+      const creatorId = userData?.uid || userData?.id || "SYSTEM";
+
+      if (isOtherStaff) {
+        const fullName = `${formData.firstName || ""} ${formData.lastName || ""}`.trim();
+        const designation =
+          designationChoice === "Other"
+            ? customDesignation.trim() || "Other"
+            : designationChoice;
+
+        if (!fullName) {
+          setError("First name is required.");
+          return;
+        }
+        if (!formData.contactNumber?.trim()) {
+          setError("Contact number is required.");
+          return;
+        }
+
+        await nonTeachingStaffService.create(
+          {
+            displayName: fullName,
+            designation,
+            contactNumber: formData.contactNumber,
+            email: formData.email,
+            joiningDate: formData.joiningDate,
+            address: formData.address,
+            bloodGroup: formData.bloodGroup,
+            identityMarks: formData.identityMarks,
+          },
+          userData.madrassaId,
+          creatorId
+        );
+        toast.success(`${fullName} added to Other Staff (no login account created)`);
+        router.push("/staff");
+        return;
+      }
+
       const result = await staffService.onboardStaff({
         firstName: formData.firstName!,
         lastName: formData.lastName || "",
         email: formData.email!,
         contactNumber: formData.contactNumber!,
-        role: formData.role as Role,
+        role: roleChoice as Role,
         qualification: formData.qualification,
         specialization: formData.specialization,
         joiningDate: formData.joiningDate,
@@ -77,15 +129,25 @@ export default function NewStaffPage() {
           Back to Staff
         </Button>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#473C33] dark:text-[#F5F3EF]">Add Staff Member</h1>
-        <p className="text-muted-foreground mt-0.5 text-sm">Add a teacher or staff member to your madrassa.</p>
+        <p className="text-muted-foreground mt-0.5 text-sm">Add a teacher, administrator, or record-only non-teaching staff member.</p>
       </div>
 
       <div className="bg-card rounded-lg border shadow-sm p-6">
         <form onSubmit={handleSubmit} className="space-y-8">
           {error && <FormError message={error} />}
+
+          {isOtherStaff && (
+            <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200">
+              <Info className="h-4 w-4 shrink-0 mt-0.5" />
+              <p>
+                <strong>Record-Only Staff (No Login):</strong> No login account or password will be created.
+                This staff member will appear in the <strong>Other / Non-Teaching Staff</strong> section and in <strong>Payroll</strong> for salary tracking.
+              </p>
+            </div>
+          )}
           
           <FormSection title="Personal Details">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField label="First Name" required>
                 <Input required value={formData.firstName || ""} onChange={e => setFormData({...formData, firstName: e.target.value})} />
               </FormField>
@@ -94,9 +156,15 @@ export default function NewStaffPage() {
               </FormField>
             </div>
             
-            <div className="grid grid-cols-2 gap-4 mt-4">
-              <FormField label="Email" required>
-                <Input type="email" required value={formData.email || ""} onChange={e => setFormData({...formData, email: e.target.value})} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+              <FormField label={isOtherStaff ? "Email (Optional)" : "Email"} required={!isOtherStaff}>
+                <Input
+                  type="email"
+                  required={!isOtherStaff}
+                  value={formData.email || ""}
+                  onChange={e => setFormData({...formData, email: e.target.value})}
+                  placeholder={isOtherStaff ? "Optional contact email" : "login@example.com"}
+                />
               </FormField>
               <FormField label="Contact Number" required>
                 <Input required value={formData.contactNumber || ""} onChange={e => setFormData({...formData, contactNumber: e.target.value})} />
@@ -111,9 +179,9 @@ export default function NewStaffPage() {
           </FormSection>
 
           <FormSection title="Employment Details">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField label="Role" required>
-                <Select value={formData.role || ""} onValueChange={(v: Role) => setFormData({...formData, role: v})}>
+                <Select value={roleChoice} onValueChange={(v: StaffRoleChoice) => setRoleChoice(v)}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select Role" />
                   </SelectTrigger>
@@ -121,7 +189,7 @@ export default function NewStaffPage() {
                     <SelectItem value="TEACHER">Teacher</SelectItem>
                     <SelectItem value="PRINCIPAL">Principal</SelectItem>
                     <SelectItem value="MANAGEMENT">Management</SelectItem>
-                    <SelectItem value="STAFF">Other Staff</SelectItem>
+                    <SelectItem value="STAFF">Other Staff (No Login)</SelectItem>
                   </SelectContent>
                 </Select>
               </FormField>
@@ -130,19 +198,46 @@ export default function NewStaffPage() {
               </FormField>
             </div>
 
-
-            <div className="grid grid-cols-2 gap-4 mt-4">
-              <FormField label="Qualification">
-                <Input value={formData.qualification || ""} onChange={e => setFormData({...formData, qualification: e.target.value})} placeholder="e.g. MA, B.Ed" />
-              </FormField>
-              <FormField label="Specialization">
-                <Input value={formData.specialization || ""} onChange={e => setFormData({...formData, specialization: e.target.value})} placeholder="e.g. Mathematics" />
-              </FormField>
-            </div>
+            {isOtherStaff ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+                <FormField label="Designation / Job Title" required>
+                  <Select value={designationChoice} onValueChange={setDesignationChoice}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select Designation" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {NON_TEACHING_DESIGNATIONS.map((d) => (
+                        <SelectItem key={d} value={d}>
+                          {d}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+                {designationChoice === "Other" && (
+                  <FormField label="Specify Designation">
+                    <Input
+                      value={customDesignation}
+                      onChange={e => setCustomDesignation(e.target.value)}
+                      placeholder="e.g. Caretaker, Electrician"
+                    />
+                  </FormField>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+                <FormField label="Qualification">
+                  <Input value={formData.qualification || ""} onChange={e => setFormData({...formData, qualification: e.target.value})} placeholder="e.g. MA, B.Ed" />
+                </FormField>
+                <FormField label="Specialization">
+                  <Input value={formData.specialization || ""} onChange={e => setFormData({...formData, specialization: e.target.value})} placeholder="e.g. Mathematics" />
+                </FormField>
+              </div>
+            )}
           </FormSection>
 
           <FormSection title="Medical & Other Details">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField label="Blood Group">
                 <Select value={formData.bloodGroup || ""} onValueChange={(v: string) => setFormData({...formData, bloodGroup: v})}>
                   <SelectTrigger>
@@ -170,7 +265,7 @@ export default function NewStaffPage() {
             <Button type="button" variant="outline" onClick={() => router.push("/staff")}>Cancel</Button>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isSubmitting ? "Saving..." : "Save Staff Member"}
+              {isSubmitting ? "Saving..." : isOtherStaff ? "Save Other Staff" : "Save Staff Member"}
             </Button>
           </div>
         </form>
@@ -216,5 +311,19 @@ export default function NewStaffPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+export default function NewStaffPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-8 flex justify-center items-center h-[50vh] text-muted-foreground">
+          <Loader2 className="h-6 w-6 animate-spin" />
+        </div>
+      }
+    >
+      <NewStaffForm />
+    </Suspense>
   );
 }

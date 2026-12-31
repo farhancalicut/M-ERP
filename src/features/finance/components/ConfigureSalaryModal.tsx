@@ -18,9 +18,10 @@ interface ConfigureSalaryModalProps {
   userName: string;
   asDropdownItem?: boolean;
   iconOnly?: boolean;
+  onSaved?: () => void;
 }
 
-export function ConfigureSalaryModal({ madrassaId, userId, userName, asDropdownItem = false, iconOnly = false }: ConfigureSalaryModalProps) {
+export function ConfigureSalaryModal({ madrassaId, userId, userName, asDropdownItem = false, iconOnly = false, onSaved }: ConfigureSalaryModalProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -75,6 +76,7 @@ export function ConfigureSalaryModal({ madrassaId, userId, userName, asDropdownI
       });
       toast.success("Salary configuration saved");
       setIsOpen(false);
+      onSaved?.();
     } catch (error: any) {
       toast.error(error.message || "Failed to save configuration");
     } finally {

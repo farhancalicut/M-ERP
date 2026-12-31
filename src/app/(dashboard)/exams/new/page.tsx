@@ -68,7 +68,10 @@ export default function NewExamPage() {
         includeCE: data.includeCE,
         maxCEMarks: data.maxCEMarks,
         subjects: [], // Legacy array kept empty
-        classSubjects: data.classSubjects
+        classSubjects: data.classSubjects,
+        ...(data.selectedStudentIds && Object.keys(data.selectedStudentIds).length > 0
+          ? { selectedStudentIds: data.selectedStudentIds }
+          : {}),
       };
 
       const uid = userData.uid || (userData as any).id || "SYSTEM";

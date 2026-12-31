@@ -121,20 +121,8 @@ export const examService = {
       throw new Error(`An exam with name ${data.name} already exists.`);
     }
 
-    // Uniqueness check for Final Exam
-    if (data.examType === "Final") {
-      const qFinal = query(
-        collection(db, COLLECTION),
-        where("madrassaId", "==", data.madrassaId),
-        where("academicYearId", "==", data.academicYearId),
-        where("examType", "==", "Final"),
-        limit(1)
-      );
-      const existingFinal = await getDocs(qFinal);
-      if (!existingFinal.empty) {
-        throw new Error("A Final Exam already exists for this academic year. Only one Final Exam is allowed.");
-      }
-    }
+    // Note: Multiple Final exams are allowed per academic year (e.g., different classes or student groups like Public vs Internal Final).
+    // Duplicate exam names are already prevented above, and Promotion lets admins explicitly choose Primary / Secondary exams.
 
     await runTransaction(db, async (transaction) => {
       transaction.set(docRef, newExam);
@@ -161,22 +149,6 @@ export const examService = {
       const existingName = await getDocs(qName);
       if (!existingName.empty && existingName.docs[0]?.id !== id) {
         throw new Error(`An exam with name ${data.name} already exists.`);
-      }
-    }
-
-    // Check if examType is being updated to Final
-    if (data.examType === "Final" && data.madrassaId && data.academicYearId) {
-      const qFinal = query(
-        collection(db, COLLECTION),
-        where("madrassaId", "==", data.madrassaId),
-        where("academicYearId", "==", data.academicYearId),
-        where("examType", "==", "Final"),
-        limit(2) // Need to check if there is another one besides the current one
-      );
-      const existingFinal = await getDocs(qFinal);
-      const otherFinals = existingFinal.docs.filter(doc => doc.id !== id);
-      if (otherFinals.length > 0) {
-        throw new Error("A Final Exam already exists for this academic year. Only one Final Exam is allowed.");
       }
     }
 

@@ -9,10 +9,14 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Exam, ExamSubject, Class, Subject } from "@/types/schema";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Check, Loader2, BookOpen, AlertTriangle, Sparkles, CalendarDays } from "lucide-react";
+import { Check, Loader2, BookOpen, AlertTriangle, Sparkles, CalendarDays, Users, Search } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import Link from "next/link";
+import { useAuthStore } from "@/stores/authStore";
+import { studentService } from "@/features/students/services/studentService";
+import { Student } from "@/features/students/types";
+import { isValidRollNumber, sortStudentsByRoll } from "@/features/students/utils/rollNumberUtils";
 
 export interface ExamFormValues {
   name: string;
@@ -24,6 +28,7 @@ export interface ExamFormValues {
   includeCE: boolean;
   maxCEMarks: number;
   classSubjects: Record<string, ExamSubject[]>;
+  selectedStudentIds?: Record<string, string[]> | undefined;
 }
 
 interface ExamFormProps {
@@ -44,6 +49,8 @@ const EXAM_TYPE_OPTIONS: { value: Exam["examType"]; label: string }[] = [
   { value: "Second Term", label: "Second Term" },
   { value: "Model Exam", label: "Model Exam" },
   { value: "Final", label: "Final Exam (Annual)" },
+  { value: "Public Exam", label: "Public / Board Exam" },
+  { value: "Supplementary", label: "Supplementary / Re-Exam" },
 ];
 
 export function ExamForm({
@@ -83,6 +90,7 @@ export function ExamForm({
   );
   const [bulkTotal, setBulkTotal] = useState<number>(100);
   const [bulkPass, setBulkPass] = useState<number>(35);
+  const { userData } = useAuthStore();
   const [showSchedule, setShowSchedule] = useState<boolean>(() =>
     Boolean(
       initialData &&
@@ -91,6 +99,88 @@ export function ExamForm({
           .some((s) => Boolean(s.examDate || s.startTime || s.endTime))
     )
   );
+
+  // Per-class optional student eligibility (empty/omitted = ALL students in class)
+  const [eligibilityMode, setEligibilityMode] = useState<Record<string, "ALL" | "SELECTED">>(() => {
+    const mode: Record<string, "ALL" | "SELECTED"> = {};
+    const saved = initialData?.selectedStudentIds || {};
+    Object.keys(saved).forEach((cid) => {
+      if (Array.isArray(saved[cid]) && saved[cid]!.length > 0) {
+        mode[cid] = "SELECTED";
+      }
+    });
+    return mode;
+  });
+  const [selectedStudentsMap, setSelectedStudentsMap] = useState<Record<string, string[]>>(() => {
+    const copy: Record<string, string[]> = {};
+    const saved = initialData?.selectedStudentIds || {};
+    Object.keys(saved).forEach((cid) => {
+      if (Array.isArray(saved[cid]) && saved[cid]!.length > 0) {
+        copy[cid] = [...saved[cid]!];
+      }
+    });
+    return copy;
+  });
+  const [classRosterCache, setClassRosterCache] = useState<Record<string, Student[]>>({});
+  const [loadingRosterFor, setLoadingRosterFor] = useState<string | null>(null);
+  const [studentSearch, setStudentSearch] = useState("");
+
+  const loadClassRoster = async (classId: string) => {
+    if (!userData?.madrassaId || classRosterCache[classId]) return;
+    setLoadingRosterFor(classId);
+    try {
+      const res = await studentService.searchStudents(
+        userData.madrassaId,
+        { classId, status: "ACTIVE" },
+        500
+      );
+      const sorted = sortStudentsByRoll(res.students);
+      setClassRosterCache((prev) => ({ ...prev, [classId]: sorted }));
+    } catch {
+      toast.error("Failed to load students for this class");
+    } finally {
+      setLoadingRosterFor((prev) => (prev === classId ? null : prev));
+    }
+  };
+
+  // Preload rosters when editing an exam that already uses Selected Students Only
+  useEffect(() => {
+    if (!userData?.madrassaId) return;
+    const saved = initialData?.selectedStudentIds || {};
+    Object.keys(saved).forEach((cid) => {
+      if (Array.isArray(saved[cid]) && saved[cid]!.length > 0 && !classRosterCache[cid]) {
+        loadClassRoster(cid);
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userData?.madrassaId, initialData?.id]);
+
+  // Load roster whenever switching active tab to a class in SELECTED mode
+  useEffect(() => {
+    if (activeClassTab && eligibilityMode[activeClassTab] === "SELECTED") {
+      loadClassRoster(activeClassTab);
+    }
+    setStudentSearch("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeClassTab]);
+
+  const handleEligibilityModeChange = (classId: string, mode: "ALL" | "SELECTED") => {
+    setEligibilityMode((prev) => ({ ...prev, [classId]: mode }));
+    if (mode === "SELECTED") {
+      loadClassRoster(classId);
+    }
+  };
+
+  const toggleStudentSelection = (classId: string, studentId: string) => {
+    setSelectedStudentsMap((prev) => {
+      const current = prev[classId] || [];
+      const exists = current.includes(studentId);
+      const updated = exists
+        ? current.filter((id) => id !== studentId)
+        : [...current, studentId];
+      return { ...prev, [classId]: updated };
+    });
+  };
 
   const {
     register,
@@ -320,9 +410,26 @@ export function ExamForm({
       }));
     }
 
+    const sanitizedSelectedStudents: Record<string, string[]> = {};
+    for (const cid of data.classIds) {
+      if (eligibilityMode[cid] === "SELECTED") {
+        const picked = selectedStudentsMap[cid] || [];
+        if (picked.length === 0) {
+          const clsName = classes.find((c) => c.id === cid)?.name || "selected class";
+          toast.error(`Select at least one student for ${clsName}, or switch to All Students.`);
+          setActiveClassTab(cid);
+          return;
+        }
+        sanitizedSelectedStudents[cid] = picked;
+      }
+    }
+
     await onSubmit({
       ...data,
       classSubjects: sanitizedClassSubjects,
+      ...(Object.keys(sanitizedSelectedStudents).length > 0
+        ? { selectedStudentIds: sanitizedSelectedStudents }
+        : {}),
     });
   };
 
@@ -817,6 +924,164 @@ export function ExamForm({
                   })}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Optional Per-Class Student Eligibility */}
+          {activeClassTab && (
+            <div className="pt-4 border-t space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div>
+                  <h4 className="text-sm font-bold flex items-center gap-2">
+                    <Users className="h-4 w-4 text-primary" />
+                    Eligible Students — {classes.find((c) => c.id === activeClassTab)?.name || "Class"}
+                  </h4>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Keep <strong>All Students</strong> for normal exams, or select specific students (e.g., Public Exam or Re-Exam).
+                  </p>
+                </div>
+
+                <div className="inline-flex items-center p-0.5 rounded-xl border border-border bg-muted/40 shrink-0 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    disabled={disabled || isSubmitting}
+                    onClick={() => handleEligibilityModeChange(activeClassTab, "ALL")}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                      (eligibilityMode[activeClassTab] || "ALL") === "ALL"
+                        ? "bg-card text-foreground shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    All Students
+                  </button>
+                  <button
+                    type="button"
+                    disabled={disabled || isSubmitting}
+                    onClick={() => handleEligibilityModeChange(activeClassTab, "SELECTED")}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                      eligibilityMode[activeClassTab] === "SELECTED"
+                        ? "bg-card text-foreground shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Selected Students Only
+                  </button>
+                </div>
+              </div>
+
+              {eligibilityMode[activeClassTab] === "SELECTED" && (() => {
+                const roster = classRosterCache[activeClassTab] || [];
+                const selectedSet = new Set(selectedStudentsMap[activeClassTab] || []);
+                const q = studentSearch.trim().toLowerCase();
+                const visibleRoster = q
+                  ? roster.filter(
+                      (st) =>
+                        (st.name || "").toLowerCase().includes(q) ||
+                        (st.admissionNo || "").toLowerCase().includes(q) ||
+                        String(st.rollNumber || "").includes(q)
+                    )
+                  : roster;
+
+                return (
+                  <div className="rounded-xl border border-border bg-muted/20 p-3 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="relative flex-1 sm:max-w-xs">
+                        <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                        <Input
+                          value={studentSearch}
+                          onChange={(e) => setStudentSearch(e.target.value)}
+                          placeholder="Search student name or roll no..."
+                          className="h-8 pl-8 text-xs rounded-lg bg-card"
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Badge variant="secondary" className="text-xs font-semibold">
+                          {selectedSet.size} of {roster.length} selected
+                        </Badge>
+                        {!disabled && roster.length > 0 && (
+                          <>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2.5 text-xs rounded-lg"
+                              onClick={() =>
+                                setSelectedStudentsMap((prev) => ({
+                                  ...prev,
+                                  [activeClassTab]: roster.map((s) => s.studentId),
+                                }))
+                              }
+                            >
+                              Select All
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2.5 text-xs rounded-lg"
+                              onClick={() =>
+                                setSelectedStudentsMap((prev) => ({
+                                  ...prev,
+                                  [activeClassTab]: [],
+                                }))
+                              }
+                            >
+                              Clear
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {loadingRosterFor === activeClassTab ? (
+                      <div className="py-6 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+                        <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                        Loading class students...
+                      </div>
+                    ) : roster.length === 0 ? (
+                      <p className="text-xs text-muted-foreground py-4 text-center">
+                        No active students found in this class.
+                      </p>
+                    ) : visibleRoster.length === 0 ? (
+                      <p className="text-xs text-muted-foreground py-4 text-center">
+                        No students match your search.
+                      </p>
+                    ) : (
+                      <div className="max-h-64 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pr-1">
+                        {visibleRoster.map((st) => {
+                          const checked = selectedSet.has(st.studentId);
+                          return (
+                            <label
+                              key={st.studentId}
+                              className={`flex items-center gap-2.5 p-2 rounded-lg border text-xs cursor-pointer transition-colors ${
+                                checked
+                                  ? "border-[#ABC270] bg-[#ABC270]/15 text-foreground"
+                                  : "border-border bg-card hover:bg-muted/40"
+                              } ${disabled || isSubmitting ? "opacity-70 pointer-events-none" : ""}`}
+                            >
+                              <Checkbox
+                                checked={checked}
+                                disabled={disabled || isSubmitting}
+                                onCheckedChange={() =>
+                                  toggleStudentSelection(activeClassTab, st.studentId)
+                                }
+                              />
+                              <div className="min-w-0 flex-1">
+                                <span className="font-semibold block truncate">{st.name}</span>
+                                <span className="text-[10px] text-muted-foreground font-mono">
+                                  {isValidRollNumber(st.rollNumber) ? `Roll #${st.rollNumber} · ` : ""}
+                                  {st.admissionNo || st.studentId}
+                                </span>
+                              </div>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>

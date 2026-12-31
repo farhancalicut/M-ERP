@@ -86,9 +86,14 @@ export default function MarksEntryPage({ params }: { params: { examId: string; c
         initializedMarkDoc = await marksService.initializeMarksDocument(resolvedExam, params.classId, uid, activeClassStudents);
       }
 
-      // Include all students in the marks document (including newly added active students when unlocked), sorted by Roll No
+      // Include eligible students in the marks document (respects optional exam.selectedStudentIds per class), sorted by Roll No
+      const restrictedIds = resolvedExam.selectedStudentIds?.[params.classId];
+      const hasRestriction = Array.isArray(restrictedIds) && restrictedIds.length > 0;
       const snapStudents = sortStudentsByRoll(
-        studentRes.students.filter(s => initializedMarkDoc.studentIds.includes(s.studentId))
+        studentRes.students.filter((s) => {
+          if (hasRestriction) return restrictedIds.includes(s.studentId);
+          return initializedMarkDoc.studentIds.includes(s.studentId);
+        })
       );
 
       setExam(resolvedExam);
@@ -135,6 +140,9 @@ export default function MarksEntryPage({ params }: { params: { examId: string; c
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground truncate">
               {exam.name} · {students.length} {students.length === 1 ? "Student" : "Students"}
+              {Array.isArray(exam.selectedStudentIds?.[params.classId]) &&
+                (exam.selectedStudentIds?.[params.classId]?.length || 0) > 0 &&
+                " (Selected group)"}
             </p>
           </div>
         </div>

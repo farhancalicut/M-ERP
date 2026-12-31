@@ -30,6 +30,7 @@ import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
 import { useAuthStore } from "@/stores/authStore";
 import { safeSessionStorage } from "@/lib/safeStorage";
+import { toValidDate } from "@/utils/date";
 import { noticeService } from "@/features/notifications/services/noticeService";
 import { studentService } from "@/features/students/services/studentService";
 import {
@@ -303,17 +304,21 @@ export function StartupPopupsManager() {
                     </div>
                   </div>
 
-                  {madrassa.subscriptionExpiry?.toDate && (
-                    <div className="flex items-center justify-between text-xs pt-1 text-foreground/85">
-                      <span className="inline-flex items-center gap-1.5 text-muted-foreground font-medium">
-                        <CalendarDays className="h-3.5 w-3.5 text-[#5A7224] dark:text-[#ABC270]" />
-                        Valid Until
-                      </span>
-                      <span className="font-bold">
-                        {format(madrassa.subscriptionExpiry.toDate(), "dd/MM/yyyy")}
-                      </span>
-                    </div>
-                  )}
+                  {(() => {
+                    const expiryDate = toValidDate(madrassa.subscriptionExpiry);
+                    if (!expiryDate) return null;
+                    return (
+                      <div className="flex items-center justify-between text-xs pt-1 text-foreground/85">
+                        <span className="inline-flex items-center gap-1.5 text-muted-foreground font-medium">
+                          <CalendarDays className="h-3.5 w-3.5 text-[#5A7224] dark:text-[#ABC270]" />
+                          Valid Until
+                        </span>
+                        <span className="font-bold">
+                          {format(expiryDate, "dd/MM/yyyy")}
+                        </span>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="rounded-xl border border-border/70 bg-muted/40 p-3.5 flex items-start gap-2.5 text-xs text-muted-foreground leading-relaxed">

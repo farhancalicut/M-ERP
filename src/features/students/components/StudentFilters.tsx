@@ -59,11 +59,11 @@ export function StudentFilters({ onSearch, classes = [] }: StudentFiltersProps) 
   const hasFilters = Boolean(admissionNo || nameSearch || (classId && classId !== "ALL"));
 
   return (
-    <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-xs mb-5 space-y-3">
+    <div className="bg-card border border-border rounded-2xl p-3 sm:p-5 shadow-xs mb-4 sm:mb-5 space-y-2.5 sm:space-y-3">
       {/* Primary quick search row */}
-      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+      <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 items-stretch sm:items-center">
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input 
             placeholder="Search by student name or admission no..." 
             value={nameSearch} 
@@ -81,33 +81,33 @@ export function StudentFilters({ onSearch, classes = [] }: StudentFiltersProps) 
                 });
               }, 350);
             }} 
-            className="h-10 pl-10 rounded-xl border-border bg-card text-sm"
+            className="h-9 sm:h-10 pl-10 rounded-xl border-border bg-card text-sm"
           />
         </div>
 
-        <div className="w-full sm:w-48">
-          <Select value={classId} onValueChange={handleClassChange}>
-            <SelectTrigger className="h-10 rounded-xl border-border bg-card text-sm font-medium">
-              <SelectValue placeholder="All Classes" />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl border-border bg-card">
-              <SelectItem value="ALL">All Classes</SelectItem>
-              {classes.map((cls) => (
-                <SelectItem key={cls.id} value={cls.id as string}>
-                  {cls.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <div className="flex items-center gap-2">
+          <div className="flex-1 sm:w-48 sm:flex-none">
+            <Select value={classId} onValueChange={handleClassChange}>
+              <SelectTrigger className="h-9 sm:h-10 rounded-xl border-border bg-card text-xs sm:text-sm font-medium">
+                <SelectValue placeholder="All Classes" />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border-border bg-card">
+                <SelectItem value="ALL">All Classes</SelectItem>
+                {classes.map((cls) => (
+                  <SelectItem key={cls.id} value={cls.id as string}>
+                    {cls.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-        <div className="flex gap-2">
           <Button 
             type="button" 
             variant="outline" 
             size="sm"
             onClick={() => setShowAdvanced(!showAdvanced)} 
-            className="h-10 px-3 rounded-xl border-border text-xs font-semibold flex items-center gap-1.5 hover:bg-muted"
+            className="h-9 sm:h-10 px-3 rounded-xl border-border text-xs font-semibold flex items-center gap-1.5 hover:bg-muted shrink-0"
           >
             <SlidersHorizontal className="w-3.5 h-3.5 text-muted-foreground" />
             <span>More</span>
@@ -115,9 +115,9 @@ export function StudentFilters({ onSearch, classes = [] }: StudentFiltersProps) 
           </Button>
 
           {hasFilters && (
-            <Button onClick={handleReset} variant="ghost" size="sm" className="h-10 px-3 rounded-xl gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground">
+            <Button onClick={handleReset} variant="ghost" size="sm" className="h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground shrink-0">
               <RotateCcw className="w-3.5 h-3.5" />
-              Reset
+              <span className="hidden sm:inline">Reset</span>
             </Button>
           )}
         </div>

@@ -5,12 +5,13 @@ import { Loader2, Search, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAuthStore } from "@/stores/authStore";
-import { Class, User } from "@/types/schema";
+import { Class, NonTeachingStaff, User } from "@/types/schema";
 import { Status, StudentStatus } from "@/types/enums";
 import { classService } from "@/features/academic/services/classService";
 import { studentService } from "@/features/students/services/studentService";
 import { parentService } from "@/features/students/services/parentService";
 import { staffService } from "@/features/staff/services/staffService";
+import { nonTeachingStaffService } from "@/features/staff/services/nonTeachingStaffService";
 import { alumniService } from "@/features/promotion/services/alumniService";
 import { ExportButtons } from "@/features/reports/components/ExportButtons";
 import { ReportTable } from "@/features/reports/components/ReportTable";
@@ -132,26 +133,51 @@ export function DirectoryReportGenerator({
           }))
         );
       } else if (directoryType === "STAFF") {
-        const staffList = await staffService.getStaffMembers(madrassaId);
-        const filtered = staffList
-          .filter((u: User) => (staffRoleFilter === "ALL" ? true : u.role === staffRoleFilter))
-          .filter((u: User) =>
-            statusFilter === "ALL" ? true : (u.status || "ACTIVE") === statusFilter
-          )
-          .sort((a, b) => (a.displayName || "").localeCompare(b.displayName || ""));
+        const [staffList, otherStaffList] = await Promise.all([
+          staffService.getStaffMembers(madrassaId),
+          nonTeachingStaffService.list(madrassaId).catch(() => [] as NonTeachingStaff[]),
+        ]);
+
+        const teachingRows: DirectoryRow[] =
+          staffRoleFilter === "OTHER"
+            ? []
+            : staffList
+                .filter((u: User) => (staffRoleFilter === "ALL" ? true : u.role === staffRoleFilter))
+                .filter((u: User) =>
+                  statusFilter === "ALL" ? true : (u.status || "ACTIVE") === statusFilter
+                )
+                .map((u) => ({
+                  name: u.displayName || "-",
+                  role: u.role || "-",
+                  email: u.email || "-",
+                  phone: u.contactNumber || "-",
+                  classes:
+                    (u.role === "TEACHER" || u.role === "PRINCIPAL") && u.assignedClassIds?.length
+                      ? u.assignedClassIds.map((id) => classMap.get(id) || id).join(", ")
+                      : "-",
+                  status: u.status || "ACTIVE",
+                }));
+
+        const otherRows: DirectoryRow[] =
+          staffRoleFilter === "ALL" || staffRoleFilter === "OTHER"
+            ? otherStaffList
+                .filter((s: NonTeachingStaff) =>
+                  statusFilter === "ALL" ? true : (s.status || "ACTIVE") === statusFilter
+                )
+                .map((s) => ({
+                  name: s.displayName || "-",
+                  role: `${s.designation || "Other Staff"} (No Login)`,
+                  email: s.email || "-",
+                  phone: s.contactNumber || "-",
+                  classes: "-",
+                  status: s.status || "ACTIVE",
+                }))
+            : [];
 
         setRows(
-          filtered.map((u) => ({
-            name: u.displayName || "-",
-            role: u.role || "-",
-            email: u.email || "-",
-            phone: u.contactNumber || "-",
-            classes:
-              (u.role === "TEACHER" || u.role === "PRINCIPAL") && u.assignedClassIds?.length
-                ? u.assignedClassIds.map((id) => classMap.get(id) || id).join(", ")
-                : "-",
-            status: u.status || "ACTIVE",
-          }))
+          [...teachingRows, ...otherRows].sort((a, b) =>
+            (a.name || "").localeCompare(b.name || "")
+          )
         );
       } else {
         const alumniFilters: { completionYear?: number; status?: Status } = {};
@@ -326,6 +352,7 @@ export function DirectoryReportGenerator({
                     <SelectItem value="ALL">All Staff Roles</SelectItem>
                     <SelectItem value="PRINCIPAL">Principal</SelectItem>
                     <SelectItem value="TEACHER">Teacher</SelectItem>
+                    <SelectItem value="OTHER">Other / Non-Teaching</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

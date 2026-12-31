@@ -69,6 +69,22 @@ export interface User extends BaseEntity {
   needsWelcomeCongrats?: boolean;
 }
 
+// 2b. nonTeachingStaff (record-only staff, no login account)
+export interface NonTeachingStaff extends BaseEntity {
+  id?: string;
+  madrassaId: string;
+  displayName: string;
+  designation: string;
+  contactNumber: string;
+  email?: string;
+  joiningDate?: Timestamp;
+  address?: string;
+  bloodGroup?: string;
+  identityMarks?: string;
+  isActive: boolean;
+  status: "ACTIVE" | "INACTIVE" | "DELETED";
+}
+
 // 3. academicYears
 export interface AcademicYear extends Omit<BaseEntity, 'status'> {
   madrassaId: string;
@@ -255,10 +271,13 @@ export interface Exam extends Omit<BaseEntity, 'status'> {
     | "Half-Yearly"
     | "Second Term"
     | "Model Exam"
-    | "Final";
+    | "Final"
+    | "Public Exam"
+    | "Supplementary";
   classIds: string[];
   subjects: ExamSubject[]; // Legacy global subjects
   classSubjects?: Record<string, ExamSubject[]>; // New per-class subject snapshot
+  selectedStudentIds?: Record<string, string[]>; // Optional per-class eligible student IDs (omitted = all students in class)
   includeCE?: boolean;
   maxCEMarks?: number;
   startDate: Timestamp;

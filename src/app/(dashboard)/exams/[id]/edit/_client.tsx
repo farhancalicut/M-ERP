@@ -12,7 +12,7 @@ import { useAuthStore } from "@/stores/authStore";
 import { Class, Exam, Subject } from "@/types/schema";
 import { toast } from "sonner";
 import { parseISO } from "date-fns";
-import { Timestamp } from "firebase/firestore";
+import { Timestamp, deleteField } from "firebase/firestore";
 import { subjectService } from "@/features/academic/services/subjectService";
 
 export default function EditExamPage({ params }: { params: { id: string } }) {
@@ -62,6 +62,11 @@ export default function EditExamPage({ params }: { params: { id: string } }) {
     try {
       setIsSubmitting(true);
 
+      const selectedStudentIdsUpdate =
+        data.selectedStudentIds && Object.keys(data.selectedStudentIds).length > 0
+          ? data.selectedStudentIds
+          : (deleteField() as unknown as Record<string, string[]>);
+
       const examData: Partial<Exam> = {
         name: data.name,
         examType: data.examType,
@@ -71,7 +76,8 @@ export default function EditExamPage({ params }: { params: { id: string } }) {
         classIds: data.classIds,
         includeCE: data.includeCE,
         maxCEMarks: data.maxCEMarks,
-        classSubjects: data.classSubjects
+        classSubjects: data.classSubjects,
+        selectedStudentIds: selectedStudentIdsUpdate,
       };
 
       const uid = userData.uid || (userData as any).id || "SYSTEM";
